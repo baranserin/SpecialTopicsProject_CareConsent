@@ -1,11 +1,12 @@
 /**
- * Receipt reconciliation (S8): compare a private off-chain receipt with the commitment the
- * gateway anchored on chain. A receipt describes an authorised release attempt; it does not
- * prove that a person read the data or that nothing was shared onward.
+ * Receipt verification (S8). A gateway release is anchored on chain as a commitment to a private
+ * off-chain receipt. "Verified" is only ever returned when BOTH exist and agree:
+ *   1. the chain holds a ReleaseRecorded commitment for the release, and
+ *   2. the receipt details hash (SHA-256) to exactly that commitment.
+ * Everything else is "unverified" (not enough evidence) or "failed" (evidence disagrees).
+ * A receipt describes an authorised release attempt; it never proves that a person read the data.
  */
-import { sha256, toUtf8Bytes, type EventLog } from "ethers";
-import { getContract } from "./contracts";
-import { getBrowserProvider } from "../wallet/wallet";
+import { sha256, toUtf8Bytes } from "ethers";
 import type { AccessReceipt, Bytes32 } from "../types/models";
 
 /** SHA-256 over the canonical receipt details (fixed key order). */
@@ -18,34 +19,26 @@ export function receiptDigest(details: NonNullable<AccessReceipt["details"]>): B
   return sha256(toUtf8Bytes(canonical)) as Bytes32;
 }
 
-export type Reconciliation =
-  | { kind: "matched" }
-  /** The private receipt text no longer matches its own commitment: it was modified. */
-  | { kind: "altered" }
-  /** The chain holds a different commitment than the receipt. */
-  | { kind: "chain-mismatch" }
-  | { kind: "not-on-chain" }
-  | { kind: "unavailable" };
+export type UnverifiedReason = "no-chain-event" | "no-details";
+export type FailedReason = "receipt-altered" | "chain-mismatch";
 
-/** Looks up the anchored commitment for a release id; null when no event exists. */
-export async function findOnChainCommitment(releaseId: Bytes32): Promise<Bytes32 | null> {
-  const consent = getContract("ConsentManager", getBrowserProvider());
-  const events = await consent.queryFilter(consent.filters.ReleaseRecorded(releaseId));
-  if (events.length === 0) return null;
-  return (events[0] as EventLog).args[4] as Bytes32; // receiptCommitment
-}
+export type Verification =
+  | { kind: "verified" }
+  | { kind: "unverified"; reason: UnverifiedReason }
+  | { kind: "failed"; reason: FailedReason };
 
-export async function reconcileReceipt(receipt: AccessReceipt): Promise<Reconciliation> {
-  if (receipt.details && receiptDigest(receipt.details) !== receipt.receiptCommitment) {
-    return { kind: "altered" };
+/**
+ * Pure verification rule. `onChainCommitment` is the commitment found in a ReleaseRecorded event
+ * (null when none exists); `receipt` is the gateway's private receipt when one is available.
+ */
+export function verifyRelease(onChainCommitment: Bytes32 | null, receipt: AccessReceipt | undefined): Verification {
+  const digest = receipt?.details ? receiptDigest(receipt.details) : null;
+  // The receipt no longer matches its own commitment: it was modified after it was issued.
+  if (receipt && digest && digest.toLowerCase() !== receipt.receiptCommitment.toLowerCase()) {
+    return { kind: "failed", reason: "receipt-altered" };
   }
-  try {
-    const onChain = await findOnChainCommitment(receipt.releaseId);
-    if (onChain === null) return { kind: "not-on-chain" };
-    return onChain.toLowerCase() === receipt.receiptCommitment.toLowerCase()
-      ? { kind: "matched" }
-      : { kind: "chain-mismatch" };
-  } catch {
-    return { kind: "unavailable" };
-  }
+  if (onChainCommitment === null) return { kind: "unverified", reason: "no-chain-event" };
+  if (!receipt || !digest) return { kind: "unverified", reason: "no-details" };
+  if (onChainCommitment.toLowerCase() !== digest.toLowerCase()) return { kind: "failed", reason: "chain-mismatch" };
+  return { kind: "verified" };
 }
