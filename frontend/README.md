@@ -6,30 +6,30 @@ Patient dashboard and access history (React + TypeScript + MetaMask).
 
 ## Current status
 
-- Patient record list with synthetic mock data
-- Version list per record with multi-version selection (retired versions cannot be selected)
-- Live `scopeCommitment` preview for the selected versions, computed as the consent contract expects
-- Separate messages for loading, empty result, access denied and service unavailable (S12)
-- MetaMask connection, Anvil network check/switch, address and role badge, disconnect
-- Wallet-challenge sign-in (browser-side mock verification until the gateway exists)
-- Records page only for the signed-in owner; other roles see an access-denied message
+Patient pages (all four tabs work in the synthetic preview; the chain-backed parts need MetaMask + Anvil):
+
+- **My records**: record list with search and category filter, version selection (kept across
+  filters), three-step sharing dialog (who, how long, review) showing recipient, purpose, record
+  versions and expiry, signed in MetaMask with pending / rejected / reverted / failed states
+- **Requests**: treatment requests (synthetic until the gateway exists) and research requests read
+  from `ResearchSettlement` events. Research is a separate section, labelled, with fees shown as
+  valueless test credits. A research request can be refused on chain; approving it is disabled
+  until the gateway provides the requested versions and fields
+- **Shared with others**: the patient's grants read from `GrantCreated` events, grouped as Active /
+  Expired / Revoked, with a revocation dialog that states what revocation does and does not do.
+  The version list of a grant is shown only from a copy kept in this browser, and only if it
+  reproduces the on-chain scope commitment
+- **Activity**: real `ReleaseRecorded` events for the patient's grants. A release is marked
+  **Verified** only when the receipt details hash to the commitment on chain; otherwise
+  **Not verified** or **Verification failed**. Without a gateway, receipt details are unavailable
+  and nothing is marked verified. Synthetic receipts are labelled "Demo data"
+- MetaMask connection, Anvil network check/switch, address and role badge, disconnect, wallet-
+  challenge sign-in (browser-side mock verification until the gateway exists)
 - Network & contracts check: chain reachable, chain time, contracts deployed, balances
-- Shared transaction helper for MetaMask-signed contract calls (confirmation tracking and
-  readable custom-error messages), ready for the grant screens
 
-- Grant creation (P3): choose a recipient and expiry for the selected versions, sign grantAccess in MetaMask,
-  see each transaction phase, and read the confirmed grant back from the chain
-
-- **My grants** page (P4): grants read from the chain (`GrantCreated` events) with Active / Expired /
-  Revoked status, and revoke through MetaMask with an honest limits notice
-- **Access history** page (P5): synthetic release receipts, each checked against its own commitment
-  and the on-chain `ReleaseRecorded` event (matches / altered / chain differs / no chain event)
-- **Access requests** page (P2): synthetic pending requests; review lets the patient untick requested
-  versions and approve with the same MetaMask `grantAccess` flow, or refuse (off-chain, no transaction)
-
-Not implemented yet: clinician and researcher screens, gateway
-API integration.
-
+Not implemented yet (blocked on other modules): gateway API integration (real treatment requests,
+receipt details, requested research versions), approving research requests, clinician and researcher
+screens, FHIR import screen.
 ## Run locally
 
 ```bash
@@ -47,7 +47,7 @@ Requests to `/api/*` are proxied to the Spring Boot gateway on `http://localhost
 With `VITE_USE_MOCK=true` (the default) the app shows synthetic records for patient P01
 (Anvil account #2) after sign-in. Without a wallet, **Preview with synthetic data** opens the
 same page in a clearly marked preview. Use the **Records / Empty / Service error** switch, or open
-`?demo=empty` / `?demo=unavailable`, to check each result state by hand.
+`?demo=empty` / `?demo=unavailable` (under "Demo tools" at the bottom of My records), to check each result state by hand.
 
 With `VITE_USE_MOCK=false` the app reports the record service as unavailable and sign-in fails
 closed, because the gateway endpoints are not defined yet; it never falls back to invented data.
