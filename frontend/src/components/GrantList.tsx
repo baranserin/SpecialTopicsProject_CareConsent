@@ -5,6 +5,7 @@ import type { TxState } from "../chain/transactions";
 import { GRANT_STATUS_LABEL, GrantStatus, PURPOSE_LABEL, type Address } from "../types/models";
 import { formatEpoch, shortHex } from "./format";
 import { Modal } from "./Modal";
+import { Recipient, recipientName } from "./Recipient";
 import { EmptyState, Loading, ServiceUnavailable } from "./StatusMessage";
 import { TxProgress } from "./TxProgress";
 
@@ -80,7 +81,7 @@ export function GrantList({ patient, refreshKey }: { patient: Address; refreshKe
     <section className="panel" aria-labelledby="grants-heading">
       <header className="panel-head">
         <div className="row">
-          <h2 id="grants-heading">Shared with others</h2>
+          <h2 id="grants-heading">Permissions</h2>
           <button type="button" className="btn btn-outline btn-sm" onClick={() => void refresh()}>
             Refresh
           </button>
@@ -112,7 +113,7 @@ export function GrantList({ patient, refreshKey }: { patient: Address; refreshKe
                     <li key={grant.grantId} className={`item item-grant-${GRANT_STATUS_LABEL[status].toLowerCase()}`}>
                       <div className="row item-head">
                         <strong>
-                          <span className="mono" title={grant.grantee}>{shortHex(grant.grantee, 8, 6)}</span>
+                          <Recipient address={grant.grantee} />
                         </strong>
                         <span className={`badge badge-${GRANT_STATUS_LABEL[status].toLowerCase()}`}>
                           {GRANT_STATUS_LABEL[status]}
@@ -168,7 +169,7 @@ export function GrantList({ patient, refreshKey }: { patient: Address; refreshKe
       {target && (
         <Modal title="Stop sharing" locked={busy} onClose={() => setTarget(null)}>
           <div className="wizard">
-            <h3>Stop sharing with {shortHex(target.grant.grantee, 8, 6)}?</h3>
+            <h3>Stop sharing with {recipientName(target.grant.grantee) ?? shortHex(target.grant.grantee, 8, 6)}?</h3>
             <ul className="fact-list">
               <li>
                 <strong>What happens:</strong> once the chain confirms it, the gateway refuses every new request under

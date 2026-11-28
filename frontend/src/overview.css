@@ -74,3 +74,23 @@
   .ov-grid, .ov-grid-demo { grid-template-columns: minmax(0, 1fr); grid-template-areas: "activity" "status" "expiring" "records" "requests"; gap: 12px; }
   .ov-grid-demo { grid-template-areas: "activity" "status" "records"; }
 }
+/* ---------- people, welcome strip, stacked table ---------- */
+.recipient { display: inline-flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.recipient-name { font-weight: 600; color: var(--ink-strong); }
+.recipient-addr { font-size: 0.75rem; color: var(--muted); }
+.item-head .recipient { flex-direction: row; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.welcome { display: flex; align-items: center; gap: 12px; padding: 10px 14px; margin-bottom: 16px; background: #fff; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--r-md); }
+.welcome-avatar { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
+.welcome p { font-size: 0.9375rem; }
+.welcome-who { margin-left: 8px; }
+.welcome-detail { display: block; color: var(--muted); font-size: 0.875rem; }
+.onchain-note { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); color: var(--text); }
+.onchain-note > span:last-child { flex: 1; }
+@media (max-width: 679px) {
+  .table-stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+  .table-stack, .table-stack tbody, .table-stack tr, .table-stack td { display: block; width: 100%; }
+  .table-stack tr { padding: 10px 0; border-top: 1px solid #edf2f5; }
+  .table-stack tbody tr:first-child { border-top: 0; padding-top: 0; }
+  .table-stack td { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; border: 0; }
+  .table-stack td::before { content: attr(data-label); flex: none; color: var(--muted); font-size: 0.75rem; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; }
+}

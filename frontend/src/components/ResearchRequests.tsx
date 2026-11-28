@@ -5,6 +5,7 @@ import { ANVIL_ACCOUNTS } from "../mocks/mockData";
 import { RequestStatus, type Address, type Bytes32 } from "../types/models";
 import { formatEpoch, shortHex } from "./format";
 import { Modal } from "./Modal";
+import { Recipient } from "./Recipient";
 import { EmptyState, Loading, ServiceUnavailable } from "./StatusMessage";
 import { TxProgress } from "./TxProgress";
 
@@ -127,7 +128,7 @@ export function ResearchRequests({ patient, live, signBlock }: ResearchRequestsP
               <li key={r.requestId} className="item item-research">
                 <div className="row item-head">
                   <strong>
-                    Researcher <span className="mono" title={r.researcher}>{shortHex(r.researcher, 8, 6)}</span>
+                    Researcher <Recipient address={r.researcher} />
                   </strong>
                   <span className="badges">
                     {!live && <span className="badge badge-demo">Demo data</span>}

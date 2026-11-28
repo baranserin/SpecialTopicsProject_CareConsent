@@ -6,6 +6,7 @@ import { listReleasesForGrants, type OnChainRelease } from "../chain/releases";
 import { verifyRelease, type Verification } from "../chain/receipts";
 import { PURPOSE_LABEL, type AccessReceipt, type Address } from "../types/models";
 import { formatEpoch, shortHex } from "./format";
+import { Recipient } from "./Recipient";
 import { EmptyState, Loading, ServiceUnavailable } from "./StatusMessage";
 
 interface Row {
@@ -147,7 +148,7 @@ export function AccessHistory({ patient, live }: { patient: Address; live: boole
     <section className="panel" aria-labelledby="history-heading">
       <header className="panel-head">
         <div className="row">
-          <h2 id="history-heading">Activity</h2>
+          <h2 id="history-heading">Releases</h2>
           <button type="button" className="btn btn-outline btn-sm" onClick={() => void refresh()}>
             Refresh
           </button>
@@ -188,7 +189,7 @@ export function AccessHistory({ patient, live }: { patient: Address; live: boole
                 <li key={r.releaseId} className={`item item-${r.verification.kind}`}>
                   <div className="row item-head">
                     <strong>
-                      Released to <span className="mono" title={r.grantee}>{shortHex(r.grantee, 8, 6)}</span>
+                      Released to <Recipient address={r.grantee} />
                     </strong>
                     <span className="badges">
                       {r.demo && <span className="badge badge-demo">Demo data</span>}

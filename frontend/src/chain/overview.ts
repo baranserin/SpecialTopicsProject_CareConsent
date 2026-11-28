@@ -18,6 +18,8 @@ export interface OverviewData {
   chainTime: UnixSeconds;
   grants: GrantRow[];
   active: number;
+  /** Distinct recipients holding at least one active permission (one person can hold several). */
+  activeRecipients: number;
   expired: number;
   revoked: number;
   /** Active grants ending within seven days of chain time, soonest first. */
@@ -51,6 +53,7 @@ export async function loadOverview(owner: Address): Promise<OverviewData> {
     chainTime,
     grants: rows,
     active: count(GrantStatus.Active),
+    activeRecipients: new Set(rows.filter((r) => r.status === GrantStatus.Active).map((r) => r.grant.grantee.toLowerCase())).size,
     expired: count(GrantStatus.Expired),
     revoked: count(GrantStatus.Revoked),
     expiringSoon,

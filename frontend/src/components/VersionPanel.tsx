@@ -4,7 +4,7 @@ import {
   type HealthRecord,
   type VersionLifecycle,
 } from "../types/models";
-import { RESOURCE_LABEL, formatDate, formatEpoch, shortHex } from "./format";
+import { RESOURCE_LABEL, formatDate, shortHex } from "./format";
 
 interface VersionPanelProps {
   record: HealthRecord;
@@ -58,7 +58,7 @@ export function VersionPanel({ record, selected, onToggle }: VersionPanelProps) 
                   Recorded {formatDate(v.recordedAt)} · {v.source}
                 </span>
                 <span className="version-meta muted small">
-                  Registered {formatEpoch(v.registeredAt)} · ID{" "}
+                  Synthetic data · not registered on the chain · ID{" "}
                   <span className="mono" title={v.versionId}>{shortHex(v.versionId)}</span>
                 </span>
                 {lifecycle === "superseded" && (

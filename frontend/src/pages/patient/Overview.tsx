@@ -12,6 +12,7 @@ import { formatEpoch, shortHex } from "../../components/format";
 import { Icon, type IconName } from "../../components/icons";
 import { NoActivityIllustration, NothingSharedIllustration } from "../../components/illustrations";
 import { PageHeader } from "../../components/PageHeader";
+import { Recipient } from "../../components/Recipient";
 import { RecordIcon } from "../../components/RecordIcon";
 import { AccessDenied, ServiceUnavailable } from "../../components/StatusMessage";
 import { MOCK_RECORDS } from "../../mocks/mockData";
@@ -70,6 +71,23 @@ function CardEmpty({ illustration, title, text }: { illustration: "shared" | "ac
   );
 }
 
+function Welcome({ lead, who, detail }: { lead: string; who?: string; detail: string }) {
+  return (
+    <section className="welcome" aria-label="Welcome">
+      <span className="welcome-avatar" aria-hidden="true"><Icon name="user" size={18} /></span>
+      <p>
+        <strong>{lead}</strong>
+        {who && <span className="mono small muted welcome-who">{who}</span>}
+        <span className="welcome-detail">{detail}</span>
+      </p>
+    </section>
+  );
+}
+
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
 function timeLeft(seconds: number): string {
   if (seconds <= 0) return "now";
   const hours = Math.floor(seconds / 3600);
@@ -97,7 +115,7 @@ interface ActivityRow {
 function ActivityTable({ rows }: { rows: ActivityRow[] }) {
   return (
     <div className="table-wrap">
-      <table className="table">
+      <table className="table table-stack">
         <caption className="sr-only">Most recent releases</caption>
         <thead>
           <tr>
@@ -112,10 +130,10 @@ function ActivityTable({ rows }: { rows: ActivityRow[] }) {
             const c = CHECK[r.check.kind];
             return (
               <tr key={r.id}>
-                <td className="mono" title={r.recipient}>{shortHex(r.recipient, 8, 6)}</td>
-                <td>{PURPOSE_LABEL[r.purpose as 1 | 2] ?? "Unknown"}</td>
-                <td className="num">{formatEpoch(r.time)}</td>
-                <td>
+                <td data-label="Released to"><Recipient address={r.recipient} /></td>
+                <td data-label="Purpose">{PURPOSE_LABEL[r.purpose as 1 | 2] ?? "Unknown"}</td>
+                <td data-label="When" className="num">{formatEpoch(r.time)}</td>
+                <td data-label="Receipt check">
                   {r.demo && <span className="badge badge-demo">Demo</span>} <span className={`badge ${c.className}`}>{c.label}</span>
                 </td>
               </tr>
@@ -152,7 +170,7 @@ function SharingStatus({ active, expired, revoked }: { active: number; expired: 
   );
 }
 
-function RecordsSnapshot({ base }: { base: string }) {
+function RecordsSnapshot({ base, onChain }: { base: string; onChain?: { count: number | null; loading: boolean } }) {
   const rows = useMemo(() => {
     const map = new Map<string, { type: (typeof MOCK_RECORDS)[number]["resourceType"]; records: number; versions: number }>();
     for (const r of MOCK_RECORDS) {
@@ -165,11 +183,7 @@ function RecordsSnapshot({ base }: { base: string }) {
   }, []);
   const label = { Condition: "Conditions", MedicationStatement: "Medications", AllergyIntolerance: "Allergies", Observation: "Observations" } as const;
   return (
-    <Card
-      title="Your records"
-      action={<SourceChip source="demo" />}
-      className="ov-records"
-    >
+    <Card title="Records" action={<span className="source source-demo">Synthetic</span>} className="ov-records">
       <ul className="snapshot">
         {rows.map((r) => (
           <li key={r.type}>
@@ -179,7 +193,16 @@ function RecordsSnapshot({ base }: { base: string }) {
           </li>
         ))}
       </ul>
-      <p className="small muted">The records are synthetic until the gateway delivers real ones.</p>
+      <p className="small muted">These records are synthetic and are not registered on the chain.</p>
+      {onChain && (
+        <p className="onchain-note small">
+          <SourceChip source="chain" />
+          <span>
+            <strong className="num">{onChain.loading ? "…" : onChain.count ?? "–"}</strong> record{" "}
+            {onChain.count === 1 ? "version" : "versions"} registered on the chain by your wallet.
+          </span>
+        </p>
+      )}
       <Link to={`${base}/records`} className="card-link">Open My records <Icon name="arrowRight" size={14} /></Link>
     </Card>
   );
@@ -249,6 +272,22 @@ function LiveOverview() {
         }
       />
 
+      {state.kind !== "error" && (
+        <Welcome
+          lead="Welcome back"
+          who={wallet.session ? shortHex(wallet.session.address, 6, 4) : undefined}
+          detail={
+            loading
+              ? "Reading your summary from the chain…"
+              : (data?.active ?? 0) === 0
+                ? "You are not sharing anything right now. Choose records on My records when you are ready."
+                : `You have ${plural(data!.active, "active permission", "active permissions")} held by ${plural(data!.activeRecipients, "person", "people")}.${
+                    data!.expiringSoon.length > 0 ? ` ${plural(data!.expiringSoon.length, "ends", "end")} within 7 days.` : ""
+                  }`
+          }
+        />
+      )}
+
       {state.kind === "error" && (
         <ServiceUnavailable detail="Your summary could not be read from the chain. Check that Anvil is running and the contracts are deployed." onRetry={() => void refresh()} />
       )}
@@ -256,10 +295,10 @@ function LiveOverview() {
       {state.kind !== "error" && (
         <>
           <div className="stat-grid">
-            <StatCard icon="shield" label="Active permissions" value={data?.active ?? 0} loading={loading} source="chain" hint="People who can receive your records right now." />
-            <StatCard icon="calendar" label="Ending within 7 days" value={data?.expiringSoon.length ?? 0} loading={loading} source="chain" hint="Active permissions that end soon." />
+            <StatCard icon="shield" label="Active permissions" value={data?.active ?? 0} loading={loading} source="chain" hint="Each one covers a person, a purpose and a set of record versions." />
+            <StatCard icon="shared" label="People with access" value={data?.activeRecipients ?? 0} loading={loading} source="chain" hint="Distinct people holding at least one active permission." />
+            <StatCard icon="calendar" label="Permissions ending within 7 days" value={data?.expiringSoon.length ?? 0} loading={loading} source="chain" hint="Active permissions that end soon." />
             <StatCard icon="activity" label="Releases recorded" value={data?.releases.length ?? 0} loading={loading} source="chain" hint="Times the gateway released records and anchored a receipt." />
-            <StatCard icon="records" label="Registered versions" value={data?.registeredVersions ?? 0} loading={loading} source="chain" hint="Record versions anchored on the chain. The demo records are not registered." />
           </div>
 
           <div className="ov-grid">
@@ -292,7 +331,7 @@ function LiveOverview() {
                     const memory = recallGrant(grant.grantId, patient, grant.scopeCommitment);
                     return (
                       <li key={grant.grantId}>
-                        <span className="mono" title={grant.grantee}>{shortHex(grant.grantee, 8, 6)}</span>
+                        <Recipient address={grant.grantee} />
                         <span className="small muted">
                           {memory ? `${memory.labels.length} ${memory.labels.length === 1 ? "version" : "versions"}` : "Versions not stored in this browser"}
                         </span>
@@ -304,7 +343,7 @@ function LiveOverview() {
               )}
             </Card>
 
-            <RecordsSnapshot base={base} />
+            <RecordsSnapshot base={base} onChain={{ count: data?.registeredVersions ?? null, loading }} />
 
             <Card title="Waiting for your decision" className="ov-requests">
               <ul className="waiting">
@@ -356,6 +395,7 @@ function DemoOverview() {
   return (
     <>
       <PageHeader title="Overview" description="A tour with synthetic data. Nothing here is read from a chain or a wallet." actions={<Link to={`${base}/records`} className="btn">Open My records</Link>} />
+      <Welcome lead="Welcome to the demo" detail="Everything here is synthetic. Nothing is read from a chain or a wallet, and nothing can be signed or sent." />
       <div className="stat-grid">
         <StatCard icon="records" label="Records" value={MOCK_RECORDS.length} source="demo" hint="Synthetic health records." />
         <StatCard icon="clipboard" label="Record versions" value={versions} source="demo" hint="Including corrections." />
