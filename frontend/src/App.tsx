@@ -69,9 +69,7 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <span>
-            Care<span className="logo">Consent</span>
-          </span>
+          <img src="/logo.png" alt="CareConsent" width="180" height="37" />
         </div>
         <div className="topbar-right">
           {USE_MOCK && <span className="badge badge-warn">Synthetic demo data</span>}
