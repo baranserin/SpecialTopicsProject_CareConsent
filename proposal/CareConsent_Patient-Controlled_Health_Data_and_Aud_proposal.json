@@ -4,7 +4,7 @@
  "stage": "proposal",
  "stageLabel": "Proposal",
  "stageFills": "The plan: who the system is for, what it will do, how it will be built and checked, and who does what. Nothing is implemented yet: the Delivery and evidence part stays empty.",
- "saved": "2026-11-28T16:16:22.298Z",
+ "saved": "2026-11-28T22:20:04.612Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -271,6 +271,20 @@
     "ref": "",
     "prev": "7dc9f2e788a9ddde49fc745fa8ff7e777673714f9cd85fa974185603deef1682",
     "hash": "593076a861b61da03f9c25f987a2e3c2278147912ed88e65c74936973e0e76ff"
+   },
+   {
+    "seq": 9,
+    "ts": "2026-11-28T22:18:58.370Z",
+    "member": "Bahattin Baran Serin",
+    "process": "P04",
+    "story": "S2",
+    "hours": 1.5,
+    "description": "Scaffolded the Spring Boot gateway with fail-closed security and log redaction, and documented eighteen architecture decisions for encrypted storage.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/bec24439b7c2dfffba68d8a5e53101d45d374a98",
+    "kind": "work",
+    "ref": "",
+    "prev": "593076a861b61da03f9c25f987a2e3c2278147912ed88e65c74936973e0e76ff",
+    "hash": "b6e09b4dc087d4c9ba5134d0a176fc9b9f31530072bba49f8fcbbf7d8e178661"
    }
   ],
   "customers": [],
