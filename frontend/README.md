@@ -112,35 +112,92 @@ Notes:
 Troubleshooting: after restarting Anvil, MetaMask may keep old nonces. Use MetaMask
 Settings → Advanced → **Clear activity tab data** for the account.
 
+## Dependencies on other modules (backend / gateway)
+
+The frontend only consumes other modules (`docs/design/frontend-screen-flow.md`). It never invents
+gateway decisions, and it never marks anything as verified without real evidence. Until the
+gateway exists, these parts run on **clearly labelled synthetic data** or stay disabled:
+
+| Needed from | What | Current behaviour in the frontend |
+|---|---|---|
+| Gateway (E2, backend owner) | Wallet-challenge issue and verify endpoints | Sign-in is checked **in the browser** and labelled "mock check". It is not a security check |
+| Gateway (E2) | Health record API (records, versions, summaries) | Synthetic records (`src/mocks/mockData.ts`). With `VITE_USE_MOCK=false` the page reports "service unavailable" |
+| Gateway (E2) | Treatment access-request API | Synthetic requests, labelled "Demo data". Refusing a request is not sent anywhere |
+| Gateway (E2) | Release receipt API (versions, outcome, time) | Not connected. Real `ReleaseRecorded` events are read from the chain; without receipt details they show **Not verified**. Synthetic receipts are labelled "Demo data" and are never shown as verified |
+| Gateway (E2) | Research request details (requested versions and fields) | Not available. Research requests are read from the chain (commitment only). **Approving a research request is disabled**, because the patient must see what they approve. Refusing works on chain |
+| Gateway (E2) | Receipt and key services for FHIR import | No import screen yet |
+| Contracts (E3/E6) | `ConsentManager`, `RecordRegistry`, `ResearchSettlement`, ABIs | Used as they are, from `contracts/abi/`. No contract or ABI is modified here |
+| Semantic module (E4) | Query templates and results | No clinician workspace yet |
+
+Not implemented because it depends on the above: gateway API integration, approving research
+requests, clinician and researcher screens, FHIR import screen.
+
+## Tests
+
+Two kinds of checks, both run from `frontend/`. `npm run build` also type-checks the code.
+
+```bash
+npm run build         # type check + production build
+npm run test:logic    # 21 logic tests, no chain or browser needed
+npm run test:e2e      # 79 end-to-end checks against a local Anvil (see prerequisites)
+```
+
+**Logic tests** (`tests/logic.test.mjs`) bundle the real TypeScript sources with esbuild and run them
+with Node's test runner. They cover the receipt verification rule (verified only when the chain
+commitment equals the receipt digest), the scope commitment, the grant status rule and the browser
+copy of a grant's version list (shown only if it reproduces the on-chain commitment).
+
+**End-to-end checks** (`tests/e2e/run.mjs`) drive a headless Edge or Chrome and talk to a real Anvil
+node. A test-only wallet (`tests/e2e/wallet-shim.js`) forwards requests to Anvil's unlocked dev
+account #2, so no private key is needed. They cover: sign-in, network bar and block refresh, search
+and category filter, selection and step guide, the sharing dialog, rejected signatures, send failures,
+decoded contract reverts, active / expired / revoked grants, real release events and their
+verification state, page reload, keyboard use (Enter, Escape, Tab focus trap), and layouts at
+390 px, 768 px, 820 px, 1024 px and 200 % zoom.
+
+Prerequisites for the end-to-end checks:
+
+1. Node 22 or newer (global `WebSocket`) and Edge or Chrome installed.
+2. `anvil` running on `127.0.0.1:8545`, with the contracts deployed on a fresh Anvil
+   (see "MetaMask + Anvil" below). The default addresses are used unless
+   `CONSENT_MANAGER_ADDRESS` is set.
+3. The dev server running: `npm run dev` (`http://localhost:5173`).
+4. Foundry's `cast` (installed with Foundry). It is used to act as the gateway and to move chain time.
+
+The run changes chain state (grants, revocations, +40 days of chain time) and restores it with
+`evm_snapshot` / `evm_revert` when it ends. **Run it only against a local Anvil, never a shared
+chain.** If the prerequisites are missing it stops with a list of what to fix.
+Optional variables: `APP_URL`, `RPC_URL`, `BROWSER_PATH`, `CAST_PATH`, `DEBUG_PORT`, `E2E_SHOTS`
+(a folder for screenshots).
 ## Structure
 
 ```
 index.html                 Vite entry page
+public/                    CareConsent logo and favicon
+tests/                     logic tests and end-to-end checks (see "Tests")
 src/
   main.tsx                 React entry
-  App.tsx                  top bar, sign-in gate, access decision for the records page
+  App.tsx                  page header, tabs, sign-in gate, access decision
   styles.css               styles and colour tokens
-  pages/PatientRecords.tsx loading, record list, versions, selection, demo states
-  api/records.ts           record data access (mock source, demo scenarios)
+  pages/PatientRecords.tsx records with search and filter, selection, sharing dialog, demo states
+  api/                     data access: records, treatment requests, receipts (synthetic sources)
   mocks/mockData.ts        synthetic patient records and versions, Anvil test accounts
   types/models.ts          contract-aligned types, grant status rule, scopeCommitment
   chain/
     contracts.ts           contract addresses (env or fresh-Anvil defaults) and ABIs
     chainStatus.ts         chain reachable, chain time, deployed contracts, balances
-    transactions.ts        MetaMask transaction phases and custom-error messages
-  components/
-    RecordList.tsx         record list
-    VersionPanel.tsx       versions of the open record with checkboxes
-    SelectionSummary.tsx   selected versions and scopeCommitment preview
-    StatusMessage.tsx      EmptyState, ServiceUnavailable, AccessDenied, Loading
-    WalletControls.tsx     top-bar wallet button/badge, network and error banners
-    ChainStatusPanel.tsx   Network & contracts panel
-    format.ts              date and hex formatting helpers
+    transactions.ts        MetaMask transaction phases, custom-error messages, tx-confirmed event
+    grants.ts              grantAccess / revokeGrant, list the patient's grants
+    grantMemory.ts         browser copy of a grant's version list (shown only if it matches the chain)
+    releases.ts            ReleaseRecorded events for the patient's grants
+    receipts.ts            receipt digest and verification rule (verified / unverified / failed)
+    research.ts            research requests from ResearchSettlement, refuse on chain
+  components/              record list, versions, selection bar, sharing dialog, grant list,
+                           request inbox, research requests, activity, wallet controls, network bar
   wallet/
     wallet.ts              MetaMask connection, chain check, roles, wallet-challenge sign-in
     useWallet.ts           React hook: wallet state, account/chain change handling, session
 ```
-
 ## Alignment with the contracts
 
 `src/types/models.ts` follows [`docs/contract-interface.md`](../docs/contract-interface.md) and
@@ -161,5 +218,5 @@ with the backend API.
 ## Planned next steps
 
 - Replace mock sign-in with the gateway challenge/verify endpoints
-- Verify receipts against their on-chain commitments
+- Connect the gateway request and receipt APIs, then enable research approval
 - Clinician and researcher screens
