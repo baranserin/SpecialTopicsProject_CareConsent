@@ -28,7 +28,9 @@ function Home() {
   const [params] = useSearchParams();
   if (params.get("preview") === "1" && USE_MOCK) {
     const view = { requests: "requests", grants: "shared", history: "activity" }[params.get("view") ?? ""] ?? "records";
-    const scenario = params.get("demo");
+    // Only the two known demo states are carried over; any other value is dropped.
+    const demoParam = params.get("demo");
+    const scenario = demoParam === "empty" || demoParam === "unavailable" ? demoParam : null;
     return <Navigate to={`/demo/patient/${view}${scenario ? `?demo=${scenario}` : ""}`} replace />;
   }  return <Navigate to={wallet.session ? roleHome(wallet.session.role) : "/login"} replace />;
 }

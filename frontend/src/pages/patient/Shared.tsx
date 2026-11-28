@@ -1,4 +1,3 @@
-import { useSession } from "../../app/session";
 import { useWorkspace } from "../../app/workspace";
 import { GrantList } from "../../components/GrantList";
 import { PageHeader } from "../../components/PageHeader";
@@ -6,7 +5,6 @@ import { AccessDenied } from "../../components/StatusMessage";
 import { NETWORK_NAME } from "../../wallet/wallet";
 
 export function SharedPage() {
-  const { wallet } = useSession();
   const { mode, live, patient, grantsVersion } = useWorkspace();
   return (
     <>
@@ -22,7 +20,7 @@ export function SharedPage() {
           detail={
             mode === "demo"
               ? "Permissions are read from the chain. The demo has no chain access. Sign in with MetaMask on Anvil as the patient to see them."
-              : `Switch MetaMask to ${NETWORK_NAME} to see what you shared${wallet.onExpectedChain ? "" : "."}`
+              : `Switch MetaMask to ${NETWORK_NAME} to see what you shared.`
           }
         />
       )}

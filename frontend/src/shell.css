@@ -160,7 +160,7 @@
   .sidebar-foot { align-items: flex-start; padding: 12px 8px 0; }
   .menu-btn { display: inline-grid; }
   .topbar { gap: 8px; padding: 0 12px; }
-  .crumbs span, .crumbs .icon { display: none; }
+  .crumbs { display: none; }
   .account-text { display: none; }
   .account-btn { padding: 0 6px; }
   .netstatus-label { max-width: 9.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

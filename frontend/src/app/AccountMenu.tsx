@@ -33,7 +33,14 @@ export function AccountMenu() {
 
   return (
     <div className="account" ref={root}>
-      <button type="button" className="account-btn" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen((v) => !v)}>
+      <button
+        type="button"
+        className="account-btn"
+        aria-label={`Account menu, ${roleLabel}`}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        onClick={() => setOpen((v) => !v)}
+      >
         <span className="avatar-sm" aria-hidden="true">{initials}</span>
         <span className="account-text">
           <span className="account-role">{roleLabel}</span>

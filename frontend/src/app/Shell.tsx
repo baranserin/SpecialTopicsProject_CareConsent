@@ -69,11 +69,11 @@ function Frame() {
       <div className="shell-main">
         <Topbar onMenu={() => setNavOpen(true)} menuRef={menuRef} />
         {mode === "demo" ? (
-          <div className="demo-ribbon" role="note">
+          <section className="demo-ribbon" aria-label="Demo notice">
             <strong>Demo</strong>
             <span>Synthetic data. Nothing here is saved, signed or sent, and the demo role grants no access.</span>
             <Link to="/login" className="link-btn">Exit demo</Link>
-          </div>
+          </section>
         ) : (
           <WalletNotices wallet={wallet} />
         )}

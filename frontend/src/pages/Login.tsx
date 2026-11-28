@@ -144,6 +144,18 @@ export function LoginPage() {
             </p>
           )}
 
+          {USE_MOCK && (
+            <>
+              <div className="login-or" role="separator" aria-label="or"><span>or</span></div>
+              <button type="button" className="btn btn-outline btn-lg login-demo-btn" onClick={() => navigate("/demo/patient/overview")}>
+                <Icon name="demo" size={18} /> Explore the demo <span className="badge badge-demo">Demo</span>
+              </button>
+              <p className="login-demo-note small muted">
+                Synthetic data. No wallet needed. Nothing can be signed, sent or saved, and it gives no access to real records.
+              </p>
+            </>
+          )}
+
           <details className="login-help">
             <summary>
               <Icon name="help" size={16} /> New to MetaMask?
@@ -158,22 +170,7 @@ export function LoginPage() {
             </ol>
           </details>
 
-          {USE_MOCK && (
-            <section className="login-demo" aria-labelledby="demo-title">
-              <div>
-                <h2 id="demo-title">
-                  Explore the demo <span className="badge badge-demo">Demo</span>
-                </h2>
-                <p className="small muted">
-                  Look around with synthetic data. No wallet needed. Nothing can be signed, sent or saved, and the demo
-                  gives no access to real records.
-                </p>
-              </div>
-              <button type="button" className="btn btn-outline" onClick={() => navigate("/demo/patient/records")}>
-                Open demo
-              </button>
-            </section>
-          )}
+
         </div>
         <p className="login-foot small muted">
           Development network: {NETWORK_NAME} (chain {EXPECTED_CHAIN_ID.toString()}) · CareConsent prototype
