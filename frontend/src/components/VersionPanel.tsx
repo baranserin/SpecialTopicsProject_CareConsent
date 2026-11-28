@@ -28,8 +28,7 @@ export function VersionPanel({ record, selected, onToggle }: VersionPanelProps) 
         <span className={`chip chip-${record.resourceType}`}>{RESOURCE_LABEL[record.resourceType]}</span>
         <h2 id="version-heading">{record.title}</h2>
         <p className="muted small">
-          Select the exact versions you may want to share. Each version is immutable; a correction
-          is a new version and must be selected explicitly.
+          Tick the versions you want to share. A correction is saved as a new version, so choose the one you mean.
         </p>
       </header>
 

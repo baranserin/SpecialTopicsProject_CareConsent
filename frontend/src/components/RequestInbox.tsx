@@ -67,6 +67,8 @@ function Review({ request, patient, canSign, onClose, onApproved }: ReviewProps)
           versionCount={ids.length}
           canSign={canSign}
           fixedRecipient={request.requester}
+          fixedRecipientLabel={request.requesterLabel}
+          itemLabels={ids.map(versionLabel)}
           onCancel={onClose}
           onCreated={onApproved}
         />

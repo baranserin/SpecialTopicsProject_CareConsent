@@ -24,10 +24,10 @@ type Access = "owner" | "preview" | "other" | "signed-out";
 
 type View = "records" | "requests" | "grants" | "history";
 const VIEWS: { id: View; label: string }[] = [
-  { id: "records", label: "Records" },
-  { id: "requests", label: "Access requests" },
-  { id: "grants", label: "My grants" },
-  { id: "history", label: "Access history" },
+  { id: "records", label: "My records" },
+  { id: "requests", label: "Requests" },
+  { id: "grants", label: "Shared with others" },
+  { id: "history", label: "Activity" },
 ];
 
 export default function App() {
@@ -81,12 +81,14 @@ export default function App() {
       <main className="content">
         <section className="hero" aria-labelledby="page-title">
           <div className="hero-text">
-            <p className="eyebrow">Patient dashboard</p>
-            <h1 id="page-title">My health records</h1>
+            <p className="eyebrow">
+              {access === "owner" || access === "preview" ? `Hello, ${MOCK_PATIENT.label}` : "Welcome to CareConsent"}
+            </p>
+            <h1 id="page-title">Your health data, your rules</h1>
             <p>
               {access === "owner" || access === "preview"
-                ? `${MOCK_PATIENT.label} · choose exactly which record versions to share, with whom and for how long.`
-                : "Sign in with your patient wallet to see your own records and control who can access them."}
+                ? "Share only what you choose, with the person you choose, for as long as you choose. You can stop at any time."
+                : "Sign in with your patient wallet to see your records and decide who can access them."}
             </p>
           </div>
           {showStats && (
@@ -99,13 +101,17 @@ export default function App() {
                 <span className="stat-num">{MOCK_RECORDS.reduce((n, r) => n + r.versions.length, 0)}</span>
                 <span className="stat-label">Versions</span>
               </li>
-              <li className="stat">
-                <span className="stat-num">{requestCount ?? "–"}</span>
-                <span className="stat-label">Requests</span>
+              <li>
+                <button type="button" className="stat stat-link" onClick={() => setView("requests")}>
+                  <span className="stat-num">{requestCount ?? "–"}</span>
+                  <span className="stat-label">Waiting for you →</span>
+                </button>
               </li>
-              <li className="stat">
-                <span className="stat-num">{releaseCount ?? "–"}</span>
-                <span className="stat-label">Releases logged</span>
+              <li>
+                <button type="button" className="stat stat-link" onClick={() => setView("history")}>
+                  <span className="stat-num">{releaseCount ?? "–"}</span>
+                  <span className="stat-label">Times accessed →</span>
+                </button>
               </li>
             </ul>
           )}
