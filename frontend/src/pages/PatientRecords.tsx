@@ -206,18 +206,6 @@ export function PatientRecords({ patientAddress, signBlock, onGrantCreated }: Pa
               )}
             </div>
           )}
-
-          <SelectionSummary
-            records={records}
-            selected={selected}
-            patientAddress={patientAddress}
-            signBlock={signBlock}
-            onSharingChange={(open) => setDialog(open ? "choose" : null)}
-            onProgress={setDialog}
-            onGrantCreated={onGrantCreated}
-            onRemove={toggle}
-            onClear={() => setSelected(new Set())}
-          />
         </>
       )}
 
@@ -239,6 +227,21 @@ export function PatientRecords({ patientAddress, signBlock, onGrantCreated }: Pa
             ))}
           </div>
         </details>
+      )}
+
+      {/* Last on purpose: its spacer must be the final element so the fixed bar never hides content. */}
+      {load.kind === "ready" && records.length > 0 && (
+        <SelectionSummary
+          records={records}
+          selected={selected}
+          patientAddress={patientAddress}
+          signBlock={signBlock}
+          onSharingChange={(open) => setDialog(open ? "choose" : null)}
+          onProgress={setDialog}
+          onGrantCreated={onGrantCreated}
+          onRemove={toggle}
+          onClear={() => setSelected(new Set())}
+        />
       )}
     </>
   );

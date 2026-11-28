@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { rememberGrant } from "../chain/grantMemory";
 import { computeScopeCommitment, type Address, type Bytes32, type HealthRecord } from "../types/models";
 import { GrantForm } from "./GrantForm";
@@ -46,6 +46,22 @@ export function SelectionSummary({
 
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  // The bar is fixed to the viewport; a spacer as tall as the bar keeps the end of the page reachable.
+  const barRef = useRef<HTMLElement>(null);
+  const [barHeight, setBarHeight] = useState(0);
+  const hasItems = items.length > 0;
+  useEffect(() => {
+    const el = barRef.current;
+    if (!hasItems || !el) {
+      setBarHeight(0);
+      return;
+    }
+    const measure = () => setBarHeight(el.offsetHeight);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [hasItems]);
   const [didCreate, setDidCreate] = useState(false);
 
   const scope = useMemo((): { value: Bytes32 } | { error: string } | null => {
@@ -79,8 +95,8 @@ export function SelectionSummary({
     <>
       {items.length > 0 && (
         <>
-          <div className="sharebar-spacer" aria-hidden="true" />
-          <aside className="sharebar" aria-label="Record versions selected for sharing">
+          <div className="sharebar-spacer" style={{ height: barHeight + 28 }} aria-hidden="true" />
+          <aside className="sharebar" ref={barRef} aria-label="Record versions selected for sharing">
             <div className="sharebar-main">
               <strong>
                 {items.length} record {items.length === 1 ? "version" : "versions"} selected
