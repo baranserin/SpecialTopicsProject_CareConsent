@@ -7,6 +7,7 @@ import { VersionPanel } from "../components/VersionPanel";
 import { SelectionSummary } from "../components/SelectionSummary";
 import { HowItWorks } from "../components/HowItWorks";
 import { RESOURCE_LABEL } from "../components/format";
+import { Icon } from "../components/icons";
 
 type LoadState =
   | { kind: "loading" }
@@ -40,10 +41,12 @@ export function PatientRecords({ patientAddress, signBlock, onGrantCreated }: Pa
   const [load, setLoad] = useState<LoadState>({ kind: "loading" });
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
-  const [sharing, setSharing] = useState(false);
+  // Where the patient is inside the sharing dialog (null = closed); keeps the step guide in sync.
+  const [dialog, setDialog] = useState<null | "choose" | "review" | "done">(null);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<FhirResourceType | "all">("all");
-  const step: 1 | 2 | 3 = sharing ? 3 : selected.size > 0 ? 2 : 1;
+  const step: 1 | 2 | 3 | 4 =
+    dialog === "done" ? 4 : dialog === "review" ? 3 : dialog === "choose" || selected.size > 0 ? 2 : 1;
 
   // Only the latest request may update the page; an older, slower answer is ignored.
   const requestSeq = useRef(0);
@@ -140,13 +143,25 @@ export function PatientRecords({ patientAddress, signBlock, onGrantCreated }: Pa
               <label htmlFor="record-search" className="sr-only">
                 Search records
               </label>
+              <Icon name="search" />
               <input
                 id="record-search"
                 type="search"
                 placeholder="Search records, e.g. diabetes or antibiotic"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape" && query) {
+                    e.preventDefault();
+                    setQuery("");
+                  }
+                }}
               />
+              {query && (
+                <button type="button" className="search-clear" aria-label="Clear search" onClick={() => setQuery("")}>
+                  ×
+                </button>
+              )}
             </div>
             <div className="filters" role="group" aria-label="Filter by category">
               <button type="button" aria-pressed={category === "all"} className={category === "all" ? "is-on" : ""} onClick={() => setCategory("all")}>
@@ -197,7 +212,8 @@ export function PatientRecords({ patientAddress, signBlock, onGrantCreated }: Pa
             selected={selected}
             patientAddress={patientAddress}
             signBlock={signBlock}
-            onSharingChange={setSharing}
+            onSharingChange={(open) => setDialog(open ? "choose" : null)}
+            onProgress={setDialog}
             onGrantCreated={onGrantCreated}
             onRemove={toggle}
             onClear={() => setSelected(new Set())}

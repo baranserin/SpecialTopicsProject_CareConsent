@@ -10,6 +10,7 @@ import { PatientRecords } from "./pages/PatientRecords";
 import { GrantList } from "./components/GrantList";
 import { AccessHistory } from "./components/AccessHistory";
 import { RequestInbox } from "./components/RequestInbox";
+import { Icon } from "./components/icons";
 import { useWallet } from "./wallet/useWallet";
 import { NETWORK_NAME, ROLE_LABEL } from "./wallet/wallet";
 
@@ -23,11 +24,11 @@ import { NETWORK_NAME, ROLE_LABEL } from "./wallet/wallet";
 type Access = "owner" | "preview" | "other" | "signed-out";
 
 type View = "records" | "requests" | "grants" | "history";
-const VIEWS: { id: View; label: string }[] = [
-  { id: "records", label: "My records" },
-  { id: "requests", label: "Requests" },
-  { id: "grants", label: "Shared with others" },
-  { id: "history", label: "Activity" },
+const VIEWS: { id: View; label: string; icon: "records" | "requests" | "shared" | "activity" }[] = [
+  { id: "records", label: "My records", icon: "records" },
+  { id: "requests", label: "Requests", icon: "requests" },
+  { id: "grants", label: "Shared with others", icon: "shared" },
+  { id: "history", label: "Activity", icon: "activity" },
 ];
 
 export default function App() {
@@ -154,6 +155,7 @@ export default function App() {
                 className={view === v.id ? "is-on" : ""}
                 onClick={() => setView(v.id)}
               >
+                <Icon name={v.icon} />
                 {v.label}
                 {v.id === "requests" && access === "preview" && requestCount ? (
                   <span className="tab-count" aria-label={`${requestCount} waiting`}>{requestCount}</span>

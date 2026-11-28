@@ -342,3 +342,27 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
   .sharebar { flex-direction: column; align-items: stretch; }
   .sharebar-actions { justify-content: flex-end; }
 }
+
+/* ---------- network bar (compact) ---------- */
+.chainbar { margin-bottom: 0.7rem; border: 1px solid var(--border); border-radius: 8px; background: #fff; font-size: 0.86rem; }
+.chainbar > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.7rem; padding: 0.35rem 0.75rem; cursor: pointer; list-style: none; }
+.chainbar > summary::-webkit-details-marker { display: none; }
+.chainbar > summary::after { content: "Details"; margin-left: auto; color: var(--accent); font-weight: 600; font-size: 0.8rem; }
+.chainbar[open] > summary::after { content: "Hide"; }
+.chainbar-title { font-weight: 700; }
+.chainbar-status { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--muted); }
+.chainbar-body { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.5rem 0.75rem 0.75rem; border-top: 1px solid var(--border); }
+
+/* ---------- icons, search ---------- */
+.icon { width: 1.05rem; height: 1.05rem; flex: none; }
+.tabs button .icon { opacity: 0.8; }
+.tabs button.is-on .icon { opacity: 1; }
+.search { position: relative; }
+.search > .icon { position: absolute; left: 0.7rem; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.search input { padding-left: 2.2rem; padding-right: 2.2rem; }
+.search input::-webkit-search-cancel-button, .search input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+.search-clear {
+  position: absolute; right: 0.35rem; top: 50%; transform: translateY(-50%); width: 1.7rem; height: 1.7rem;
+  border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 1.2rem; line-height: 1; cursor: pointer;
+}
+.search-clear:hover { background: #eaf0f2; color: var(--text); }

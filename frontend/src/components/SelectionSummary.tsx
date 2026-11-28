@@ -12,6 +12,8 @@ interface SelectionSummaryProps {
   signBlock: string | null;
   /** Reports whether the sharing dialog is open (drives the step guide). */
   onSharingChange?: (open: boolean) => void;
+  /** Where the patient is inside the dialog (drives the step guide). */
+  onProgress?: (p: "choose" | "review" | "done") => void;
   onGrantCreated?: () => void;
   onRemove: (versionId: string) => void;
   onClear: () => void;
@@ -27,6 +29,7 @@ export function SelectionSummary({
   patientAddress,
   signBlock,
   onSharingChange,
+  onProgress,
   onGrantCreated,
   onRemove,
   onClear,
@@ -107,7 +110,7 @@ export function SelectionSummary({
                 Clear
               </button>
               <button type="button" className="btn" disabled={!scope || !("value" in scope)} onClick={() => setDialog(true)}>
-                Share…
+                Share selected records
               </button>
             </div>
           </aside>
@@ -123,6 +126,7 @@ export function SelectionSummary({
             itemLabels={labels}
             signBlock={signBlock}
             onBusyChange={setBusy}
+            onProgress={onProgress}
             onCancel={closeDialog}
             onCreated={(grantId) => {
               rememberGrant({

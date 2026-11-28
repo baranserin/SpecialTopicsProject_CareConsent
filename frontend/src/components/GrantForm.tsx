@@ -27,6 +27,8 @@ interface GrantFormProps {
   fixedRecipient?: Address;
   fixedRecipientLabel?: string;
   onBusyChange?: (busy: boolean) => void;
+  /** Reports where the patient is, so the page-level step guide stays in sync with this dialog. */
+  onProgress?: (p: "choose" | "review" | "done") => void;
   onCancel: () => void;
   /** Called once the grant is confirmed on chain and read back. */
   onCreated: (grantId: Bytes32) => void;
@@ -45,6 +47,7 @@ export function GrantForm({
   fixedRecipient,
   fixedRecipientLabel,
   onBusyChange,
+  onProgress,
   onCancel,
   onCreated,
 }: GrantFormProps) {
@@ -59,6 +62,9 @@ export function GrantForm({
   const canSign = signBlock === null;
   const busy = tx.phase === "awaiting-signature" || tx.phase === "pending";
   useEffect(() => onBusyChange?.(busy), [busy, onBusyChange]);
+  useEffect(() => {
+    onProgress?.(doneGrant ? "done" : step === 3 ? "review" : "choose");
+  }, [step, doneGrant, onProgress]);
 
   // Expiry is decided by chain time, so read it for an exact date (not available in preview).
   useEffect(() => {
