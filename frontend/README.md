@@ -22,6 +22,8 @@ Patient dashboard and access history (React + TypeScript + MetaMask).
 
 - **My grants** page (P4): grants read from the chain (`GrantCreated` events) with Active / Expired /
   Revoked status, and revoke through MetaMask with an honest limits notice
+- **Access history** page (P5): synthetic release receipts, each checked against its own commitment
+  and the on-chain `ReleaseRecorded` event (matches / altered / chain differs / no chain event)
 
 Not implemented yet: clinician and researcher screens, gateway
 API integration.
