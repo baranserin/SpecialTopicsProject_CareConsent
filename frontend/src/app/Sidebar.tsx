@@ -17,7 +17,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
       <div className={`scrim${open ? " is-open" : ""}`} onClick={onClose} aria-hidden="true" />
       <aside id="app-sidebar" className={`sidebar${open ? " is-open" : ""}`} aria-label="Main navigation">
         <div className="sidebar-brand">
-          <Link to={`${base}/records`} aria-label="CareConsent home">
+          <Link to={`${base}/overview`} aria-label="CareConsent home">
             <img className="logo-full" src="/logo.png" alt="CareConsent" width="168" height="35" />
             <img className="logo-mark" src="/favicon.png" alt="" width="34" height="34" />
           </Link>

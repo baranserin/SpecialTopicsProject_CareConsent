@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 import { USE_MOCK } from "../api/records";
 import { LoginPage } from "../pages/Login";
 import { ActivityPage } from "../pages/patient/Activity";
+import { OverviewPage } from "../pages/patient/Overview";
 import { RecordsPage } from "../pages/patient/Records";
 import { RequestsPage } from "../pages/patient/Requests";
 import { SharedPage } from "../pages/patient/Shared";
@@ -13,6 +14,7 @@ import { Shell } from "./Shell";
 /** Patient pages are shared by the live workspace and the demo; only the surrounding mode differs. */
 const patientPages = (
   <>
+    <Route path="overview" element={<OverviewPage />} />
     <Route path="records" element={<RecordsPage />} />
     <Route path="requests" element={<RequestsPage />} />
     <Route path="shared" element={<SharedPage />} />
@@ -40,7 +42,7 @@ export function AppRoutes() {
       {/* Demo: synthetic data only, never touches the wallet, the chain or a gateway. */}
       {USE_MOCK && (
         <Route path="/demo/patient" element={<Shell mode="demo" />}>
-          <Route index element={<Navigate to="records" replace />} />
+          <Route index element={<Navigate to="overview" replace />} />
           {patientPages}
         </Route>
       )}
@@ -53,7 +55,7 @@ export function AppRoutes() {
           </RequireRole>
         }
       >
-        <Route index element={<Navigate to="records" replace />} />
+        <Route index element={<Navigate to="overview" replace />} />
         {patientPages}
       </Route>
 

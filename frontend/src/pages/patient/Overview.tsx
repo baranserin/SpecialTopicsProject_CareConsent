@@ -1,0 +1,382 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { loadAccessRequests } from "../../api/requests";
+import { loadReceipts } from "../../api/receipts";
+import { recallGrant } from "../../chain/grantMemory";
+import { loadOverview, type OverviewData } from "../../chain/overview";
+import { verifyRelease, type Verification } from "../../chain/receipts";
+import { TX_CONFIRMED_EVENT } from "../../chain/transactions";
+import { useSession } from "../../app/session";
+import { useWorkspace } from "../../app/workspace";
+import { formatEpoch, shortHex } from "../../components/format";
+import { Icon, type IconName } from "../../components/icons";
+import { NoActivityIllustration, NothingSharedIllustration } from "../../components/illustrations";
+import { PageHeader } from "../../components/PageHeader";
+import { RecordIcon } from "../../components/RecordIcon";
+import { AccessDenied, ServiceUnavailable } from "../../components/StatusMessage";
+import { MOCK_RECORDS } from "../../mocks/mockData";
+import { PURPOSE_LABEL, type AccessReceipt } from "../../types/models";
+import { NETWORK_NAME } from "../../wallet/wallet";
+
+type Source = "chain" | "gateway" | "demo";
+
+function SourceChip({ source }: { source: Source }) {
+  const text = source === "chain" ? "Chain" : source === "gateway" ? "Gateway · not connected" : "Demo data";
+  return <span className={`source source-${source}`}>{text}</span>;
+}
+
+interface StatCardProps {
+  icon: IconName;
+  label: string;
+  value: number | string;
+  hint: string;
+  source: Source;
+  loading?: boolean;
+}
+
+function StatCard({ icon, label, value, hint, source, loading }: StatCardProps) {
+  return (
+    <section className="stat-card" aria-label={label}>
+      <div className="stat-card-top">
+        <span className="stat-icon"><Icon name={icon} size={18} /></span>
+        <SourceChip source={source} />
+      </div>
+      <p className="stat-value num">{loading ? <span className="skeleton skeleton-num" /> : value}</p>
+      <p className="stat-label">{label}</p>
+      <p className="stat-hint small muted">{hint}</p>
+    </section>
+  );
+}
+
+function Card({ title, action, children, className = "" }: { title: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
+  return (
+    <section className={`ov-card ${className}`}>
+      <header className="ov-card-head">
+        <h2>{title}</h2>
+        {action}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+function CardEmpty({ illustration, title, text }: { illustration: "shared" | "activity"; title: string; text: string }) {
+  return (
+    <div className="card-empty">
+      {illustration === "shared" ? <NothingSharedIllustration /> : <NoActivityIllustration />}
+      <p className="card-empty-title">{title}</p>
+      <p className="small muted">{text}</p>
+    </div>
+  );
+}
+
+function timeLeft(seconds: number): string {
+  if (seconds <= 0) return "now";
+  const hours = Math.floor(seconds / 3600);
+  if (hours < 1) return "less than an hour";
+  if (hours < 24) return `${hours} ${hours === 1 ? "hour" : "hours"}`;
+  const days = Math.floor(hours / 24);
+  return `${days} ${days === 1 ? "day" : "days"}`;
+}
+
+const CHECK: Record<string, { label: string; className: string }> = {
+  verified: { label: "Verified", className: "badge-ok" },
+  unverified: { label: "Not verified", className: "badge-neutral" },
+  failed: { label: "Check failed", className: "badge-bad" },
+};
+
+interface ActivityRow {
+  id: string;
+  recipient: string;
+  purpose: number;
+  time: number;
+  check: Verification;
+  demo: boolean;
+}
+
+function ActivityTable({ rows }: { rows: ActivityRow[] }) {
+  return (
+    <div className="table-wrap">
+      <table className="table">
+        <caption className="sr-only">Most recent releases</caption>
+        <thead>
+          <tr>
+            <th scope="col">Released to</th>
+            <th scope="col">Purpose</th>
+            <th scope="col">When</th>
+            <th scope="col">Receipt check</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const c = CHECK[r.check.kind];
+            return (
+              <tr key={r.id}>
+                <td className="mono" title={r.recipient}>{shortHex(r.recipient, 8, 6)}</td>
+                <td>{PURPOSE_LABEL[r.purpose as 1 | 2] ?? "Unknown"}</td>
+                <td className="num">{formatEpoch(r.time)}</td>
+                <td>
+                  {r.demo && <span className="badge badge-demo">Demo</span>} <span className={`badge ${c.className}`}>{c.label}</span>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function SharingStatus({ active, expired, revoked }: { active: number; expired: number; revoked: number }) {
+  const total = active + expired + revoked;
+  const part = (n: number) => (total === 0 ? 0 : (n / total) * 100);
+  return (
+    <div className="status-bar-wrap">
+      <div className="status-bar" role="img" aria-label={`${active} active, ${expired} expired, ${revoked} revoked`}>
+        {total === 0 ? (
+          <span className="status-seg seg-none" style={{ width: "100%" }} />
+        ) : (
+          <>
+            <span className="status-seg seg-active" style={{ width: `${part(active)}%` }} />
+            <span className="status-seg seg-expired" style={{ width: `${part(expired)}%` }} />
+            <span className="status-seg seg-revoked" style={{ width: `${part(revoked)}%` }} />
+          </>
+        )}
+      </div>
+      <ul className="status-legend small">
+        <li><span className="legend-dot seg-active" />Active <strong className="num">{active}</strong></li>
+        <li><span className="legend-dot seg-expired" />Expired <strong className="num">{expired}</strong></li>
+        <li><span className="legend-dot seg-revoked" />Revoked <strong className="num">{revoked}</strong></li>
+      </ul>
+    </div>
+  );
+}
+
+function RecordsSnapshot({ base }: { base: string }) {
+  const rows = useMemo(() => {
+    const map = new Map<string, { type: (typeof MOCK_RECORDS)[number]["resourceType"]; records: number; versions: number }>();
+    for (const r of MOCK_RECORDS) {
+      const e = map.get(r.resourceType) ?? { type: r.resourceType, records: 0, versions: 0 };
+      e.records += 1;
+      e.versions += r.versions.length;
+      map.set(r.resourceType, e);
+    }
+    return [...map.values()];
+  }, []);
+  const label = { Condition: "Conditions", MedicationStatement: "Medications", AllergyIntolerance: "Allergies", Observation: "Observations" } as const;
+  return (
+    <Card
+      title="Your records"
+      action={<SourceChip source="demo" />}
+      className="ov-records"
+    >
+      <ul className="snapshot">
+        {rows.map((r) => (
+          <li key={r.type}>
+            <span className={`record-icon record-icon-${r.type}`}><RecordIcon type={r.type} /></span>
+            <span className="snapshot-name">{label[r.type]}</span>
+            <span className="small muted num">{r.records} {r.records === 1 ? "record" : "records"} · {r.versions} versions</span>
+          </li>
+        ))}
+      </ul>
+      <p className="small muted">The records are synthetic until the gateway delivers real ones.</p>
+      <Link to={`${base}/records`} className="card-link">Open My records <Icon name="arrowRight" size={14} /></Link>
+    </Card>
+  );
+}
+
+/** Live overview: every number comes from the real local chain. */
+function LiveOverview() {
+  const { wallet } = useSession();
+  const { patient, base, grantsVersion, live } = useWorkspace();
+  const [state, setState] = useState<{ kind: "loading" } | { kind: "ready"; data: OverviewData } | { kind: "error" }>({ kind: "loading" });
+
+  const refresh = useCallback(
+    async (quiet = false) => {
+      if (!live) return;
+      if (!quiet) setState({ kind: "loading" });
+      try {
+        setState({ kind: "ready", data: await loadOverview(patient) });
+      } catch {
+        setState({ kind: "error" });
+      }
+    },
+    [live, patient],
+  );
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh, grantsVersion]);
+
+  useEffect(() => {
+    const quiet = () => void refresh(true);
+    window.addEventListener(TX_CONFIRMED_EVENT, quiet);
+    return () => window.removeEventListener(TX_CONFIRMED_EVENT, quiet);
+  }, [refresh]);
+
+  if (!live) {
+    return (
+      <>
+        <PageHeader title="Overview" description="What you share and who received it." />
+        <AccessDenied title="Wrong network" detail={`Switch MetaMask to ${NETWORK_NAME}${wallet.onExpectedChain ? "" : "."} to read your summary from the chain.`} />
+      </>
+    );
+  }
+
+  const loading = state.kind === "loading";
+  const data = state.kind === "ready" ? state.data : null;
+
+  const activity: ActivityRow[] = (data?.releases ?? []).slice(0, 5).map((r) => ({
+    id: r.releaseId,
+    recipient: r.grantee,
+    purpose: r.purpose,
+    time: r.recordedAt,
+    // Receipt details come from the gateway, which is not connected: without them nothing is "Verified".
+    check: verifyRelease(r.receiptCommitment, undefined),
+    demo: false,
+  }));
+
+  return (
+    <>
+      <PageHeader
+        title="Overview"
+        description="What you share, who can still receive it and what the gateway released, read from the chain."
+        actions={
+          <>
+            <button type="button" className="btn btn-outline" onClick={() => void refresh()} disabled={loading}>Refresh</button>
+            <Link to={`${base}/records`} className="btn">Share records</Link>
+          </>
+        }
+      />
+
+      {state.kind === "error" && (
+        <ServiceUnavailable detail="Your summary could not be read from the chain. Check that Anvil is running and the contracts are deployed." onRetry={() => void refresh()} />
+      )}
+
+      {state.kind !== "error" && (
+        <>
+          <div className="stat-grid">
+            <StatCard icon="shield" label="Active permissions" value={data?.active ?? 0} loading={loading} source="chain" hint="People who can receive your records right now." />
+            <StatCard icon="calendar" label="Ending within 7 days" value={data?.expiringSoon.length ?? 0} loading={loading} source="chain" hint="Active permissions that end soon." />
+            <StatCard icon="activity" label="Releases recorded" value={data?.releases.length ?? 0} loading={loading} source="chain" hint="Times the gateway released records and anchored a receipt." />
+            <StatCard icon="records" label="Registered versions" value={data?.registeredVersions ?? 0} loading={loading} source="chain" hint="Record versions anchored on the chain. The demo records are not registered." />
+          </div>
+
+          <div className="ov-grid">
+            <Card title="Recent activity" action={<Link to={`${base}/activity`} className="card-link">View all <Icon name="arrowRight" size={14} /></Link>} className="ov-activity">
+              {loading ? (
+                <div className="skeleton skeleton-block" />
+              ) : activity.length === 0 ? (
+                <CardEmpty illustration="activity" title="No releases yet" text="When a recipient receives your records, the release and its receipt check appear here." />
+              ) : (
+                <ActivityTable rows={activity} />
+              )}
+              {!loading && activity.length > 0 && (
+                <p className="small muted">A release is made on a recipient's request. It does not mean the person opened or read the data.</p>
+              )}
+            </Card>
+
+            <Card title="Sharing status" action={<SourceChip source="chain" />} className="ov-status">
+              {loading ? <div className="skeleton skeleton-line" /> : <SharingStatus active={data?.active ?? 0} expired={data?.expired ?? 0} revoked={data?.revoked ?? 0} />}
+              <Link to={`${base}/shared`} className="card-link">Manage permissions <Icon name="arrowRight" size={14} /></Link>
+            </Card>
+
+            <Card title="Ending soon" className="ov-expiring">
+              {loading ? (
+                <div className="skeleton skeleton-block" />
+              ) : (data?.expiringSoon.length ?? 0) === 0 ? (
+                <CardEmpty illustration="shared" title="Nothing ends soon" text="Permissions that end within 7 days are listed here." />
+              ) : (
+                <ul className="expiring">
+                  {data!.expiringSoon.slice(0, 5).map(({ grant }) => {
+                    const memory = recallGrant(grant.grantId, patient, grant.scopeCommitment);
+                    return (
+                      <li key={grant.grantId}>
+                        <span className="mono" title={grant.grantee}>{shortHex(grant.grantee, 8, 6)}</span>
+                        <span className="small muted">
+                          {memory ? `${memory.labels.length} ${memory.labels.length === 1 ? "version" : "versions"}` : "Versions not stored in this browser"}
+                        </span>
+                        <span className="expiring-when num">Ends in {timeLeft(grant.expiresAt - data!.chainTime)}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </Card>
+
+            <RecordsSnapshot base={base} />
+
+            <Card title="Waiting for your decision" className="ov-requests">
+              <ul className="waiting">
+                <li>
+                  <span>
+                    <strong>Treatment requests</strong>
+                    <span className="small muted">Clinicians ask through the gateway.</span>
+                  </span>
+                  <SourceChip source="gateway" />
+                </li>
+                <li>
+                  <span>
+                    <strong>Research requests</strong>
+                    <span className="small muted">Funded on the chain, each needs its own approval.</span>
+                  </span>
+                  <span className="waiting-count num">{loading ? "…" : data?.researchWaiting ?? "–"}</span>
+                </li>
+              </ul>
+              <Link to={`${base}/requests`} className="card-link">Open requests <Icon name="arrowRight" size={14} /></Link>
+            </Card>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+/** Demo overview: synthetic data only, labelled as such. It reads no wallet and no chain. */
+function DemoOverview() {
+  const { base } = useWorkspace();
+  const [requests, setRequests] = useState<number | null>(null);
+  const [receipts, setReceipts] = useState<AccessReceipt[] | null>(null);
+
+  useEffect(() => {
+    loadAccessRequests().then((r) => setRequests(r.length), () => setRequests(null));
+    loadReceipts().then(setReceipts, () => setReceipts(null));
+  }, []);
+
+  const versions = MOCK_RECORDS.reduce((n, r) => n + r.versions.length, 0);
+  const activity: ActivityRow[] = (receipts ?? []).slice(0, 5).map((r) => ({
+    id: r.releaseId,
+    recipient: r.grantee,
+    purpose: r.purpose,
+    time: r.recordedAt,
+    check: verifyRelease(null, r),
+    demo: true,
+  }));
+
+  return (
+    <>
+      <PageHeader title="Overview" description="A tour with synthetic data. Nothing here is read from a chain or a wallet." actions={<Link to={`${base}/records`} className="btn">Open My records</Link>} />
+      <div className="stat-grid">
+        <StatCard icon="records" label="Records" value={MOCK_RECORDS.length} source="demo" hint="Synthetic health records." />
+        <StatCard icon="clipboard" label="Record versions" value={versions} source="demo" hint="Including corrections." />
+        <StatCard icon="requests" label="Requests waiting" value={requests ?? "–"} source="demo" hint="Synthetic requests." />
+        <StatCard icon="activity" label="Releases" value={receipts?.length ?? "–"} source="demo" hint="Synthetic receipts." />
+      </div>
+      <div className="ov-grid ov-grid-demo">
+        <Card title="Recent activity" action={<Link to={`${base}/activity`} className="card-link">View all <Icon name="arrowRight" size={14} /></Link>} className="ov-activity">
+          {activity.length === 0 ? <CardEmpty illustration="activity" title="No releases" text="Synthetic receipts appear here." /> : <ActivityTable rows={activity} />}
+          <p className="small muted">Demo receipts are never shown as verified: there is no chain event to compare them with.</p>
+        </Card>
+        <Card title="Sharing status" action={<SourceChip source="demo" />} className="ov-status">
+          <CardEmpty illustration="shared" title="Permissions are read from the chain" text="Sign in with MetaMask on Anvil to see what you share. The demo has no chain access." />
+        </Card>
+        <RecordsSnapshot base={base} />
+      </div>
+    </>
+  );
+}
+
+export function OverviewPage() {
+  const { mode } = useWorkspace();
+  return mode === "demo" ? <DemoOverview /> : <LiveOverview />;
+}

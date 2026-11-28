@@ -7,7 +7,7 @@ import { useSession } from "./session";
 export function roleHome(role: Role): string {
   switch (role) {
     case "patient":
-      return "/patient/records";
+      return "/patient/overview";
     case "clinician":
       return "/clinician";
     case "researcher":

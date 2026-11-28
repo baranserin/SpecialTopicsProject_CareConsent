@@ -121,6 +121,7 @@ async function main() {
     const waitFor = async (expr, ms = 8000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = await ev(expr); if (v && !String(v).startsWith("EXC")) return v; await sleep(150); } return false; };
     const click = (sel, text) => ev(`(()=>{const els=[...document.querySelectorAll(${JSON.stringify(sel)})];const el=${text ? `els.find(e=>e.textContent.includes(${JSON.stringify(text)}))` : "els[0]"};if(!el)return "NOT FOUND";el.click();return "ok"})()`);
     const nav = (label) => ev(`(()=>{const a=[...document.querySelectorAll(".sidebar .nav-link")].find(e=>e.textContent.includes(${JSON.stringify(label)}));if(!a)return "NOT FOUND";a.click();return "ok"})()`);
+    const stat = (label) => ev(`(()=>{const c=[...document.querySelectorAll(".stat-card")].find(x=>x.getAttribute("aria-label")===${JSON.stringify(label)});return c?parseInt(c.querySelector(".stat-value").textContent,10):-1})()`);
     const text = (sel) => ev(`document.querySelector(${JSON.stringify(sel)})?.innerText ?? ""`);
     // Enter needs a real keyDown with text so the browser fires the click; other keys use rawKeyDown.
     const key = async (k, code, vk, txt) => {
@@ -170,12 +171,16 @@ async function main() {
     const chipHeight = await ev("document.querySelector('.netstatus-chip')?.getBoundingClientRect().height");
     check("network status is a compact chip in the topbar (<= 40px)", chipHeight && chipHeight <= 40, `height ${chipHeight}`);
     check("network chip shows the chain and block number", /Anvil \(local\) · block \d+/.test(await text(".netstatus-label")), await text(".netstatus-label"));
-    check("sidebar marks the current page", (await ev("document.querySelector('.sidebar .nav-link[aria-current=page]')?.textContent.trim()")) === "My records");
+    check("after sign-in the patient lands on the Overview", (await ev("document.querySelector('.sidebar .nav-link[aria-current=page]')?.textContent.trim()")) === "Overview" && /Overview/.test(await text("h1")));
+    await waitFor("document.querySelectorAll('.stat-card .skeleton').length === 0");
+    check("Overview has four summary cards, each labelled as chain data", (await ev("document.querySelectorAll('.stat-card .source-chain').length")) === 4);
+    const ovActive0 = await stat("Active permissions"), ovReleases0 = await stat("Releases recorded");
     const block0 = await blockNow();
 
     await nav("Shared with others"); await waitFor("!!document.querySelector('.group')");
     const base = { active: await count(1), expired: await count(2), revoked: await count(3) };
     console.log(`  baseline grants active/expired/revoked: ${JSON.stringify(base)}`);
+    check("Overview active count equals the Shared with others page", ovActive0 === base.active, `overview ${ovActive0}, grants page ${base.active}`);
     await nav("My records"); await sleep(500);
 
     // ---------------------------------------------------------------- selection and step guide
@@ -222,6 +227,9 @@ async function main() {
     // ---------------------------------------------------------------- active grant and activity
     await nav("Shared with others"); await waitFor("!!document.querySelector('.group')");
     check("Active group gained the new grant", (await count(1)) === base.active + 1, `active ${base.active} -> ${await count(1)}`);
+    await nav("Overview"); await waitFor("document.querySelectorAll('.stat-card .skeleton').length === 0");
+    check("Overview shows the new grant without a reload", (await stat("Active permissions")) === ovActive0 + 1, `overview ${ovActive0} -> ${await stat("Active permissions")}`);
+    await nav("Shared with others"); await waitFor("!!document.querySelector('.group')");
     const activeText = await text(".item-grant-active");
     check("active grant lists purpose, items and expiry", /Treatment/.test(activeText) && /version/.test(activeText) && /Expires/.test(activeText));
     await shot("05-active");
@@ -230,6 +238,10 @@ async function main() {
     castAs(GATEWAY, CM, "recordRelease(bytes32,bytes32,address,uint8,bytes32,bytes32)", hex(0xabc01), grantId, CLINICIAN, "1", scope, hex(0xdef01));
     await nav("Activity"); await waitFor("!!document.querySelector('.item-list')"); await sleep(800);
     const realRow = await ev("[...document.querySelectorAll('.item')].find(i=>!i.innerText.includes('Demo data'))?.innerText ?? ''");
+    await nav("Overview"); await waitFor("document.querySelectorAll('.stat-card .skeleton').length === 0"); await sleep(400);
+    check("Overview counts the real gateway release", (await stat("Releases recorded")) === ovReleases0 + 1, `releases ${ovReleases0} -> ${await stat("Releases recorded")}`);
+    check("Overview recent activity shows it as not verified, never verified", /Not verified/.test(await text(".ov-activity")) && !/\bVerified\b/.test((await text(".ov-activity")).replace(/Not verified/g, "")));
+    await nav("Activity"); await waitFor("!!document.querySelector('.item-list')"); await sleep(400);
     check("activity shows the real on-chain release without a Demo badge", /Released to/.test(realRow), realRow.split("\n")[0]);
     check("a real release without receipt details is 'Not verified', never 'Verified'", /Not verified/.test(realRow) && !/\bVerified\b/.test(realRow.replace("Not verified", "")));
     check("activity wording does not claim the recipient read the data", /does not mean the person opened/.test(await text(".panel-head")));
@@ -272,7 +284,7 @@ async function main() {
     const afterReload = await ev("({badge: !!document.querySelector('.login-account'), shell: !!document.querySelector('.sidebar'), signin: location.pathname === '/login'})");
     check("after a reload the wallet is restored but sign-in is required again", afterReload.badge && !afterReload.shell && afterReload.signin, JSON.stringify(afterReload));
     await signIn(); await sleep(800);
-    check("after signing in again the selection is empty and the tab is My records", (await ev("!document.querySelector('.sharebar')")) === true && (await ev("document.querySelector('.sidebar .nav-link[aria-current=page]')?.textContent.trim()")) === "My records");
+    check("after signing in again the selection is empty and the page is the Overview", (await ev("!document.querySelector('.sharebar')")) === true && (await ev("document.querySelector('.sidebar .nav-link[aria-current=page]')?.textContent.trim()")) === "Overview");
     await nav("Shared with others"); await waitFor("!!document.querySelector('.group')");
     check("the item list of a grant survives a reload (browser copy matches the chain)", /version/.test(await text(".item-grant-revoked")));
 
@@ -346,7 +358,7 @@ async function main() {
         await nav("Requests"); await sleep(500);
         check("mobile: choosing a page closes the drawer and shows that page", (await ev("!document.querySelector('.sidebar').classList.contains('is-open') && /Requests/.test(document.querySelector('h1')?.textContent||'')")) === true);
       }
-      for (const v of ["My records", "Requests", "Shared with others", "Activity"]) {
+      for (const v of ["Overview", "My records", "Requests", "Shared with others", "Activity"]) {
         await nav(v); await sleep(700);
         const over = await ev("document.documentElement.scrollWidth - window.innerWidth");
         check(`${L.name}: no horizontal overflow on '${v}'`, over <= 1, `overflow ${over}px`);

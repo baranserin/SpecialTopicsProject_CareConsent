@@ -6,8 +6,9 @@ Patient dashboard and access history (React + TypeScript + MetaMask).
 
 ## Current status
 
-Patient pages (all four tabs work in the synthetic preview; the chain-backed parts need MetaMask + Anvil):
+Patient pages (all of them work in the synthetic demo; the chain-backed parts need MetaMask + Anvil):
 
+- **Overview**: summary cards read from the chain, recent activity, sharing status and permissions ending soon
 - **My records**: record list with search and category filter, version selection (kept across
   filters), three-step sharing dialog (who, how long, review) showing recipient, purpose, record
   versions and expiry, signed in MetaMask with pending / rejected / reverted / failed states
@@ -112,6 +113,36 @@ Notes:
 Troubleshooting: after restarting Anvil, MetaMask may keep old nonces. Use MetaMask
 Settings → Advanced → **Clear activity tab data** for the account.
 
+## Application structure and routes
+
+The app is a routed workspace (`react-router-dom`) with a left sidebar, a topbar and one page per task.
+Type is Inter (self-hosted through `@fontsource-variable/inter`, no external font request) and icons are
+Lucide. Brand colours come from the CareConsent logo.
+
+| Route | What it is |
+|---|---|
+| `/login` | Sign-in: connection steps (wallet, account, network, sign in) and the demo as a separate option |
+| `/patient/overview` | **Overview**: four summary cards, recent activity, sharing status, ending-soon list. All numbers come from the real chain |
+| `/patient/records`, `/requests`, `/shared`, `/activity` | My records, Requests, Shared with others, Activity |
+| `/demo/patient/...` | The demo: the same pages with synthetic data. See the rules below |
+| `/clinician`, `/researcher` | Planned workspaces. They show an honest "not available yet" page, never invented data |
+
+Navigation: full sidebar on desktop, icon rail on tablet (below 1100 px), off-canvas drawer on mobile
+(below 760 px; focus moves in, Tab stays inside, Escape closes).
+
+**Overview data sources** (each card says where its number comes from): grants and their status
+(`GrantCreated` events plus `getGrantStatus`), releases (`ReleaseRecorded`), registered versions
+(`VersionRegistered`) and research requests (`ResearchRequestFunded`). Treatment requests and receipt
+details need the gateway and are labelled "Gateway · not connected". "Ending within 7 days" uses chain
+time, not the browser clock.
+
+**Demo rules** (a stricter version of "preview"):
+- It is never the default. The sign-in page offers it as an option, and `?preview=1` links redirect to it.
+- It makes **no wallet request and no chain call**. The wallet hook is switched off under `/demo`, and an
+  end-to-end check fails if the demo touches the wallet or the RPC.
+- The demo "role" is not an authorisation. It cannot open the live workspace, cannot sign or send, and
+  shows no success for anything that needs the gateway.
+- Every demo page carries a ribbon and "Demo data" labels.
 ## Dependencies on other modules (backend / gateway)
 
 The frontend only consumes other modules (`docs/design/frontend-screen-flow.md`). It never invents
@@ -139,7 +170,7 @@ Two kinds of checks, both run from `frontend/`. `npm run build` also type-checks
 ```bash
 npm run build         # type check + production build
 npm run test:logic    # 21 logic tests, no chain or browser needed
-npm run test:e2e      # 79 end-to-end checks against a local Anvil (see prerequisites)
+npm run test:e2e      # 104 end-to-end checks against a local Anvil (see prerequisites)
 ```
 
 **Logic tests** (`tests/logic.test.mjs`) bundle the real TypeScript sources with esbuild and run them
@@ -177,9 +208,13 @@ public/                    CareConsent logo and favicon
 tests/                     logic tests and end-to-end checks (see "Tests")
 src/
   main.tsx                 React entry
-  App.tsx                  page header, tabs, sign-in gate, access decision
+  App.tsx                  router and session provider
+  app/                     shell (sidebar, topbar, account menu, network status), routes, guards, session and workspace contexts
+  pages/Login.tsx          sign-in screen
+  pages/patient/           Overview, Records, Requests, Shared, Activity pages
   styles.css               styles and colour tokens
   pages/PatientRecords.tsx records with search and filter, selection, sharing dialog, demo states
+  chain/overview.ts        data for the Overview page, read from the chain
   api/                     data access: records, treatment requests, receipts (synthetic sources)
   mocks/mockData.ts        synthetic patient records and versions, Anvil test accounts
   types/models.ts          contract-aligned types, grant status rule, scopeCommitment

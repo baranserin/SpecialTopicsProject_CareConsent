@@ -14,7 +14,13 @@ export interface NavGroup {
 
 /** Patient workspace navigation (the same routes serve the live workspace and the demo). */
 export const PATIENT_NAV: NavGroup[] = [
-  { label: "Workspace", items: [{ to: "records", label: "My records", icon: "records" }] },
+  {
+    label: "Workspace",
+    items: [
+      { to: "overview", label: "Overview", icon: "overview" },
+      { to: "records", label: "My records", icon: "records" },
+    ],
+  },
   {
     label: "Sharing",
     items: [
