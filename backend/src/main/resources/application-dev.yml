@@ -1,0 +1,14 @@
+# Local development profile: run with  ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+spring:
+  datasource:
+    # Persistent local database (git-ignored). Holds the protected storage manifest in later phases.
+    url: ${CC_DB_URL:jdbc:h2:file:./data/careconsent;AUTO_SERVER=FALSE}
+
+careconsent:
+  keys:
+    # Development default; generated on first use in the dev profile only (Phase 2).
+    kek-path: ${CC_KEK_PATH:./data/dev.kek}
+
+logging:
+  level:
+    com.careconsent: DEBUG
