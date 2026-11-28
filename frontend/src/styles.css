@@ -127,19 +127,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .banner-error { background: var(--bad-soft); color: var(--bad); }
 
 /* ---------- wallet ---------- */
-.wallet { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.address-badge {
-  display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.7rem; border-radius: 999px;
-  background: var(--accent-soft); border: 1px solid var(--line);
-}
-.address-badge .role { font-size: 0.8rem; font-weight: 700; color: var(--accent-strong); }
 .dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; }
-.dot-ok { background: #22a06b; }
-.dot-warn { background: #e8a317; }
 
 /* ---------- chain status ---------- */
-.chain-panel { margin-bottom: 0.9rem; gap: 0.5rem; padding: 0.7rem 1rem; }
-.chain-panel summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; cursor: pointer; font-weight: 600; }
 .kv { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.25rem 0.9rem; }
 .kv-row { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 0.5rem; font-size: 0.9rem; }
 .kv dt { color: var(--muted); }
@@ -312,7 +302,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 /* ---------- small screens ---------- */
 @media (max-width: 680px) {
   .content { padding: 0.9rem; }
-  .btn, .filters button, .tabs button { min-height: 2.5rem; }
+  .btn, .filters button { min-height: 2.5rem; }
   .sharebar { flex-direction: column; align-items: stretch; }
   .sharebar-actions { justify-content: flex-end; }
 }
