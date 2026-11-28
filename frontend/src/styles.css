@@ -1,7 +1,7 @@
 /* CareConsent frontend styles.
    Brand: logo navy and teal. Flat surfaces, thin borders, no decorative motion. */
 :root {
-  --bg: #f5f8f9;
+  --bg: #f4f7f9;
   --panel: #ffffff;
   --text: #14262e;
   --muted: #53686f;
@@ -53,27 +53,8 @@ a { color: inherit; }
 }
 
 /* ---------- layout ---------- */
-.app { min-height: 100vh; display: flex; flex-direction: column; }
-.topbar {
-  display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: space-between; align-items: center;
-  padding: 0.5rem 1.25rem; background: #fff; border-bottom: 1px solid var(--border);
-}
-.brand img { height: 2.4rem; width: auto; display: block; }
-.topbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
-.content { flex: 1; width: 100%; max-width: 1180px; margin: 0 auto; padding: 1.1rem 1.25rem 2.5rem; }
-.stack { display: flex; flex-direction: column; gap: 1rem; }
-
-/* compact page header */
-.pagehead {
-  display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; justify-content: space-between; align-items: center;
-  padding: 0.8rem 1.1rem; margin-bottom: 0.9rem; border-radius: var(--radius); color: #fff; background: var(--navy);
-}
-.pagehead p { color: #cfe2ea; font-size: 0.9rem; }
-.pagehead-meta { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; align-items: center; font-size: 0.85rem; }
-.pagehead-meta span { color: #fff; }
-.pagehead .link-btn { color: #9fe0cf; }
-
 /* ---------- generic ---------- */
+.stack { display: flex; flex-direction: column; gap: 1rem; }
 .muted { color: var(--muted); }
 .small { font-size: 0.86rem; }
 .mono { font-family: ui-monospace, SFMono-Regular, "Cascadia Mono", Menlo, monospace; font-size: 0.82rem; }
@@ -145,16 +126,6 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .banner-warn { background: var(--warn-soft); color: var(--warn); }
 .banner-error { background: var(--bad-soft); color: var(--bad); }
 
-/* ---------- navigation ---------- */
-.tabs { display: flex; gap: 0.25rem; margin-bottom: 0.9rem; border-bottom: 1px solid var(--border); overflow-x: auto; }
-.tabs button {
-  border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font: inherit; font-weight: 600;
-  padding: 0.55rem 0.9rem; cursor: pointer; display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap;
-}
-.tabs button:hover { color: var(--text); }
-.tabs button.is-on { color: var(--accent-strong); border-bottom-color: var(--accent); }
-.tab-count { min-width: 1.2rem; padding: 0 0.35rem; border-radius: 999px; background: var(--accent); color: #fff; font-size: 0.7rem; line-height: 1.2rem; text-align: center; }
-
 /* ---------- wallet ---------- */
 .wallet { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .address-badge {
@@ -174,11 +145,6 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 680px) { .kv-row { grid-template-columns: minmax(0, 1fr); gap: 0; } }
-
-/* ---------- sign-in ---------- */
-.signin-card { max-width: 560px; border-top: 3px solid var(--accent); }
-.signin-card ol { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.35rem; }
-.signin-card .btn { align-self: flex-start; }
 
 /* ---------- guide, search, filters ---------- */
 .how { list-style: none; margin: 0 0 0.9rem; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
@@ -351,20 +317,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
   .sharebar-actions { justify-content: flex-end; }
 }
 
-/* ---------- network bar (compact) ---------- */
-.chainbar { margin-bottom: 0.7rem; border: 1px solid var(--border); border-radius: 8px; background: #fff; font-size: 0.86rem; }
-.chainbar > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.7rem; padding: 0.35rem 0.75rem; cursor: pointer; list-style: none; }
-.chainbar > summary::-webkit-details-marker { display: none; }
-.chainbar > summary::after { content: "Details"; margin-left: auto; color: var(--accent); font-weight: 600; font-size: 0.8rem; }
-.chainbar[open] > summary::after { content: "Hide"; }
-.chainbar-title { font-weight: 700; }
-.chainbar-status { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--muted); }
-.chainbar-body { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.5rem 0.75rem 0.75rem; border-top: 1px solid var(--border); }
-
 /* ---------- icons, search ---------- */
 .icon { flex: none; }
-.tabs button .icon { opacity: 0.8; }
-.tabs button.is-on .icon { opacity: 1; }
 .search { position: relative; }
 .search > .icon { position: absolute; left: 0.7rem; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .search input { padding-left: 2.2rem; padding-right: 2.2rem; }

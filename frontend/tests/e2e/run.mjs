@@ -120,6 +120,7 @@ async function main() {
     };
     const waitFor = async (expr, ms = 8000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = await ev(expr); if (v && !String(v).startsWith("EXC")) return v; await sleep(150); } return false; };
     const click = (sel, text) => ev(`(()=>{const els=[...document.querySelectorAll(${JSON.stringify(sel)})];const el=${text ? `els.find(e=>e.textContent.includes(${JSON.stringify(text)}))` : "els[0]"};if(!el)return "NOT FOUND";el.click();return "ok"})()`);
+    const nav = (label) => ev(`(()=>{const a=[...document.querySelectorAll(".sidebar .nav-link")].find(e=>e.textContent.includes(${JSON.stringify(label)}));if(!a)return "NOT FOUND";a.click();return "ok"})()`);
     const text = (sel) => ev(`document.querySelector(${JSON.stringify(sel)})?.innerText ?? ""`);
     // Enter needs a real keyDown with text so the browser fires the click; other keys use rawKeyDown.
     const key = async (k, code, vk, txt) => {
@@ -131,7 +132,7 @@ async function main() {
       const l = await send("DOMDebugger.getEventListeners", { objectId: doc.result.result.objectId });
       return (l.result?.listeners ?? []).filter((x) => x.type === "keydown").length;
     };
-    const blockNow = async () => parseInt(String(await text(".chainbar-status")).match(/block (\d+)/)?.[1] ?? "-1", 10);
+    const blockNow = async () => parseInt(String(await text(".netstatus-label")).match(/block (\d+)/)?.[1] ?? "-1", 10);
     const guide = () => text(".how-now strong");
     const go = async (url) => { await send("Page.navigate", { url }); await sleep(1800); };
     const count = async (n) => parseInt(await ev(`document.querySelector("#grp-${n} .count")?.textContent ?? "-1"`), 10);
@@ -140,7 +141,7 @@ async function main() {
       await click(".wallet .btn", "Connect wallet");
       await waitFor("!!document.querySelector('.address-badge')");
       await click(".wallet .btn", "Sign in");
-      return waitFor("!!document.querySelector('.tabs')", 10000);
+      return waitFor("!!document.querySelector('.sidebar')", 10000);
     };
     const pickTwo = async () => {
       await ev("document.querySelectorAll('.record-item')[0].click()"); await sleep(150);
@@ -164,17 +165,18 @@ async function main() {
     await go(APP_URL);
 
     // ---------------------------------------------------------------- sign-in and chrome
-    check("signs in as the patient on Anvil (tabs visible)", await signIn());
+    check("signs in as the patient on Anvil (sidebar visible)", await signIn());
     await sleep(1200); await shot("01-home");
-    const barHeight = await ev("document.querySelector('.chainbar')?.getBoundingClientRect().height");
-    check("network bar is compact (<= 48px collapsed)", barHeight && barHeight <= 48, `height ${barHeight}`);
-    check("network bar shows block and contracts deployed", /block \d+ · contracts deployed/.test(await text(".chainbar-status")), await text(".chainbar-status"));
+    const chipHeight = await ev("document.querySelector('.netstatus-chip')?.getBoundingClientRect().height");
+    check("network status is a compact chip in the topbar (<= 40px)", chipHeight && chipHeight <= 40, `height ${chipHeight}`);
+    check("network chip shows the chain and block number", /Anvil \(local\) · block \d+/.test(await text(".netstatus-label")), await text(".netstatus-label"));
+    check("sidebar marks the current page", (await ev("document.querySelector('.sidebar .nav-link[aria-current=page]')?.textContent.trim()")) === "My records");
     const block0 = await blockNow();
 
-    await click(".tabs button", "Shared with others"); await waitFor("!!document.querySelector('.group')");
+    await nav("Shared with others"); await waitFor("!!document.querySelector('.group')");
     const base = { active: await count(1), expired: await count(2), revoked: await count(3) };
     console.log(`  baseline grants active/expired/revoked: ${JSON.stringify(base)}`);
-    await click(".tabs button", "My records"); await sleep(500);
+    await nav("My records"); await sleep(500);
 
     // ---------------------------------------------------------------- selection and step guide
     await pickTwo();
@@ -218,7 +220,7 @@ async function main() {
     check("guide is back on step 1", (await guide()) === "Pick what to share", await guide());
 
     // ---------------------------------------------------------------- active grant and activity
-    await click(".tabs button", "Shared with others"); await waitFor("!!document.querySelector('.group')");
+    await nav("Shared with others"); await waitFor("!!document.querySelector('.group')");
     check("Active group gained the new grant", (await count(1)) === base.active + 1, `active ${base.active} -> ${await count(1)}`);
     const activeText = await text(".item-grant-active");
     check("active grant lists purpose, items and expiry", /Treatment/.test(activeText) && /version/.test(activeText) && /Expires/.test(activeText));
@@ -226,7 +228,7 @@ async function main() {
     const [grantId, scope] = JSON.parse(await ev("JSON.stringify([...document.querySelectorAll('.item-grant-active details.tech dd.mono')].map(e=>e.getAttribute('title')))"));
 
     castAs(GATEWAY, CM, "recordRelease(bytes32,bytes32,address,uint8,bytes32,bytes32)", hex(0xabc01), grantId, CLINICIAN, "1", scope, hex(0xdef01));
-    await click(".tabs button", "Activity"); await waitFor("!!document.querySelector('.item-list')"); await sleep(800);
+    await nav("Activity"); await waitFor("!!document.querySelector('.item-list')"); await sleep(800);
     const realRow = await ev("[...document.querySelectorAll('.item')].find(i=>!i.innerText.includes('Demo data'))?.innerText ?? ''");
     check("activity shows the real on-chain release without a Demo badge", /Released to/.test(realRow), realRow.split("\n")[0]);
     check("a real release without receipt details is 'Not verified', never 'Verified'", /Not verified/.test(realRow) && !/\bVerified\b/.test(realRow.replace("Not verified", "")));
@@ -234,7 +236,7 @@ async function main() {
     await shot("06-activity");
 
     // ---------------------------------------------------------------- revoke: revert, refresh, states
-    await click(".tabs button", "Shared with others"); await waitFor("!!document.querySelector('.item-grant-active')");
+    await nav("Shared with others"); await waitFor("!!document.querySelector('.item-grant-active')");
     await click(".item-grant-active .btn", "Stop sharing"); await waitFor("!!document.querySelector('.modal')");
     check("revoke dialog states the future-only effect and that copies are not recalled", /refuses every new request/.test(await text(".modal")) && /not recalled/.test(await text(".modal")));
     castAs(PATIENT, CM, "revokeGrant(bytes32)", grantId); // revoke behind the page's back, so the UI's own attempt reverts
@@ -247,9 +249,9 @@ async function main() {
     check("revoked grant shows 'Revoked on'", /Revoked on/.test(await text(".item-grant-revoked")));
     await shot("08-revoked");
 
-    await click(".tabs button", "My records"); await sleep(600); await pickTwo(); await openDialogToReview();
+    await nav("My records"); await sleep(600); await pickTwo(); await openDialogToReview();
     await confirmShare(); await click(".wizard-actions .btn", "Done");
-    await click(".tabs button", "Shared with others"); await waitFor("!!document.querySelector('.item-grant-active')");
+    await nav("Shared with others"); await waitFor("!!document.querySelector('.item-grant-active')");
     await ev("window.__wallet.reject = true");
     await click(".item-grant-active .btn", "Stop sharing"); await waitFor("!!document.querySelector('.modal')");
     await click(".modal .btn-danger", "Stop sharing in MetaMask");
@@ -267,15 +269,15 @@ async function main() {
 
     // ---------------------------------------------------------------- page refresh
     await go(APP_URL); await sleep(800);
-    const afterReload = await ev("({badge: !!document.querySelector('.address-badge'), tabs: !!document.querySelector('.tabs'), signin: !!document.querySelector('.signin-card')})");
-    check("after a reload the wallet is restored but sign-in is required again", afterReload.badge && !afterReload.tabs && afterReload.signin, JSON.stringify(afterReload));
+    const afterReload = await ev("({badge: !!document.querySelector('.address-badge'), shell: !!document.querySelector('.sidebar'), signin: location.pathname === '/login'})");
+    check("after a reload the wallet is restored but sign-in is required again", afterReload.badge && !afterReload.shell && afterReload.signin, JSON.stringify(afterReload));
     await signIn(); await sleep(800);
-    check("after signing in again the selection is empty and the tab is My records", (await ev("!document.querySelector('.sharebar')")) === true && (await ev("document.querySelector('.tabs .is-on')?.innerText.trim()")) === "My records");
-    await click(".tabs button", "Shared with others"); await waitFor("!!document.querySelector('.group')");
+    check("after signing in again the selection is empty and the tab is My records", (await ev("!document.querySelector('.sharebar')")) === true && (await ev("document.querySelector('.sidebar .nav-link[aria-current=page]')?.textContent.trim()")) === "My records");
+    await nav("Shared with others"); await waitFor("!!document.querySelector('.group')");
     check("the item list of a grant survives a reload (browser copy matches the chain)", /version/.test(await text(".item-grant-revoked")));
 
     // ---------------------------------------------------------------- keyboard
-    await click(".tabs button", "My records"); await sleep(500);
+    await nav("My records"); await sleep(500);
     await ev("document.getElementById('record-search').focus()");
     await send("Input.insertText", { text: "diab" }); await sleep(250);
     check("typing in the search box filters the list", /1 of 6 records shown/.test(await text(".toolbar + p")), await text(".toolbar + p"));
@@ -310,12 +312,26 @@ async function main() {
     for (const L of layouts) {
       await send("Emulation.setDeviceMetricsOverride", { width: L.width, height: L.height, deviceScaleFactor: L.dpr, mobile: !!L.mobile });
       await sleep(500);
+      if (L.mobile) {
+        await ev("window.scrollTo(0,0)"); await sleep(200);
+        check("mobile: the navigation drawer is closed by default", (await ev("document.querySelector('.sidebar').getBoundingClientRect().right <= 1")) === true);
+        await ev("document.querySelector('.menu-btn').click()"); await sleep(350);
+        check("mobile: the menu button opens the drawer", (await ev("document.querySelector('.sidebar').classList.contains('is-open') && document.querySelector('.sidebar').getBoundingClientRect().left >= -1")) === true);
+        let drawerInside = true;
+        for (let i = 0; i < 9; i++) { await key("Tab", "Tab", 9); if ((await ev("document.querySelector('.sidebar').contains(document.activeElement)")) !== true) drawerInside = false; }
+        check("mobile: Tab stays inside the open drawer", drawerInside);
+        await key("Escape", "Escape", 27); await sleep(350);
+        check("mobile: Escape closes the drawer and returns focus to the menu button", (await ev("!document.querySelector('.sidebar').classList.contains('is-open') && document.activeElement === document.querySelector('.menu-btn')")) === true);
+        await ev("document.querySelector('.menu-btn').click()"); await sleep(300);
+        await nav("Requests"); await sleep(500);
+        check("mobile: choosing a page closes the drawer and shows that page", (await ev("!document.querySelector('.sidebar').classList.contains('is-open') && /Requests/.test(document.querySelector('h1')?.textContent||'')")) === true);
+      }
       for (const v of ["My records", "Requests", "Shared with others", "Activity"]) {
-        await click(".tabs button", v); await sleep(700);
+        await nav(v); await sleep(700);
         const over = await ev("document.documentElement.scrollWidth - window.innerWidth");
         check(`${L.name}: no horizontal overflow on '${v}'`, over <= 1, `overflow ${over}px`);
       }
-      await click(".tabs button", "My records"); await sleep(500); await pickTwo();
+      await nav("My records"); await sleep(500); await pickTwo();
       await ev("window.scrollTo(0, document.body.scrollHeight)"); await sleep(250);
       const covered = await ev("(()=>{const bar=document.querySelector('.sharebar').getBoundingClientRect();const last=document.querySelector('.demo-tools').getBoundingClientRect();return last.bottom - bar.top})()");
       check(`${L.name}: the selection bar does not cover the end of the page`, covered <= 1, `overlap ${Math.round(covered)}px`);
