@@ -137,10 +137,10 @@ async function main() {
     const go = async (url) => { await send("Page.navigate", { url }); await sleep(1800); };
     const count = async (n) => parseInt(await ev(`document.querySelector("#grp-${n} .count")?.textContent ?? "-1"`), 10);
     const signIn = async () => {
-      await waitFor("!!document.querySelector('.wallet .btn')");
-      await click(".wallet .btn", "Connect wallet");
-      await waitFor("!!document.querySelector('.address-badge')");
-      await click(".wallet .btn", "Sign in");
+      await waitFor("!!document.querySelector('.login-cta')");
+      await click(".login-cta", "Connect MetaMask");
+      await waitFor("!!document.querySelector('.login-account')");
+      await click(".login-cta", "Sign in");
       return waitFor("!!document.querySelector('.sidebar')", 10000);
     };
     const pickTwo = async () => {
@@ -269,12 +269,32 @@ async function main() {
 
     // ---------------------------------------------------------------- page refresh
     await go(APP_URL); await sleep(800);
-    const afterReload = await ev("({badge: !!document.querySelector('.address-badge'), shell: !!document.querySelector('.sidebar'), signin: location.pathname === '/login'})");
+    const afterReload = await ev("({badge: !!document.querySelector('.login-account'), shell: !!document.querySelector('.sidebar'), signin: location.pathname === '/login'})");
     check("after a reload the wallet is restored but sign-in is required again", afterReload.badge && !afterReload.shell && afterReload.signin, JSON.stringify(afterReload));
     await signIn(); await sleep(800);
     check("after signing in again the selection is empty and the tab is My records", (await ev("!document.querySelector('.sharebar')")) === true && (await ev("document.querySelector('.sidebar .nav-link[aria-current=page]')?.textContent.trim()")) === "My records");
     await nav("Shared with others"); await waitFor("!!document.querySelector('.group')");
     check("the item list of a grant survives a reload (browser copy matches the chain)", /version/.test(await text(".item-grant-revoked")));
+
+    // ---------------------------------------------------------------- sign-in page and demo isolation
+    await ev("document.querySelector('.account-btn').click()"); await sleep(200);
+    await ev("[...document.querySelectorAll('.account-pop .menu-item')].find(b=>b.textContent.includes('Sign out')).click()"); await sleep(600);
+    check("signing out returns to the sign-in page", (await ev("location.pathname")) === "/login");
+    check("the sign-in page offers the demo as an option, not by default", (await ev("!!document.querySelector('.login-demo')")) === true && (await ev("location.pathname")) === "/login");
+    await go(APP_URL + "/demo/patient/records"); await sleep(1000);
+    check("the demo shows its ribbon and synthetic records", /demo/i.test(await text(".demo-ribbon")) && (await ev("document.querySelectorAll('.record-item').length")) > 0);
+    const walletCalls = await ev("window.__wallet.log.length");
+    const chainCalls = await ev("performance.getEntriesByType('resource').filter(e=>e.name.includes('8545')).length");
+    check("the demo makes no wallet request and no chain call", walletCalls === 0 && chainCalls === 0, `wallet calls ${walletCalls}, chain calls ${chainCalls}`);
+    await pickTwo(); await openDialogToReview();
+    check("in the demo the sharing dialog cannot send (explains why)", /demo/i.test(await text(".modal")) && (await ev("[...document.querySelectorAll('.wizard-actions .btn')].find(b=>b.textContent.includes('Confirm')).disabled")) === true);
+    await key("Escape", "Escape", 27); await sleep(250);
+    await nav("Shared with others"); await sleep(500);
+    check("the demo cannot read permissions (they come from the chain)", /Sign in to see what you shared/.test(await text(".state")));
+    check("the demo still made no wallet request after using it", (await ev("window.__wallet.log.length")) === 0);
+    await go(APP_URL + "/patient/records");
+    check("the demo role grants no access to the live workspace", (await ev("location.pathname")) === "/login");
+    await signIn(); await sleep(600);
 
     // ---------------------------------------------------------------- keyboard
     await nav("My records"); await sleep(500);

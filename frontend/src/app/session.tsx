@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useLocation } from "react-router-dom";
 import { useWallet, type UseWallet } from "../wallet/useWallet";
 
 interface SessionValue {
@@ -11,7 +12,9 @@ const SessionContext = createContext<SessionValue | null>(null);
 
 /** One wallet instance for the whole app, so every page sees the same connection and session. */
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const wallet = useWallet();
+  // The synthetic demo (/demo/...) never reads or listens to the wallet.
+  const { pathname } = useLocation();
+  const wallet = useWallet(!pathname.startsWith("/demo"));
   const hadSession = useRef(false);
   const [sessionEnded, setSessionEnded] = useState(false);
 

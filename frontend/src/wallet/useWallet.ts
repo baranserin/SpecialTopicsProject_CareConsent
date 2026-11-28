@@ -39,7 +39,11 @@ export interface UseWallet {
   clearError: () => void;
 }
 
-export function useWallet(): UseWallet {
+/**
+ * @param enabled When false (the synthetic demo) the hook makes no wallet request and registers no
+ *                wallet listener, so the demo cannot touch the wallet in any way.
+ */
+export function useWallet(enabled = true): UseWallet {
   const hasProvider = getInjectedProvider() !== null;
   const [address, setAddress] = useState<Address | null>(null);
   const [chainId, setChainId] = useState<bigint | null>(null);
@@ -55,7 +59,7 @@ export function useWallet(): UseWallet {
   // A session is bound to one account and chain, so any change ends it.
   useEffect(() => {
     const eth = getInjectedProvider();
-    if (!eth) return;
+    if (!enabled || !eth) return;
     readWalletState()
       .then((s) => {
         setAddress(s.address);
@@ -78,7 +82,7 @@ export function useWallet(): UseWallet {
       eth.removeListener?.("accountsChanged", onAccounts);
       eth.removeListener?.("chainChanged", onChain);
     };
-  }, []);
+  }, [enabled]);
 
   // End the session when it expires.
   useEffect(() => {
