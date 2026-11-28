@@ -136,6 +136,12 @@ Navigation: full sidebar on desktop, icon rail on tablet (below 1100 px), off-ca
 details need the gateway and are labelled "Gateway · not connected". "Ending within 7 days" uses chain
 time, not the browser clock.
 
+**Reading the numbers:** "Active permissions" counts permissions; "People with access" counts distinct
+recipients, so one person with several permissions is counted once. Recipients the prototype knows are
+shown by name (Dr. Clinician, Research group, from the Anvil development-account convention); any other
+wallet is shown as "Unknown wallet" with its address. Records are synthetic and not registered on the
+chain: the Overview counts the versions your wallet really registered separately and labels them "Chain".
+
 **Demo rules** (a stricter version of "preview"):
 - It is never the default. The sign-in page offers it as an option, and `?preview=1` links redirect to it.
 - It makes **no wallet request and no chain call**. The wallet hook is switched off under `/demo`, and an
@@ -170,7 +176,7 @@ Two kinds of checks, both run from `frontend/`. `npm run build` also type-checks
 ```bash
 npm run build         # type check + production build
 npm run test:logic    # 21 logic tests, no chain or browser needed
-npm run test:e2e      # 104 end-to-end checks against a local Anvil (see prerequisites)
+npm run test:e2e      # 116 end-to-end checks against a local Anvil (see prerequisites)
 ```
 
 **Logic tests** (`tests/logic.test.mjs`) bundle the real TypeScript sources with esbuild and run them

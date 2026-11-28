@@ -37,6 +37,7 @@ const CM = env.CONSENT_MANAGER_ADDRESS ?? "0xe7f1725E7734CE288F8367e1Bb143E90bb3
 const PATIENT = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"; // account #2
 const GATEWAY = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8"; // account #1
 const CLINICIAN = "0x90F79bf6EB2c4f870365E785982E1f101E93b906"; // account #3
+const STRANGER = "0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc"; // account #5: not a known recipient
 
 const BROWSER_CANDIDATES = [
   env.BROWSER_PATH,
@@ -136,7 +137,7 @@ async function main() {
     const blockNow = async () => parseInt(String(await text(".netstatus-label")).match(/block (\d+)/)?.[1] ?? "-1", 10);
     const guide = () => text(".how-now strong");
     const go = async (url) => { await send("Page.navigate", { url }); await sleep(1800); };
-    const count = async (n) => parseInt(await ev(`document.querySelector("#grp-${n} .count")?.textContent ?? "-1"`), 10);
+    const count = async (n) => parseInt(await ev(`document.querySelector("#grp-${n} .count")?.textContent ?? (document.querySelector(".group") ? "-1" : "0")`), 10);
     const signIn = async () => {
       await waitFor("!!document.querySelector('.login-cta')");
       await click(".login-cta", "Connect MetaMask");
@@ -174,10 +175,13 @@ async function main() {
     check("after sign-in the patient lands on the Overview", (await ev("document.querySelector('.sidebar .nav-link[aria-current=page]')?.textContent.trim()")) === "Overview" && /Overview/.test(await text("h1")));
     await waitFor("document.querySelectorAll('.stat-card .skeleton').length === 0");
     check("Overview has four summary cards, each labelled as chain data", (await ev("document.querySelectorAll('.stat-card .source-chain').length")) === 4);
-    const ovActive0 = await stat("Active permissions"), ovReleases0 = await stat("Releases recorded");
+    const ovActive0 = await stat("Active permissions"), ovReleases0 = await stat("Releases recorded"), ovPeople0 = await stat("People with access");
+    check("Overview keeps permissions and people as separate numbers (people never exceed permissions)", ovActive0 >= 0 && ovPeople0 >= 0 && ovPeople0 <= ovActive0, `permissions ${ovActive0}, people ${ovPeople0}`);
+    check("Overview has a compact welcome strip", (await ev("document.querySelector('.welcome')?.getBoundingClientRect().height")) <= 90 && /Welcome back/.test(await text(".welcome")));
+    check("Overview separates synthetic records from versions registered on the chain", /not registered on the chain/.test(await text(".ov-records")) && (await ev("!!document.querySelector('.ov-records .source-demo') && !!document.querySelector('.ov-records .onchain-note .source-chain')")) === true);
     const block0 = await blockNow();
 
-    await nav("Shared with others"); await waitFor("!!document.querySelector('.group')");
+    await nav("Shared with others"); await waitFor("!!document.querySelector('.group, .state-empty')");
     const base = { active: await count(1), expired: await count(2), revoked: await count(3) };
     console.log(`  baseline grants active/expired/revoked: ${JSON.stringify(base)}`);
     check("Overview active count equals the Shared with others page", ovActive0 === base.active, `overview ${ovActive0}, grants page ${base.active}`);
@@ -227,8 +231,11 @@ async function main() {
     // ---------------------------------------------------------------- active grant and activity
     await nav("Shared with others"); await waitFor("!!document.querySelector('.group')");
     check("Active group gained the new grant", (await count(1)) === base.active + 1, `active ${base.active} -> ${await count(1)}`);
+    check("Shared with others shows the known recipient by name", /Dr\. Clinician/.test(await text(".item-grant-active")));
+    const peopleDom = await ev("new Set([...document.querySelectorAll('.item-grant-active .recipient')].map(e => e.title.split(' · ').pop().toLowerCase())).size");
     await nav("Overview"); await waitFor("document.querySelectorAll('.stat-card .skeleton').length === 0");
     check("Overview shows the new grant without a reload", (await stat("Active permissions")) === ovActive0 + 1, `overview ${ovActive0} -> ${await stat("Active permissions")}`);
+    check("People with access equals the distinct recipients of active permissions", (await stat("People with access")) === peopleDom, `overview ${await stat("People with access")}, permissions page ${peopleDom}`);
     await nav("Shared with others"); await waitFor("!!document.querySelector('.group')");
     const activeText = await text(".item-grant-active");
     check("active grant lists purpose, items and expiry", /Treatment/.test(activeText) && /version/.test(activeText) && /Expires/.test(activeText));
@@ -272,11 +279,12 @@ async function main() {
     await ev("window.__wallet.reject = false");
     await click(".modal .btn-outline", "Keep sharing");
 
-    castAs(PATIENT, CM, "grantAccess(bytes32,address,uint8,bytes32,uint64)", hex(0x5eed02), CLINICIAN, "1", hex(0x5c0be1), String(Math.floor(Date.now() / 1000) + 3600));
+    castAs(PATIENT, CM, "grantAccess(bytes32,address,uint8,bytes32,uint64)", hex(0x5eed02), STRANGER, "1", hex(0x5c0be1), String(Math.floor(Date.now() / 1000) + 3600));
     await rpc("evm_increaseTime", [40 * 24 * 3600]); await rpc("evm_mine");
     await click(".panel-head .btn", "Refresh"); await sleep(1500);
     check("Expired group gained grants after the end date passed", (await count(2)) > base.expired, `expired ${base.expired} -> ${await count(2)}`);
     check("an expired grant has no stop-sharing button", (await ev("!document.querySelector('.item-grant-expired .btn')")) === true);
+    check("an unknown wallet is labelled as unknown, never given a name", (await ev("[...document.querySelectorAll('.item-grant-expired')].some(e => /Unknown wallet/.test(e.innerText))")) === true);
     await shot("09-expired");
 
     // ---------------------------------------------------------------- page refresh
@@ -292,9 +300,14 @@ async function main() {
     await ev("document.querySelector('.account-btn').click()"); await sleep(200);
     await ev("[...document.querySelectorAll('.account-pop .menu-item')].find(b=>b.textContent.includes('Sign out')).click()"); await sleep(600);
     check("signing out returns to the sign-in page", (await ev("location.pathname")) === "/login");
-    check("the sign-in page offers the demo as an option, not by default", (await ev("!!document.querySelector('.login-demo')")) === true && (await ev("location.pathname")) === "/login");
+    check("the sign-in page offers the demo as an option, not by default", (await ev("!!document.querySelector('.login-demo-btn')")) === true && (await ev("location.pathname")) === "/login");
+    check("the demo button is visible without scrolling, right under the primary action", (await ev("(()=>{const d=document.querySelector('.login-demo-btn').getBoundingClientRect();const c=document.querySelector('.login-cta').getBoundingClientRect();return d.top>=c.bottom && d.bottom<=window.innerHeight})()")) === true);
     await go(APP_URL + "/demo/patient/records"); await sleep(1000);
     check("the demo shows its ribbon and synthetic records", /demo/i.test(await text(".demo-ribbon")) && (await ev("document.querySelectorAll('.record-item').length")) > 0);
+    await nav("Overview"); await sleep(700);
+    check("the demo Overview has a welcome note and only demo-labelled cards", /demo/i.test(await text(".welcome")) && (await ev("document.querySelectorAll('.stat-card .source-demo').length")) === 4 && (await ev("document.querySelectorAll('.stat-card .source-chain').length")) === 0);
+    check("the demo notice is a labelled landmark", (await ev("document.querySelector('section.demo-ribbon[aria-label]') !== null")) === true);
+    await nav("My records"); await sleep(600);
     const walletCalls = await ev("window.__wallet.log.length");
     const chainCalls = await ev("performance.getEntriesByType('resource').filter(e=>e.name.includes('8545')).length");
     check("the demo makes no wallet request and no chain call", walletCalls === 0 && chainCalls === 0, `wallet calls ${walletCalls}, chain calls ${chainCalls}`);
@@ -357,10 +370,14 @@ async function main() {
         await ev("document.querySelector('.menu-btn').click()"); await sleep(300);
         await nav("Requests"); await sleep(500);
         check("mobile: choosing a page closes the drawer and shows that page", (await ev("!document.querySelector('.sidebar').classList.contains('is-open') && /Requests/.test(document.querySelector('h1')?.textContent||'')")) === true);
+        await nav("Overview"); await waitFor("document.querySelectorAll('.stat-card .skeleton').length === 0"); await sleep(500);
+        check("mobile: the account button has an accessible name although its text is hidden", /^Account menu, \w+/.test(await ev("document.querySelector('.account-btn').getAttribute('aria-label') || ''")));
+        check("mobile: the topbar has no breadcrumb that could be clipped", (await ev("getComputedStyle(document.querySelector('.crumbs')).display")) === "none");
+        check("mobile: the Overview activity table stacks into labelled rows", (await ev("getComputedStyle(document.querySelector('.table-stack td')).display")) === "flex");
       }
       for (const v of ["Overview", "My records", "Requests", "Shared with others", "Activity"]) {
         await nav(v); await sleep(700);
-        const over = await ev("document.documentElement.scrollWidth - window.innerWidth");
+        const over = await ev("document.documentElement.scrollWidth - document.documentElement.clientWidth");
         check(`${L.name}: no horizontal overflow on '${v}'`, over <= 1, `overflow ${over}px`);
       }
       await nav("My records"); await sleep(500); await pickTwo();
@@ -368,7 +385,7 @@ async function main() {
       const covered = await ev("(()=>{const bar=document.querySelector('.sharebar').getBoundingClientRect();const last=document.querySelector('.demo-tools').getBoundingClientRect();return last.bottom - bar.top})()");
       check(`${L.name}: the selection bar does not cover the end of the page`, covered <= 1, `overlap ${Math.round(covered)}px`);
       await click(".sharebar .btn", "Share selected records"); await waitFor("!!document.querySelector('.modal')"); await sleep(300);
-      const fit = await ev("(()=>{const r=document.querySelector('.modal').getBoundingClientRect();const c=document.querySelector('.modal-close').getBoundingClientRect();return {over:document.documentElement.scrollWidth-window.innerWidth, inX:r.left>=-1&&r.right<=window.innerWidth+1, closeVisible:c.top>=0&&c.right<=window.innerWidth+1}})()");
+      const fit = await ev("(()=>{const r=document.querySelector('.modal').getBoundingClientRect();const c=document.querySelector('.modal-close').getBoundingClientRect();return {over:document.documentElement.scrollWidth-document.documentElement.clientWidth, inX:r.left>=-1&&r.right<=window.innerWidth+1, closeVisible:c.top>=0&&c.right<=window.innerWidth+1}})()");
       check(`${L.name}: the sharing dialog fits and its close button is reachable`, fit.over <= 1 && fit.inX && fit.closeVisible, JSON.stringify(fit));
       await shot(`10-${L.width}x${L.height}@${L.dpr}-dialog`);
       await key("Escape", "Escape", 27); await sleep(250);
