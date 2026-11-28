@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { USE_MOCK } from "./api/records";
 import { MOCK_PATIENT, MOCK_RECORDS } from "./mocks/mockData";
 import { loadAccessRequests } from "./api/requests";
@@ -11,10 +11,10 @@ import { GrantList } from "./components/GrantList";
 import { AccessHistory } from "./components/AccessHistory";
 import { RequestInbox } from "./components/RequestInbox";
 import { useWallet } from "./wallet/useWallet";
-import { ROLE_LABEL } from "./wallet/wallet";
+import { NETWORK_NAME, ROLE_LABEL } from "./wallet/wallet";
 
 /**
- * Who may see the patient records page:
+ * Who may see the patient pages:
  * - "owner": signed in with the wallet that owns the records
  * - "preview": not signed in, synthetic preview explicitly opened (mock mode only)
  * - "other": signed in with another account (clinician, researcher, ...)
@@ -49,21 +49,48 @@ export default function App() {
     : preview && USE_MOCK
       ? "preview"
       : "signed-out";
+  const patientView = access === "owner" || access === "preview";
+  /** Signed in as the patient on the expected chain: reads and transactions go to the real chain. */
+  const live = access === "owner" && wallet.onExpectedChain;
 
-  // Counts for the summary tiles (synthetic data only; "–" when a source is unavailable).
+  // Why signing is currently impossible; null when it is possible.
+  const signBlock: string | null =
+    access === "preview"
+      ? "This is a preview with synthetic data. Connect MetaMask to Anvil and sign in as the patient (account #2) to share for real."
+      : access !== "owner"
+        ? "Your wallet is not signed in. Connect it and sign in as the patient to continue."
+        : !wallet.onExpectedChain
+          ? `MetaMask is on the wrong network. Switch to ${NETWORK_NAME} to continue.`
+          : null;
+
+  // Remember that a session existed, so the sign-in card can explain why the page went away.
+  const hadSession = useRef(false);
+  const [sessionEnded, setSessionEnded] = useState(false);
+  useEffect(() => {
+    if (session) {
+      hadSession.current = true;
+      setSessionEnded(false);
+    } else if (hadSession.current) {
+      hadSession.current = false;
+      setSessionEnded(true);
+    }
+  }, [session]);
+
+  // Counts shown in the page header. Requests and releases exist only as synthetic data today.
   const [requestCount, setRequestCount] = useState<number | null>(null);
   const [releaseCount, setReleaseCount] = useState<number | null>(null);
-  const showStats = USE_MOCK && (access === "owner" || access === "preview");
   useEffect(() => {
-    if (!showStats) return;
+    if (access !== "preview") return;
     loadAccessRequests().then((r) => setRequestCount(r.length), () => setRequestCount(null));
     loadReceipts().then((r) => setReleaseCount(r.length), () => setReleaseCount(null));
-  }, [showStats]);
+  }, [access]);
 
   // Signing in replaces the anonymous preview.
   useEffect(() => {
     if (session) setPreview(false);
   }, [session]);
+
+  const versionTotal = MOCK_RECORDS.reduce((n, r) => n + r.versions.length, 0);
 
   return (
     <div className="app">
@@ -72,117 +99,118 @@ export default function App() {
           <img src="/logo.png" alt="CareConsent" width="180" height="37" />
         </div>
         <div className="topbar-right">
-          {USE_MOCK && <span className="badge badge-warn">Synthetic demo data</span>}
+          {USE_MOCK && <span className="badge badge-demo">Synthetic demo data</span>}
           <WalletControls wallet={wallet} />
         </div>
       </header>
       <WalletNotices wallet={wallet} />
 
       <main className="content">
-        <section className="hero" aria-labelledby="page-title">
-          <div className="hero-text">
-            <p className="eyebrow">
-              {access === "owner" || access === "preview" ? `Hello, ${MOCK_PATIENT.label}` : "Welcome to CareConsent"}
-            </p>
-            <h1 id="page-title">Your health data, your rules</h1>
+        <section className="pagehead" aria-labelledby="page-title">
+          <div>
+            <h1 id="page-title">{patientView ? "My health records" : "Welcome to CareConsent"}</h1>
             <p>
-              {access === "owner" || access === "preview"
-                ? "Share only what you choose, with the person you choose, for as long as you choose. You can stop at any time."
-                : "Sign in with your patient wallet to see your records and decide who can access them."}
+              {patientView
+                ? `${MOCK_PATIENT.label} · you decide who sees which record versions, and for how long.`
+                : "Sign in with your patient wallet to manage who can access your records."}
             </p>
           </div>
-          {showStats && (
-            <ul className="stats" aria-label="Summary">
-              <li className="stat">
-                <span className="stat-num">{MOCK_RECORDS.length}</span>
-                <span className="stat-label">Records</span>
-              </li>
-              <li className="stat">
-                <span className="stat-num">{MOCK_RECORDS.reduce((n, r) => n + r.versions.length, 0)}</span>
-                <span className="stat-label">Versions</span>
-              </li>
-              <li>
-                <button type="button" className="stat stat-link" onClick={() => setView("requests")}>
-                  <span className="stat-num">{requestCount ?? "–"}</span>
-                  <span className="stat-label">Waiting for you →</span>
+          {patientView && (
+            <p className="pagehead-meta" aria-label="Summary">
+              <span>{MOCK_RECORDS.length} records</span>
+              <span>{versionTotal} versions</span>
+              {access === "preview" && requestCount !== null && (
+                <button type="button" className="link-btn" onClick={() => setView("requests")}>
+                  {requestCount} {requestCount === 1 ? "request" : "requests"}
                 </button>
-              </li>
-              <li>
-                <button type="button" className="stat stat-link" onClick={() => setView("history")}>
-                  <span className="stat-num">{releaseCount ?? "–"}</span>
-                  <span className="stat-label">Times accessed →</span>
+              )}
+              {access === "preview" && releaseCount !== null && (
+                <button type="button" className="link-btn" onClick={() => setView("history")}>
+                  {releaseCount} releases
                 </button>
-              </li>
-            </ul>
+              )}
+            </p>
           )}
         </section>
 
         <ChainStatusPanel wallet={wallet} />
 
         {access === "preview" && (
-          <div className="banner banner-warn inline-banner" role="status">
-            <span>Preview without sign-in: synthetic data only. Sign in as the patient (Anvil account #2) for the real flow.</span>
+          <div className="notice notice-info notice-bar" role="status">
+            <span>Preview without sign-in: synthetic data only. Nothing here is read from or written to the chain.</span>
             <button type="button" className="link-btn" onClick={() => setPreview(false)}>
               Close preview
             </button>
           </div>
         )}
 
-        {(access === "owner" || access === "preview") && (
+        {patientView && (
           <nav className="tabs" aria-label="Patient pages">
             {VIEWS.map((v) => (
               <button
                 key={v.id}
                 type="button"
-                aria-pressed={view === v.id}
+                aria-current={view === v.id ? "page" : undefined}
                 className={view === v.id ? "is-on" : ""}
                 onClick={() => setView(v.id)}
               >
                 {v.label}
-                {v.id === "requests" && requestCount ? <span className="tab-count">{requestCount}</span> : null}
+                {v.id === "requests" && access === "preview" && requestCount ? (
+                  <span className="tab-count" aria-label={`${requestCount} waiting`}>{requestCount}</span>
+                ) : null}
               </button>
             ))}
           </nav>
         )}
 
-        {access === "preview" && view === "grants" && (
-          <AccessDenied
-            title="Sign in to see grants"
-            detail="Grants are read from the chain. Connect MetaMask to Anvil and sign in as the patient (account #2)."
-          />
-        )}
-        {access === "owner" && view === "grants" && wallet.onExpectedChain && (
-          <GrantList patient={MOCK_PATIENT.address} refreshKey={grantsVersion} />
-        )}
-        {(access === "owner" || access === "preview") && view === "requests" && (
-          <RequestInbox
-            patient={MOCK_PATIENT.address}
-            canSign={access === "owner" && wallet.onExpectedChain}
+        {patientView && view === "records" && (
+          <PatientRecords
+            patientAddress={MOCK_PATIENT.address}
+            signBlock={signBlock}
             onGrantCreated={() => setGrantsVersion((v) => v + 1)}
           />
-        )}
-        {(access === "owner" || access === "preview") && view === "history" && (
-          <AccessHistory canVerify={access === "owner" && wallet.onExpectedChain} />
-        )}
-        {access === "owner" && view === "grants" && !wallet.onExpectedChain && (
-          <AccessDenied title="Wrong network" detail="Switch MetaMask to the local Anvil network to see your grants." />
         )}
 
-        {(access === "owner" || access === "preview") && view === "records" && <PatientRecords
-            patientAddress={MOCK_PATIENT.address}
-            canSign={access === "owner" && wallet.onExpectedChain}
+        {patientView && view === "requests" && (
+          <RequestInbox
+            patient={MOCK_PATIENT.address}
+            live={live}
+            signBlock={signBlock}
             onGrantCreated={() => setGrantsVersion((v) => v + 1)}
-          />}
+          />
+        )}
+
+        {patientView && view === "grants" &&
+          (live ? (
+            <GrantList patient={MOCK_PATIENT.address} refreshKey={grantsVersion} />
+          ) : (
+            <AccessDenied
+              title={access === "preview" ? "Sign in to see what you shared" : "Wrong network"}
+              detail={
+                access === "preview"
+                  ? "Permissions are read from the chain. Connect MetaMask to Anvil and sign in as the patient (account #2)."
+                  : `Switch MetaMask to ${NETWORK_NAME} to see what you shared.`
+              }
+            />
+          ))}
+
+        {patientView && view === "history" && <AccessHistory patient={MOCK_PATIENT.address} live={live} />}
 
         {access === "other" && session && (
           <AccessDenied
-            detail={`You are signed in as ${ROLE_LABEL[session.role]}. This page shows a patient's own records only. Switch MetaMask to the patient account to continue.`}
+            detail={`You are signed in as ${ROLE_LABEL[session.role]}. These pages show a patient's own data only. Switch MetaMask to the patient account to continue.`}
           />
         )}
 
         {access === "signed-out" && (
           <section className="panel signin-card">
             <h2>Sign in to see your records</h2>
+            {sessionEnded && (
+              <p className="notice notice-warn" role="alert">
+                Your session ended because the wallet was disconnected, or the account or network changed. Nothing was
+                sent. Sign in again to continue.
+              </p>
+            )}
             <ol className="small">
               <li>Connect MetaMask (top right).</li>
               <li>Switch to the local Anvil network if asked.</li>

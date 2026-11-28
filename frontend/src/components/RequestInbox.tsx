@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { loadAccessRequests, type AccessRequestItem } from "../api/requests";
 import { ServiceUnavailableError } from "../api/records";
+import { rememberGrant } from "../chain/grantMemory";
 import { MOCK_RECORDS } from "../mocks/mockData";
 import { PURPOSE_LABEL, computeScopeCommitment, type Address, type Bytes32 } from "../types/models";
 import { formatEpoch, shortHex } from "./format";
 import { GrantForm } from "./GrantForm";
+import { Modal } from "./Modal";
+import { ResearchRequests } from "./ResearchRequests";
 import { EmptyState, Loading, ServiceUnavailable } from "./StatusMessage";
 
 type LoadState =
@@ -16,7 +19,7 @@ type LoadState =
 function versionLabel(versionId: string): string {
   for (const r of MOCK_RECORDS) {
     const i = r.versions.findIndex((v) => v.versionId === versionId);
-    if (i >= 0) return `${r.title} · v${i + 1}`;
+    if (i >= 0) return `${r.title} · version ${i + 1}`;
   }
   return shortHex(versionId, 8, 6);
 }
@@ -24,15 +27,16 @@ function versionLabel(versionId: string): string {
 interface ReviewProps {
   request: AccessRequestItem;
   patient: Address;
-  canSign: boolean;
+  signBlock: string | null;
   onClose: () => void;
   onApproved: () => void;
 }
 
-/** P3 for a request: the patient may untick requested versions but never add new ones. */
-function Review({ request, patient, canSign, onClose, onApproved }: ReviewProps) {
+/** Treatment approval: the patient may untick requested versions but never add new ones. */
+function Review({ request, patient, signBlock, onClose, onApproved }: ReviewProps) {
   const [kept, setKept] = useState<Set<string>>(() => new Set(request.versionIds));
-  const ids = request.versionIds.filter((v) => kept.has(v));
+  const [busy, setBusy] = useState(false);
+  const ids = useMemo(() => request.versionIds.filter((v) => kept.has(v)), [request.versionIds, kept]);
   const scope = useMemo(() => {
     if (ids.length === 0) return null;
     try {
@@ -51,12 +55,14 @@ function Review({ request, patient, canSign, onClose, onApproved }: ReviewProps)
     });
 
   return (
-    <div className="review">
+    <Modal title="Approve access request" locked={busy} onClose={onClose}>
       <fieldset className="field">
-        <legend className="field-label">Requested versions (untick to share less)</legend>
+        <legend className="field-label">
+          {request.requesterLabel} asked for these record versions. Untick any you do not want to share.
+        </legend>
         {request.versionIds.map((v) => (
-          <label key={v} className="small">
-            <input type="checkbox" checked={kept.has(v)} onChange={() => toggle(v)} /> {versionLabel(v)}
+          <label key={v} className="check">
+            <input type="checkbox" checked={kept.has(v)} disabled={busy} onChange={() => toggle(v)} /> {versionLabel(v)}
           </label>
         ))}
       </fieldset>
@@ -65,30 +71,36 @@ function Review({ request, patient, canSign, onClose, onApproved }: ReviewProps)
           patient={patient}
           scopeCommitment={scope}
           versionCount={ids.length}
-          canSign={canSign}
+          itemLabels={ids.map(versionLabel)}
+          signBlock={signBlock}
           fixedRecipient={request.requester}
           fixedRecipientLabel={request.requesterLabel}
-          itemLabels={ids.map(versionLabel)}
+          onBusyChange={setBusy}
           onCancel={onClose}
-          onCreated={onApproved}
+          onCreated={(grantId) => {
+            rememberGrant({ grantId, versionIds: ids as Bytes32[], labels: ids.map(versionLabel), savedAt: Date.now() });
+            onApproved();
+          }}
         />
       ) : (
-        <p className="small error-text" role="alert">Select at least one version to approve.</p>
+        <p className="small error-text" role="alert">
+          Select at least one version to approve.
+        </p>
       )}
-    </div>
+    </Modal>
   );
 }
 
-/** P2: pending access requests. Refusing a treatment request is off-chain and needs no transaction. */
-export function RequestInbox({
-  patient,
-  canSign,
-  onGrantCreated,
-}: {
+interface RequestInboxProps {
   patient: Address;
-  canSign: boolean;
+  /** True when signed in on the local chain (research requests are then read from the chain). */
+  live: boolean;
+  signBlock: string | null;
   onGrantCreated: () => void;
-}) {
+}
+
+/** Requests tab: treatment requests (separate section) and research requests (separate approval). */
+export function RequestInbox({ patient, live, signBlock, onGrantCreated }: RequestInboxProps) {
   const [load, setLoad] = useState<LoadState>({ kind: "loading" });
   const [open, setOpen] = useState<string | null>(null);
   const [refused, setRefused] = useState<Set<string>>(() => new Set());
@@ -110,70 +122,93 @@ export function RequestInbox({
     void refresh();
   }, [refresh]);
 
-  if (load.kind === "loading") return <Loading label="Loading requests…" />;
-  if (load.kind === "unavailable") return <ServiceUnavailable detail={load.detail} onRetry={() => void refresh()} />;
-
-  const pending = load.requests.filter((r) => !refused.has(r.requestId));
-  const waiting = pending.filter((r) => !approved.has(r.requestId)).length;
-  if (pending.length === 0) {
-    return <EmptyState title="No pending requests" detail="Nobody is waiting for your approval. This is not an error." />;
-  }
+  const pending = load.kind === "ready" ? load.requests.filter((r) => !refused.has(r.requestId)) : [];
+  const reviewing = pending.find((r) => r.requestId === open) ?? null;
 
   return (
-    <section className="panel" aria-labelledby="requests-heading">
-      <header className="panel-head">
-        <h2 id="requests-heading">Access requests ({waiting} pending)</h2>
-        <p className="small muted">Requests are synthetic demo data. Nothing is shared until you confirm a grant in MetaMask.</p>
-      </header>
-      <ul className="grant-list">
-        {pending.map((r) => (
-          <li key={r.requestId} className="grant-item">
-            <div className="row">
-              <strong>{r.requesterLabel}</strong>
-              {approved.has(r.requestId) ? (
-                <span className="badge badge-active">Approved</span>
-              ) : (
-                <span className="badge badge-warn">Pending</span>
-              )}
-            </div>
-            <dl className="kv small">
-              <dt>Wallet</dt>
-              <dd className="mono" title={r.requester}>{shortHex(r.requester, 8, 6)}</dd>
-              <dt>Purpose</dt>
-              <dd>{PURPOSE_LABEL[r.purpose]}</dd>
-              <dt>Versions</dt>
-              <dd>{r.versionIds.length} requested · {r.requestedDays} days</dd>
-              <dt>Requested</dt>
-              <dd>{formatEpoch(r.requestedAt)}</dd>
-            </dl>
-            {open === r.requestId ? (
-              <Review
-                request={r}
-                patient={patient}
-                canSign={canSign}
-                onClose={() => setOpen(null)}
-                onApproved={() => {
-                  setApproved((prev) => new Set(prev).add(r.requestId));
-                  onGrantCreated();
-                }}
-              />
-            ) : (
-              <div className="row">
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
-                  onClick={() => setRefused((prev) => new Set(prev).add(r.requestId))}
-                >
-                  Refuse
-                </button>
-                <button type="button" className="btn btn-sm" onClick={() => setOpen(r.requestId)}>
-                  Review
-                </button>
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
-    </section>
+    <div className="stack">
+      <section className="panel" aria-labelledby="treatment-heading">
+        <header className="panel-head">
+          <h2 id="treatment-heading">
+            Treatment requests <span className="badge badge-treatment">Treatment</span>
+          </h2>
+          <p className="small muted">Clinicians ask for access to selected record versions. Nothing is shared until you approve.</p>
+          <p className="notice notice-info" role="note">
+            Requests come from the gateway, which is not connected yet. Requests shown here are synthetic demo data.
+          </p>
+        </header>
+
+        {load.kind === "loading" && <Loading label="Loading requests…" />}
+        {load.kind === "unavailable" && <ServiceUnavailable detail={load.detail} onRetry={() => void refresh()} />}
+        {load.kind === "ready" && pending.length === 0 && (
+          <EmptyState title="No treatment requests" detail="Nobody is waiting for your approval. This is not an error." />
+        )}
+        {load.kind === "ready" && pending.length > 0 && (
+          <ul className="item-list">
+            {pending.map((r) => (
+              <li key={r.requestId} className="item item-treatment">
+                <div className="row item-head">
+                  <strong>{r.requesterLabel}</strong>
+                  <span className="badges">
+                    <span className="badge badge-demo">Demo data</span>
+                    {approved.has(r.requestId) ? (
+                      <span className="badge badge-ok">Approved</span>
+                    ) : (
+                      <span className="badge badge-warn">Waiting for your decision</span>
+                    )}
+                  </span>
+                </div>
+                <dl className="kv small">
+                  <dt>Wallet</dt>
+                  <dd className="mono" title={r.requester}>{shortHex(r.requester, 8, 6)}</dd>
+                  <dt>Purpose</dt>
+                  <dd>{PURPOSE_LABEL[r.purpose]}</dd>
+                  <dt>Record versions</dt>
+                  <dd>
+                    <ul className="plain-list">
+                      {r.versionIds.map((v) => (
+                        <li key={v}>{versionLabel(v)}</li>
+                      ))}
+                    </ul>
+                  </dd>
+                  <dt>Requested access</dt>
+                  <dd>{r.requestedDays} days</dd>
+                  <dt>Received</dt>
+                  <dd>{formatEpoch(r.requestedAt)}</dd>
+                </dl>
+                {!approved.has(r.requestId) && (
+                  <div className="item-actions">
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => setRefused((prev) => new Set(prev).add(r.requestId))}
+                    >
+                      Refuse
+                    </button>
+                    <button type="button" className="btn btn-sm" onClick={() => setOpen(r.requestId)}>
+                      Review and approve…
+                    </button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {reviewing && (
+          <Review
+            request={reviewing}
+            patient={patient}
+            signBlock={signBlock}
+            onClose={() => setOpen(null)}
+            onApproved={() => {
+              setApproved((prev) => new Set(prev).add(reviewing.requestId));
+              onGrantCreated();
+            }}
+          />
+        )}
+      </section>
+
+      <ResearchRequests patient={patient} live={live} signBlock={signBlock} />
+    </div>
   );
 }

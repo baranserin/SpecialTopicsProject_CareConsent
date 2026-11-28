@@ -1,16 +1,16 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { getAddress, isAddress } from "ethers";
 import { ANVIL_ACCOUNTS } from "../mocks/mockData";
-import { EXPIRY_PRESETS, createGrant, readGrant } from "../chain/grants";
+import { EXPIRY_PRESETS, createGrant, readChainTime, readGrant } from "../chain/grants";
 import type { TxState } from "../chain/transactions";
-import { GRANT_STATUS_LABEL, PURPOSE_LABEL, Purpose, type AccessGrant, type Address, type Bytes32, type GrantStatus } from "../types/models";
+import { PURPOSE_LABEL, Purpose, type Address, type Bytes32 } from "../types/models";
 import { formatEpoch, shortHex } from "./format";
 import { TxProgress } from "./TxProgress";
 
 const CUSTOM = "custom";
 
 const DURATION_HINT: Record<string, string> = {
-  "30d": "Good for a treatment course",
+  "30d": "A treatment course",
   "7d": "A short follow-up",
   "1d": "A single visit",
 };
@@ -19,29 +19,32 @@ interface GrantFormProps {
   patient: Address;
   scopeCommitment: Bytes32;
   versionCount: number;
-  /** Readable names of the items being shared (shown in the review step). */
-  itemLabels?: string[];
-  /** False when no verified wallet session exists (preview or signed out): the form cannot send. */
-  canSign: boolean;
+  /** Readable names of the record versions being shared. */
+  itemLabels: string[];
+  /** Why signing is currently impossible (preview, wrong network, signed out); null when it is possible. */
+  signBlock: string | null;
   /** When set (from an access request) the recipient is fixed and step 1 is skipped. */
   fixedRecipient?: Address;
   fixedRecipientLabel?: string;
+  onBusyChange?: (busy: boolean) => void;
   onCancel: () => void;
-  onCreated: () => void;
+  /** Called once the grant is confirmed on chain and read back. */
+  onCreated: (grantId: Bytes32) => void;
 }
 
 type Step = 1 | 2 | 3;
 const STEP_LABELS = ["Who", "How long", "Confirm"];
 
-/** Three-step sharing wizard: who → how long → review and confirm in MetaMask. */
+/** Treatment-sharing wizard: who → how long → review and confirm in MetaMask. */
 export function GrantForm({
   patient,
   scopeCommitment,
   versionCount,
   itemLabels,
-  canSign,
+  signBlock,
   fixedRecipient,
   fixedRecipientLabel,
+  onBusyChange,
   onCancel,
   onCreated,
 }: GrantFormProps) {
@@ -50,7 +53,28 @@ export function GrantForm({
   const [customRecipient, setCustomRecipient] = useState("");
   const [expiryId, setExpiryId] = useState(EXPIRY_PRESETS[0].id);
   const [tx, setTx] = useState<TxState>({ phase: "idle" });
-  const [created, setCreated] = useState<{ grant: AccessGrant; status: GrantStatus } | null>(null);
+  const [doneGrant, setDoneGrant] = useState<{ id: Bytes32; expiresAt: number } | null>(null);
+  const [chainNow, setChainNow] = useState<number | null>(null);
+
+  const canSign = signBlock === null;
+  const busy = tx.phase === "awaiting-signature" || tx.phase === "pending";
+  useEffect(() => onBusyChange?.(busy), [busy, onBusyChange]);
+
+  // Expiry is decided by chain time, so read it for an exact date (not available in preview).
+  useEffect(() => {
+    if (!canSign) {
+      setChainNow(null);
+      return;
+    }
+    let cancelled = false;
+    readChainTime().then(
+      (t) => !cancelled && setChainNow(t),
+      () => !cancelled && setChainNow(null),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [canSign]);
 
   const recipientRaw = recipientChoice === CUSTOM ? customRecipient.trim() : recipientChoice;
   const recipientValid = isAddress(recipientRaw);
@@ -60,7 +84,7 @@ export function GrantForm({
     recipientChoice !== CUSTOM || recipientRaw === ""
       ? null
       : !recipientValid
-        ? "That does not look like a wallet address (it starts with 0x)."
+        ? "That is not a valid wallet address (it starts with 0x and has 42 characters)."
         : isSelf
           ? "You cannot share with yourself."
           : null;
@@ -70,19 +94,19 @@ export function GrantForm({
       ? fixedRecipientLabel
       : recipientChoice === ANVIL_ACCOUNTS.clinician
         ? "Dr. Clinician"
-        : recipient
-          ? shortHex(recipient, 6, 4)
-          : "the recipient";
+        : "Selected recipient";
 
   const preset = EXPIRY_PRESETS.find((p) => p.id === expiryId) ?? EXPIRY_PRESETS[0];
-  const endDate = new Date(Date.now() + preset.seconds * 1000).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-  const busy = tx.phase === "awaiting-signature" || tx.phase === "pending";
+  const expiryText =
+    chainNow !== null
+      ? `${formatEpoch(chainNow + preset.seconds)} (chain time)`
+      : `about ${new Date(Date.now() + preset.seconds * 1000).toLocaleDateString("en-GB", {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        })} (exact time is set by the chain)`;
   const canContinueWho = recipient !== null && !isSelf;
-  const canSubmit = canSign && canContinueWho && !busy && !created;
+  const canSubmit = canSign && canContinueWho && !busy;
 
   async function submit() {
     if (!recipient) return;
@@ -94,48 +118,78 @@ export function GrantForm({
     if (result.tx.phase === "confirmed") {
       try {
         const read = await readGrant(result.grantId);
-        setCreated({ grant: read.grant, status: read.status });
-        onCreated();
+        setDoneGrant({ id: result.grantId, expiresAt: read.grant.expiresAt });
+        onCreated(result.grantId);
       } catch {
         setTx({
           phase: "failed",
           label: "Create grant",
-          message: "The grant was confirmed, but it could not be read back from the chain. Refresh and check again.",
+          message: "The permission was confirmed, but it could not be read back. Open “Shared with others” and refresh.",
         });
       }
     }
   }
 
-  if (created) {
+  const summary = (
+    <dl className="summary">
+      <div>
+        <dt>Recipient</dt>
+        <dd>
+          <strong>{recipientName}</strong>
+          {recipient && <span className="mono muted" title={recipient}> {shortHex(recipient, 8, 6)}</span>}
+        </dd>
+      </div>
+      <div>
+        <dt>Purpose</dt>
+        <dd>
+          <strong>{PURPOSE_LABEL[Purpose.Treatment]}</strong>
+          <span className="small muted"> · medical care of the patient. Research needs a separate approval.</span>
+        </dd>
+      </div>
+      <div>
+        <dt>Record versions ({versionCount})</dt>
+        <dd>
+          <ul className="plain-list">
+            {itemLabels.map((l) => (
+              <li key={l}>{l}</li>
+            ))}
+          </ul>
+        </dd>
+      </div>
+      <div>
+        <dt>Access ends</dt>
+        <dd>
+          {doneGrant ? <strong>{formatEpoch(doneGrant.expiresAt)} (chain time)</strong> : <strong>{expiryText}</strong>}
+        </dd>
+      </div>
+    </dl>
+  );
+
+  if (doneGrant) {
     return (
-      <div className="wizard wizard-done" aria-live="polite">
-        <div className="success-mark" aria-hidden="true">
-          <svg viewBox="0 0 52 52">
-            <circle cx="26" cy="26" r="24" />
-            <path d="M15 27l8 8 14-16" />
-          </svg>
-        </div>
-        <h3>Shared!</h3>
-        <p>
-          {recipientName} can now see {versionCount} {versionCount === 1 ? "item" : "items"} until{" "}
-          <strong>{formatEpoch(created.grant.expiresAt)}</strong>.
+      <div className="wizard" aria-live="polite">
+        <h3>Permission created</h3>
+        <p className="notice notice-ok" role="status">
+          Confirmed on the chain. The recipient can receive only the record versions below, for this purpose, until the
+          end date.
         </p>
-        <p className="small muted">You can stop sharing at any time from the “Shared with others” tab.</p>
+        {summary}
+        <p className="small muted">You can end this permission at any time under “Shared with others”.</p>
         <details className="tech">
           <summary>Technical details</summary>
           <dl className="kv small">
-            <dt>Status</dt>
-            <dd>{GRANT_STATUS_LABEL[created.status]}</dd>
-            <dt>Purpose</dt>
-            <dd>{PURPOSE_LABEL[created.grant.purpose]}</dd>
             <dt>Grant ID</dt>
-            <dd className="mono" title={created.grant.grantId}>{shortHex(created.grant.grantId, 10, 8)}</dd>
+            <dd className="mono" title={doneGrant.id}>{shortHex(doneGrant.id, 12, 10)}</dd>
+            <dt>Scope commitment</dt>
+            <dd className="mono" title={scopeCommitment}>{shortHex(scopeCommitment, 12, 10)}</dd>
           </dl>
         </details>
-        <TxProgress state={tx} />
-        <button type="button" className="btn" onClick={onCancel}>
-          Done
-        </button>
+        <div className="wizard-actions">
+          <span />
+          <button type="button" className="btn" onClick={onCancel}>
+            Done
+          </button>
+        </div>
       </div>
     );
   }
@@ -166,9 +220,8 @@ export function GrantForm({
               className={`choice${recipientChoice === ANVIL_ACCOUNTS.clinician ? " is-on" : ""}`}
               onClick={() => setRecipientChoice(ANVIL_ACCOUNTS.clinician)}
             >
-              <span className="avatar" aria-hidden="true">DC</span>
               <strong>Dr. Clinician</strong>
-              <span className="small muted">For treatment · {shortHex(ANVIL_ACCOUNTS.clinician, 6, 4)}</span>
+              <span className="small muted">Treatment · {shortHex(ANVIL_ACCOUNTS.clinician, 6, 4)}</span>
             </button>
             <button
               type="button"
@@ -177,9 +230,8 @@ export function GrantForm({
               className={`choice${recipientChoice === CUSTOM ? " is-on" : ""}`}
               onClick={() => setRecipientChoice(CUSTOM)}
             >
-              <span className="avatar avatar-plus" aria-hidden="true">+</span>
-              <strong>Someone else</strong>
-              <span className="small muted">Paste their wallet address</span>
+              <strong>Another wallet</strong>
+              <span className="small muted">Paste a wallet address</span>
             </button>
           </div>
           {recipientChoice === CUSTOM && (
@@ -190,11 +242,17 @@ export function GrantForm({
                 type="text"
                 className="mono"
                 placeholder="0x…"
+                autoComplete="off"
                 aria-invalid={recipientError !== null}
+                aria-describedby={recipientError ? "wz-addr-err" : undefined}
                 value={customRecipient}
                 onChange={(e) => setCustomRecipient(e.target.value)}
               />
-              {recipientError && <p className="small error-text" role="alert">{recipientError}</p>}
+              {recipientError && (
+                <p id="wz-addr-err" className="small error-text" role="alert">
+                  {recipientError}
+                </p>
+              )}
             </div>
           )}
         </section>
@@ -219,7 +277,7 @@ export function GrantForm({
             ))}
           </div>
           <p className="small muted">
-            Access ends around <strong>{endDate}</strong>. You can end it earlier whenever you like.
+            Access ends {expiryText}. You can end it earlier whenever you like.
           </p>
         </section>
       )}
@@ -227,34 +285,22 @@ export function GrantForm({
       {step === 3 && (
         <section aria-labelledby="wz-review">
           <h3 id="wz-review">Check and confirm</h3>
-          <p className="review-sentence">
-            <strong>{recipientName}</strong> will be able to see <strong>{versionCount}</strong>{" "}
-            {versionCount === 1 ? "item" : "items"} for <strong>{preset.label}</strong>.
-          </p>
-          {itemLabels && itemLabels.length > 0 && (
-            <ul className="review-items">
-              {itemLabels.map((l) => (
-                <li key={l}>{l}</li>
-              ))}
-            </ul>
-          )}
+          {summary}
           <ul className="reassure small">
-            <li>Only these items, nothing else.</li>
-            <li>You can stop sharing at any time.</li>
+            <li>Only these record versions, nothing else.</li>
+            <li>Only this recipient and this purpose.</li>
             <li>Nothing is shared until you approve in MetaMask.</li>
           </ul>
           <details className="tech">
             <summary>Technical details</summary>
             <dl className="kv small">
-              <dt>Purpose</dt>
-              <dd>{PURPOSE_LABEL[Purpose.Treatment]}</dd>
               <dt>Scope commitment</dt>
-              <dd className="mono" title={scopeCommitment}>{shortHex(scopeCommitment, 10, 8)}</dd>
+              <dd className="mono" title={scopeCommitment}>{shortHex(scopeCommitment, 12, 10)}</dd>
             </dl>
           </details>
-          {!canSign && (
-            <p className="banner banner-warn" role="status">
-              This is a preview. Connect MetaMask and sign in as the patient (Anvil account #2) to really share.
+          {signBlock && (
+            <p className="notice notice-warn" role="status">
+              {signBlock}
             </p>
           )}
           <TxProgress state={tx} />
@@ -282,7 +328,7 @@ export function GrantForm({
           </button>
         ) : (
           <button type="button" className="btn" onClick={() => void submit()} disabled={!canSubmit}>
-            {busy ? "Waiting for MetaMask…" : "Confirm in MetaMask"}
+            {busy ? "Waiting…" : tx.phase === "idle" || tx.phase === "confirmed" ? "Confirm in MetaMask" : "Try again"}
           </button>
         )}
       </div>
