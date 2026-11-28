@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { loadReceipts } from "../api/receipts";
 import { ServiceUnavailableError } from "../api/records";
-import { reconcileReceipt, type Reconciliation } from "../chain/receipts";
+import { receiptDigest, reconcileReceipt, type Reconciliation } from "../chain/receipts";
 import { PURPOSE_LABEL, type AccessReceipt } from "../types/models";
 import { formatEpoch, shortHex } from "./format";
 import { EmptyState, Loading, ServiceUnavailable } from "./StatusMessage";
@@ -89,7 +89,9 @@ export function AccessHistory({ canVerify }: { canVerify: boolean }) {
       </header>
       <ul className="grant-list">
         {load.receipts.map((r) => {
-          const res = recon[r.releaseId];
+          // The local integrity check needs no chain, so a modified receipt is flagged even offline.
+          const localAltered = r.details !== undefined && receiptDigest(r.details) !== r.receiptCommitment;
+          const res: Reconciliation | undefined = recon[r.releaseId] ?? (localAltered ? { kind: "altered" } : undefined);
           const info = res ? RECON_TEXT[res.kind] : null;
           return (
             <li key={r.releaseId} className="grant-item">
@@ -112,7 +114,7 @@ export function AccessHistory({ canVerify }: { canVerify: boolean }) {
                 <dd className="mono" title={r.receiptCommitment}>{shortHex(r.receiptCommitment, 10, 8)}</dd>
                 <dt>Chain check</dt>
                 <dd>
-                  {!canVerify ? (
+                  {!canVerify && !info ? (
                     <span className="muted">Connect to Anvil to verify</span>
                   ) : info ? (
                     <span title={info.note}>
