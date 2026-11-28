@@ -24,8 +24,15 @@
   --violet: #5b3fa6;
   --violet-soft: #eee9fa;
   --radius: 10px;
-  font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  /* spacing scale (4px base), radii and the one overlay shadow */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px; --s-10: 40px;
+  --r-sm: 6px; --r-md: 10px; --r-lg: 14px;
+  --shadow-pop: 0 12px 32px rgba(11, 36, 54, 0.18);
+  --ink-strong: #0b2434;
+  font-family: "Inter Variable", "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   font-size: 15px;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
   color: var(--text);
   background: var(--bg);
   line-height: 1.5;
@@ -33,9 +40,10 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); }
-h1 { font-size: 1.3rem; margin: 0; line-height: 1.25; }
-h2 { font-size: 1.05rem; margin: 0; }
-h3 { font-size: 1rem; margin: 0; }
+h1 { font-size: 1.5rem; margin: 0; line-height: 1.2; font-weight: 650; letter-spacing: -0.015em; color: var(--ink-strong); }
+h2 { font-size: 1.0625rem; margin: 0; font-weight: 650; letter-spacing: -0.005em; color: var(--ink-strong); }
+h3 { font-size: 1rem; margin: 0; font-weight: 650; }
+.num { font-variant-numeric: tabular-nums; }
 p { margin: 0; }
 a { color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -354,7 +362,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .chainbar-body { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.5rem 0.75rem 0.75rem; border-top: 1px solid var(--border); }
 
 /* ---------- icons, search ---------- */
-.icon { width: 1.05rem; height: 1.05rem; flex: none; }
+.icon { flex: none; }
 .tabs button .icon { opacity: 0.8; }
 .tabs button.is-on .icon { opacity: 1; }
 .search { position: relative; }
