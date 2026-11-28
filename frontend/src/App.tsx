@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { USE_MOCK } from "./api/records";
-import { MOCK_PATIENT } from "./mocks/mockData";
+import { MOCK_PATIENT, MOCK_RECORDS } from "./mocks/mockData";
+import { loadAccessRequests } from "./api/requests";
+import { loadReceipts } from "./api/receipts";
 import { AccessDenied } from "./components/StatusMessage";
 import { ChainStatusPanel } from "./components/ChainStatusPanel";
 import { WalletControls, WalletNotices } from "./components/WalletControls";
@@ -48,6 +50,16 @@ export default function App() {
       ? "preview"
       : "signed-out";
 
+  // Counts for the summary tiles (synthetic data only; "–" when a source is unavailable).
+  const [requestCount, setRequestCount] = useState<number | null>(null);
+  const [releaseCount, setReleaseCount] = useState<number | null>(null);
+  const showStats = USE_MOCK && (access === "owner" || access === "preview");
+  useEffect(() => {
+    if (!showStats) return;
+    loadAccessRequests().then((r) => setRequestCount(r.length), () => setRequestCount(null));
+    loadReceipts().then((r) => setReleaseCount(r.length), () => setReleaseCount(null));
+  }, [showStats]);
+
   // Signing in replaces the anonymous preview.
   useEffect(() => {
     if (session) setPreview(false);
@@ -57,7 +69,9 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          Care<span className="logo">Consent</span>
+          <span>
+            Care<span className="logo">Consent</span>
+          </span>
         </div>
         <div className="topbar-right">
           {USE_MOCK && <span className="badge badge-warn">Synthetic demo data</span>}
@@ -67,16 +81,37 @@ export default function App() {
       <WalletNotices wallet={wallet} />
 
       <main className="content">
-        <div className="page-head">
-          <div>
-            <h1>My health records</h1>
-            <p className="muted">
+        <section className="hero" aria-labelledby="page-title">
+          <div className="hero-text">
+            <p className="eyebrow">Patient dashboard</p>
+            <h1 id="page-title">My health records</h1>
+            <p>
               {access === "owner" || access === "preview"
-                ? `${MOCK_PATIENT.label} · records you own and the versions you can choose to share.`
-                : "Sign in with your patient wallet to see your own records."}
+                ? `${MOCK_PATIENT.label} · choose exactly which record versions to share, with whom and for how long.`
+                : "Sign in with your patient wallet to see your own records and control who can access them."}
             </p>
           </div>
-        </div>
+          {showStats && (
+            <ul className="stats" aria-label="Summary">
+              <li className="stat">
+                <span className="stat-num">{MOCK_RECORDS.length}</span>
+                <span className="stat-label">Records</span>
+              </li>
+              <li className="stat">
+                <span className="stat-num">{MOCK_RECORDS.reduce((n, r) => n + r.versions.length, 0)}</span>
+                <span className="stat-label">Versions</span>
+              </li>
+              <li className="stat">
+                <span className="stat-num">{requestCount ?? "–"}</span>
+                <span className="stat-label">Requests</span>
+              </li>
+              <li className="stat">
+                <span className="stat-num">{releaseCount ?? "–"}</span>
+                <span className="stat-label">Releases logged</span>
+              </li>
+            </ul>
+          )}
+        </section>
 
         <ChainStatusPanel wallet={wallet} />
 
@@ -90,7 +125,7 @@ export default function App() {
         )}
 
         {(access === "owner" || access === "preview") && (
-          <nav className="segmented demo-switch" aria-label="Patient pages">
+          <nav className="tabs" aria-label="Patient pages">
             {VIEWS.map((v) => (
               <button
                 key={v.id}
@@ -100,6 +135,7 @@ export default function App() {
                 onClick={() => setView(v.id)}
               >
                 {v.label}
+                {v.id === "requests" && requestCount ? <span className="tab-count">{requestCount}</span> : null}
               </button>
             ))}
           </nav>
