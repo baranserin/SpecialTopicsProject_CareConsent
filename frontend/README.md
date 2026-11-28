@@ -24,6 +24,8 @@ Patient dashboard and access history (React + TypeScript + MetaMask).
   Revoked status, and revoke through MetaMask with an honest limits notice
 - **Access history** page (P5): synthetic release receipts, each checked against its own commitment
   and the on-chain `ReleaseRecorded` event (matches / altered / chain differs / no chain event)
+- **Access requests** page (P2): synthetic pending requests; review lets the patient untick requested
+  versions and approve with the same MetaMask `grantAccess` flow, or refuse (off-chain, no transaction)
 
 Not implemented yet: clinician and researcher screens, gateway
 API integration.

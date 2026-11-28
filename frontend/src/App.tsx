@@ -7,6 +7,7 @@ import { WalletControls, WalletNotices } from "./components/WalletControls";
 import { PatientRecords } from "./pages/PatientRecords";
 import { GrantList } from "./components/GrantList";
 import { AccessHistory } from "./components/AccessHistory";
+import { RequestInbox } from "./components/RequestInbox";
 import { useWallet } from "./wallet/useWallet";
 import { ROLE_LABEL } from "./wallet/wallet";
 
@@ -19,9 +20,10 @@ import { ROLE_LABEL } from "./wallet/wallet";
  */
 type Access = "owner" | "preview" | "other" | "signed-out";
 
-type View = "records" | "grants" | "history";
+type View = "records" | "requests" | "grants" | "history";
 const VIEWS: { id: View; label: string }[] = [
   { id: "records", label: "Records" },
+  { id: "requests", label: "Access requests" },
   { id: "grants", label: "My grants" },
   { id: "history", label: "Access history" },
 ];
@@ -101,6 +103,13 @@ export default function App() {
 
         {access === "owner" && view === "grants" && wallet.onExpectedChain && (
           <GrantList patient={MOCK_PATIENT.address} refreshKey={grantsVersion} />
+        )}
+        {access === "owner" && view === "requests" && (
+          <RequestInbox
+            patient={MOCK_PATIENT.address}
+            canSign={wallet.onExpectedChain}
+            onGrantCreated={() => setGrantsVersion((v) => v + 1)}
+          />
         )}
         {access === "owner" && view === "history" && <AccessHistory canVerify={wallet.onExpectedChain} />}
         {access === "owner" && view === "grants" && !wallet.onExpectedChain && (
