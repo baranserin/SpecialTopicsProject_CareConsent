@@ -1,0 +1,60 @@
+# CareConsent Backend — Architecture Decisions
+
+**Module:** Encrypted storage and record verification (Epic: *Protect and verify stored record versions*)
+**Owner:** Bahattin Baran Serin · **Second member:** Hasan Samet Yurtbilir
+**Related:** [`contract-interface.md`](contract-interface.md), [`requirements.md`](requirements.md),
+[`../semantic/queries/README.md`](../semantic/queries/README.md), [`../backend/README.md`](../backend/README.md)
+
+This document records the backend design decisions so that other modules (contracts, frontend,
+semantic model) can build against them. Decisions marked **To confirm** still need agreement with
+the named member before code depends on them.
+
+## 1. Component boundaries
+
+| Component | Responsibility | Trust |
+|---|---|---|
+| Browser (React + MetaMask) | Patient signs `registerVersion`, `grantAccess`, `revokeGrant` directly against the contracts; signs the sign-in challenge | Untrusted client |
+| Gateway (Spring Boot) | Validation, encryption, storage, consent checks, scoped queries, release receipts | **Trusted** plaintext boundary |
+| Key service (inside the gateway) | Generates per-version keys and wraps them with the KEK | **Trusted** plaintext boundary |
+| Private IPFS (2 Kubo nodes) | Stores and pins encrypted envelopes only | Untrusted for confidentiality |
+| Contracts on Anvil | Version commitments, grant state, release commitments, settlements | Shared, append-only history |
+
+The gateway cannot create patient consent: it only reads confirmed grant state and anchors release
+receipts with its allowlisted signer. The prototype does not claim trustless or end-to-end private
+computation (requirements §5).
+
+## 2. Decisions
+
+| # | Topic | Decision | Reason |
+|---|---|---|---|
+| D1 | Runtime | Java 21, Spring Boot 4.1.2, Maven wrapper (Maven 3.10.0) | Current LTS Java; Boot 4.1.x is the maintained line. The proposal names Java/Spring Boot. Pinned versions had been published for at least two weeks when chosen. |
+| D2 | Package | `com.careconsent.gateway`, one sub-package per component (`crypto`, `keys`, `storage`, `manifest`, `chain`, `semantic`, `access`, `release`, `auth`, `api`) | Keeps the trust boundaries visible in the code layout. |
+| D3 | Envelope format | `"CCE1"` magic (4 bytes) · format version `0x01` · 12-byte nonce · ciphertext ‖ 16-byte GCM tag | Self-describing, versioned, and rejectable before decryption. |
+| D4 | Encryption | AES-256-GCM, fresh random 256-bit key and 96-bit nonce per record version, **AAD = versionId (32 bytes)** | FR-06/FR-15, NFR-01. Binding the versionId as AAD stops an envelope from being replayed under another version. |
+| D5 | Digest | `ciphertextDigest = SHA-256(exact envelope bytes)` | `contract-interface.md` §3.1; independent of RDF serialisation order. |
+| D6 | Verification order | Retrieve → compare digest with manifest **and** `RecordRegistry.verifyDigest` → only then decrypt | FR-09: no partial plaintext from a modified object. |
+| D7 | Identifiers | `versionId = sha256("CareConsent:Version:v1:" ‖ uuid)`; same scheme for release and request IDs | `contract-interface.md` §3.1; matches `semantic/tools/semref.py`. |
+| D8 | Key management | Per-version data key (DEK) wrapped with a key-encryption key (KEK) using AES-GCM; KEK file path from `CC_KEK_PATH`, outside the repository; DEKs are zeroed after use | NFR-04. A dev KEK is generated only in the `dev` profile. |
+| D9 | Storage manifest | H2 database (file in `dev`, in-memory in tests) with `versionId, owner, resourceType, replacesVersionId, encrypted CID, wrappedKeyRef, ciphertextDigest, mappingVersion, createdAt, retired`; the CID column is encrypted with the KEK | Class model: CIDs and wrapped keys are not public data. The API never returns a CID. |
+| D10 | IPFS | Two Kubo nodes on a private network (swarm key, no public bootstrap); every envelope pinned on both | Proposal risk mitigation: availability and no public exposure. |
+| D11 | Chain access | web3j against Anvil (`chainId 31337`); ABIs read from `contracts/abi/`; "now" = latest confirmed block timestamp; authorisation requires `now < expiresAt` | `contract-interface.md` §3.3; avoids clock skew between browser, gateway and chain. |
+| D12 | scopeCommitment | `keccak256(abi.encode(address, bytes32[] sorted ascending))`, duplicates and zero entries rejected | Must equal the frontend's `models.ts` encoding byte for byte; checked with shared test vectors. |
+| D13 | Sign-in | EIP-4361-style challenge with the exact message format of `frontend/src/wallet/wallet.ts`; single-use nonce, 5-minute expiry, domain and chain bound; 30-minute session | FR-02, NFR-03. |
+| D14 | API results | `VALIDATION_FAILED` 422 · `DENIED` 403 · `NO_MATCH` 200 with empty rows · `INTEGRITY_FAILURE` 409 · `UNAVAILABLE` 503 · `UNAUTHENTICATED` 401 | FR-27, NFR-16: empty, denied and unavailable stay distinguishable. |
+| D15 | Logging | Code logs only shortened identifiers; a Logback converter masks CIDs and truncates 32-byte hex values in every message; error responses never carry exception text | NFR-06 safety net. |
+| D16 | HTTP security | Stateless, no local accounts, no HTTP Basic or form login; everything except `/api/health` closed until sign-in exists; CORS limited to the frontend origin | NFR-02: fail closed. |
+| D17 | Encrypted payload | **To confirm with Ayset:** JSON `{ "mappingVersion", "fhirResource", "rdfTurtle" }` per record version | Lets the query path load RDF without re-mapping while keeping the FHIR source for display. |
+| D18 | Java port of validation/mapping | **To confirm with Ayset:** who implements the Java versions of `validate_bundle` (R01–R13) and `map_bundle`; either way, parity tests run against `semantic/fixtures/` | `semref.py` states the production code is Java + Jena in `backend/`. |
+
+## 3. Release state machine (implemented in a later phase)
+
+`Requested → Checked → Prepared → Rechecked → ReceiptConfirmed → ResponseAttempted`
+
+Any failed identity, scope, purpose, integrity or dependency check ends in `Denied` or
+`Unavailable` with no content released. A revocation confirmed before the final check blocks the
+prepared response; races after that check remain an explicit boundary (requirements §5).
+
+## 4. Out of scope for the backend
+
+Live hospital integrations, real patient data, public-chain deployment, real-money payments,
+arbitrary SPARQL, and any guarantee that copies already downloaded can be recalled.
