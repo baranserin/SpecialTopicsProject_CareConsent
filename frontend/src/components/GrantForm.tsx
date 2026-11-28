@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { getAddress, isAddress } from "ethers";
 import { ANVIL_ACCOUNTS } from "../mocks/mockData";
 import { EXPIRY_PRESETS, createGrant, readGrant } from "../chain/grants";
@@ -15,13 +15,15 @@ interface GrantFormProps {
   versionCount: number;
   /** Null when no verified wallet session exists (preview or signed out): the form cannot send. */
   canSign: boolean;
+  /** When set (from an access request) the recipient is fixed and cannot be changed. */
+  fixedRecipient?: Address;
   onCancel: () => void;
   onCreated: () => void;
 }
 
 /** P3: review recipient, purpose and expiry, then confirm the grant in MetaMask. */
-export function GrantForm({ patient, scopeCommitment, versionCount, canSign, onCancel, onCreated }: GrantFormProps) {
-  const [recipientChoice, setRecipientChoice] = useState<string>(ANVIL_ACCOUNTS.clinician);
+export function GrantForm({ patient, scopeCommitment, versionCount, canSign, fixedRecipient, onCancel, onCreated }: GrantFormProps) {
+  const [recipientChoice, setRecipientChoice] = useState<string>(fixedRecipient ?? ANVIL_ACCOUNTS.clinician);
   const [customRecipient, setCustomRecipient] = useState("");
   const [expiryId, setExpiryId] = useState(EXPIRY_PRESETS[0].id);
   const [tx, setTx] = useState<TxState>({ phase: "idle" });
@@ -100,18 +102,21 @@ export function GrantForm({ patient, scopeCommitment, versionCount, canSign, onC
 
   return (
     <section className="grant-form panel" aria-labelledby="grant-form-heading">
-      <h3 id="grant-form-heading">Share with a clinician</h3>
+      <h3 id="grant-form-heading">{fixedRecipient ? "Approve access request" : "Share with a clinician"}</h3>
 
       <div className="field">
         <label htmlFor="grant-recipient">Recipient</label>
         <select
           id="grant-recipient"
           value={recipientChoice}
-          disabled={busy}
+          disabled={busy || fixedRecipient !== undefined}
           onChange={(e) => setRecipientChoice(e.target.value)}
         >
           <option value={ANVIL_ACCOUNTS.clinician}>Clinician · {shortHex(ANVIL_ACCOUNTS.clinician, 6, 4)} (Anvil #3)</option>
-          <option value={CUSTOM}>Other wallet address…</option>
+          {fixedRecipient && fixedRecipient.toLowerCase() !== ANVIL_ACCOUNTS.clinician.toLowerCase() && (
+            <option value={fixedRecipient}>Requester · {shortHex(fixedRecipient, 6, 4)}</option>
+          )}
+          {!fixedRecipient && <option value={CUSTOM}>Other wallet address…</option>}
         </select>
         {recipientChoice === CUSTOM && (
           <input
