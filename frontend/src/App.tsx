@@ -30,8 +30,12 @@ const VIEWS: { id: View; label: string }[] = [
 
 export default function App() {
   const wallet = useWallet();
-  const [preview, setPreview] = useState(false);
-  const [view, setView] = useState<View>("records");
+  // ?preview=1 opens the synthetic preview directly; ?view=requests|grants|history picks a tab.
+  const [preview, setPreview] = useState(() => USE_MOCK && new URLSearchParams(window.location.search).get("preview") === "1");
+  const [view, setView] = useState<View>(() => {
+    const v = new URLSearchParams(window.location.search).get("view");
+    return VIEWS.some((x) => x.id === v) ? (v as View) : "records";
+  });
   // Bumped when a grant is created, so the grants tab reloads.
   const [grantsVersion, setGrantsVersion] = useState(0);
 
@@ -85,7 +89,7 @@ export default function App() {
           </div>
         )}
 
-        {access === "owner" && (
+        {(access === "owner" || access === "preview") && (
           <nav className="segmented demo-switch" aria-label="Patient pages">
             {VIEWS.map((v) => (
               <button
@@ -101,22 +105,30 @@ export default function App() {
           </nav>
         )}
 
+        {access === "preview" && view === "grants" && (
+          <AccessDenied
+            title="Sign in to see grants"
+            detail="Grants are read from the chain. Connect MetaMask to Anvil and sign in as the patient (account #2)."
+          />
+        )}
         {access === "owner" && view === "grants" && wallet.onExpectedChain && (
           <GrantList patient={MOCK_PATIENT.address} refreshKey={grantsVersion} />
         )}
-        {access === "owner" && view === "requests" && (
+        {(access === "owner" || access === "preview") && view === "requests" && (
           <RequestInbox
             patient={MOCK_PATIENT.address}
-            canSign={wallet.onExpectedChain}
+            canSign={access === "owner" && wallet.onExpectedChain}
             onGrantCreated={() => setGrantsVersion((v) => v + 1)}
           />
         )}
-        {access === "owner" && view === "history" && <AccessHistory canVerify={wallet.onExpectedChain} />}
+        {(access === "owner" || access === "preview") && view === "history" && (
+          <AccessHistory canVerify={access === "owner" && wallet.onExpectedChain} />
+        )}
         {access === "owner" && view === "grants" && !wallet.onExpectedChain && (
           <AccessDenied title="Wrong network" detail="Switch MetaMask to the local Anvil network to see your grants." />
         )}
 
-        {((access === "owner" && view === "records") || access === "preview") && <PatientRecords
+        {(access === "owner" || access === "preview") && view === "records" && <PatientRecords
             patientAddress={MOCK_PATIENT.address}
             canSign={access === "owner" && wallet.onExpectedChain}
             onGrantCreated={() => setGrantsVersion((v) => v + 1)}
