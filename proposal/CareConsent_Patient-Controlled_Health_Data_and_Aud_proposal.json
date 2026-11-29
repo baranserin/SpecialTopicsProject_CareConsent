@@ -4,7 +4,7 @@
  "stage": "proposal",
  "stageLabel": "Proposal",
  "stageFills": "The plan: who the system is for, what it will do, how it will be built and checked, and who does what. Nothing is implemented yet: the Delivery and evidence part stays empty.",
- "saved": "2026-11-29T18:08:12.037Z",
+ "saved": "2026-11-29T18:36:34.772Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -327,6 +327,20 @@
     "ref": "",
     "prev": "82592db22e4f3083a110664f511db4d3bd4182f699919299ece9f80ab7773621",
     "hash": "501015e9baaa2d02d67637e7ebe561985112e0982cb49706d763af8b63b263b0"
+   },
+   {
+    "seq": 13,
+    "ts": "2026-11-29T18:36:10.492Z",
+    "member": "Bahattin Baran Serin",
+    "process": "P07",
+    "story": "S2",
+    "hours": 0.75,
+    "description": "Configured two private Kubo IPFS nodes with a swarm key and implemented the encrypted object store with dual pinning and rollback.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/3fdd8770838a58ca5d244176092ab169af58e793",
+    "kind": "work",
+    "ref": "",
+    "prev": "501015e9baaa2d02d67637e7ebe561985112e0982cb49706d763af8b63b263b0",
+    "hash": "e9f7b84272b579412e2926488b2d72f5e225ce995e527d468fab14dd395a7d7f"
    }
   ],
   "customers": [],

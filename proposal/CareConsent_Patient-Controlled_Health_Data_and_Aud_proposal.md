@@ -43,7 +43,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 
 ### Work log
 
-12 entries; chain intact; head fingerprint 501015e9baaa2d02d67637e7ebe561985112e0982cb49706d763af8b63b263b0.
+13 entries; chain intact; head fingerprint e9f7b84272b579412e2926488b2d72f5e225ce995e527d468fab14dd395a7d7f.
 
 | No. | Time (UTC) | Member | Process | Hours | What | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -59,6 +59,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 | 10 | 2026-11-29 12:46 | Elif Naz Akdora | Implementation | 1.75 | Implemented the patient consent workspace: a MetaMask-signed grant form with a revocable My grants list, a three-step sharing dialog in the CareConsent palette, a routed app shell, the wallet sign-in screen and a chain-backed Overview. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/921ffd563353f5e112698924f1844178557f6324 |
 | 11 | 2026-11-29 12:51 | Elif Naz Akdora | Integration | 0.75 | Integrated ReleaseRecorded and research request events from the local chain into an access history that recomputes receipt digests and marks a release verified only when it matches the on-chain commitment, with a request inbox. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/72da27450ddb7571a513fa4f0afe6734e3c0702a |
 | 12 | 2026-11-29 18:06 | Bahattin Baran Serin | Implementation | 1 | Implemented AES-256-GCM envelope encryption with fresh per-version keys, KEK wrapping bound to the versionId and tamper-rejection unit tests. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/caf64c9f4a870cd6a62ebcdf6bc13fd25e7b16f7 |
+| 13 | 2026-11-29 18:36 | Bahattin Baran Serin | Implementation | 0.75 | Configured two private Kubo IPFS nodes with a swarm key and implemented the encrypted object store with dual pinning and rollback. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/3fdd8770838a58ca5d244176092ab169af58e793 |
 
 ## 1. Mission
 
