@@ -45,6 +45,8 @@ careconsent:
   keys:
     # Path to the key-encryption key (KEK) file. Kept outside the repository.
     kek-path: ${CC_KEK_PATH:}
+    # Only the dev profile may create a missing KEK. Everywhere else a missing KEK fails closed.
+    generate-if-missing: false
   cors:
     allowed-origins: ${CC_CORS_ALLOWED_ORIGINS:http://localhost:5173}
 

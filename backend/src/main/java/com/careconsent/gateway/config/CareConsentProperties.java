@@ -38,11 +38,17 @@ public record CareConsentProperties(Chain chain, Ipfs ipfs, Keys keys, Cors cors
 	public record Ipfs(String nodeAApiUrl, String nodeBApiUrl) {
 	}
 
-	public record Keys(String kekPath) {
+	/**
+	 * @param kekPath path to the 32-byte key-encryption key file
+	 * @param generateIfMissing create a fresh KEK at {@code kekPath} when none exists; enabled only in
+	 *        the {@code dev} profile, so a missing KEK anywhere else fails closed
+	 */
+	public record Keys(String kekPath, boolean generateIfMissing) {
 
 		@Override
 		public String toString() {
-			return "Keys[kekPath=" + (kekPath == null || kekPath.isBlank() ? "<unset>" : "<set>") + "]";
+			return "Keys[kekPath=" + (kekPath == null || kekPath.isBlank() ? "<unset>" : "<set>")
+					+ ", generateIfMissing=" + generateIfMissing + "]";
 		}
 	}
 

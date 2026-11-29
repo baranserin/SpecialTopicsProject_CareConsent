@@ -6,8 +6,9 @@ spring:
 
 careconsent:
   keys:
-    # Development default; generated on first use in the dev profile only (Phase 2).
+    # Development default; a random KEK is generated here on first use (dev profile only).
     kek-path: ${CC_KEK_PATH:./data/dev.kek}
+    generate-if-missing: true
 
 logging:
   level:

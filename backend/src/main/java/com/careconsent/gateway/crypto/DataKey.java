@@ -37,17 +37,6 @@ public final class DataKey implements AutoCloseable {
 		return new DataKey(bytes.clone());
 	}
 
-	/** Takes ownership of {@code bytes} without copying; they are zeroed when this key is closed. */
-	static DataKey adopt(byte[] bytes) {
-		if (bytes == null || bytes.length != LENGTH) {
-			if (bytes != null) {
-				Arrays.fill(bytes, (byte) 0);
-			}
-			throw new IllegalArgumentException("AES-256 keys are 32 bytes");
-		}
-		return new DataKey(bytes);
-	}
-
 	private static void requireLength(byte[] bytes) {
 		if (bytes == null || bytes.length != LENGTH) {
 			throw new IllegalArgumentException("AES-256 keys are 32 bytes");
