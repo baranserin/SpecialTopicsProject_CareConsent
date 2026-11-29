@@ -16,6 +16,8 @@
 
 	<properties>
 		<java.version>21</java.version>
+		<!-- Tests tagged "ipfs" need the private IPFS nodes; run them with -Dgroups=ipfs -DexcludedGroups= -->
+		<excludedGroups>ipfs</excludedGroups>
 	</properties>
 
 	<dependencies>
