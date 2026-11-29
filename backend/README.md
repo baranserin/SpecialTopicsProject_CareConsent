@@ -74,6 +74,24 @@ cp .env.example .env      # then fill in the values you need
 Profiles: the default profile uses an in-memory database (used by the tests); `dev` keeps data under
 `backend/data/` (git-ignored).
 
+### Key-encryption key (KEK)
+
+The KEK is a file of exactly 32 random bytes. It wraps every per-version data key, so losing it
+makes every stored record unreadable.
+
+- `dev` profile: if `CC_KEK_PATH` (default `./data/dev.kek`) does not exist, a random KEK is created
+  there on first use. `backend/data/` is git-ignored and `*.kek` files are never committed.
+- Any other profile: the KEK must already exist. A missing, unreadable or wrongly sized KEK makes
+  every store and release fail closed (`UNAVAILABLE`); the gateway itself still starts and reports
+  health. To create one by hand:
+
+  ```bash
+  openssl rand -out /secure/place/careconsent.kek 32
+  ```
+
+On Linux/macOS a generated KEK is made owner-only (`rw-------`). On Windows it inherits the
+permissions of the folder it is created in, so keep it inside your own user profile.
+
 ## Build, test, run
 
 From the `backend/` folder:
