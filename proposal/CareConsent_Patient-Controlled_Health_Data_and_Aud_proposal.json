@@ -4,7 +4,7 @@
  "stage": "proposal",
  "stageLabel": "Proposal",
  "stageFills": "The plan: who the system is for, what it will do, how it will be built and checked, and who does what. Nothing is implemented yet: the Delivery and evidence part stays empty.",
- "saved": "2026-11-29T12:56:28.571Z",
+ "saved": "2026-11-29T18:08:12.037Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -313,6 +313,20 @@
     "ref": "",
     "prev": "61d02ff051bd7378e772da868af4fabc49c64ac90a9f3524df41969b59ff9ddd",
     "hash": "82592db22e4f3083a110664f511db4d3bd4182f699919299ece9f80ab7773621"
+   },
+   {
+    "seq": 12,
+    "ts": "2026-11-29T18:06:33.650Z",
+    "member": "Bahattin Baran Serin",
+    "process": "P07",
+    "story": "",
+    "hours": 1,
+    "description": "Implemented AES-256-GCM envelope encryption with fresh per-version keys, KEK wrapping bound to the versionId and tamper-rejection unit tests.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/caf64c9f4a870cd6a62ebcdf6bc13fd25e7b16f7",
+    "kind": "work",
+    "ref": "",
+    "prev": "82592db22e4f3083a110664f511db4d3bd4182f699919299ece9f80ab7773621",
+    "hash": "501015e9baaa2d02d67637e7ebe561985112e0982cb49706d763af8b63b263b0"
    }
   ],
   "customers": [],
