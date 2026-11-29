@@ -4,7 +4,7 @@
  "stage": "proposal",
  "stageLabel": "Proposal",
  "stageFills": "The plan: who the system is for, what it will do, how it will be built and checked, and who does what. Nothing is implemented yet: the Delivery and evidence part stays empty.",
- "saved": "2026-11-28T22:20:04.612Z",
+ "saved": "2026-11-29T12:56:28.571Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -285,6 +285,34 @@
     "ref": "",
     "prev": "593076a861b61da03f9c25f987a2e3c2278147912ed88e65c74936973e0e76ff",
     "hash": "b6e09b4dc087d4c9ba5134d0a176fc9b9f31530072bba49f8fcbbf7d8e178661"
+   },
+   {
+    "seq": 10,
+    "ts": "2026-11-29T12:46:11.277Z",
+    "member": "Elif Naz Akdora",
+    "process": "P07",
+    "story": "S3",
+    "hours": 1.75,
+    "description": "Implemented the patient consent workspace: a MetaMask-signed grant form with a revocable My grants list, a three-step sharing dialog in the CareConsent palette, a routed app shell, the wallet sign-in screen and a chain-backed Overview.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/921ffd563353f5e112698924f1844178557f6324",
+    "kind": "work",
+    "ref": "5",
+    "prev": "b6e09b4dc087d4c9ba5134d0a176fc9b9f31530072bba49f8fcbbf7d8e178661",
+    "hash": "61d02ff051bd7378e772da868af4fabc49c64ac90a9f3524df41969b59ff9ddd"
+   },
+   {
+    "seq": 11,
+    "ts": "2026-11-29T12:51:00.115Z",
+    "member": "Elif Naz Akdora",
+    "process": "P08",
+    "story": "S8",
+    "hours": 0.75,
+    "description": "Integrated ReleaseRecorded and research request events from the local chain into an access history that recomputes receipt digests and marks a release verified only when it matches the on-chain commitment, with a request inbox.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/72da27450ddb7571a513fa4f0afe6734e3c0702a",
+    "kind": "work",
+    "ref": "",
+    "prev": "61d02ff051bd7378e772da868af4fabc49c64ac90a9f3524df41969b59ff9ddd",
+    "hash": "82592db22e4f3083a110664f511db4d3bd4182f699919299ece9f80ab7773621"
    }
   ],
   "customers": [],

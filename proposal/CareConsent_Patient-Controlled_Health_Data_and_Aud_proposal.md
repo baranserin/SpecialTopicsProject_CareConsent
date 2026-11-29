@@ -43,7 +43,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 
 ### Work log
 
-9 entries; chain intact; head fingerprint b6e09b4dc087d4c9ba5134d0a176fc9b9f31530072bba49f8fcbbf7d8e178661.
+11 entries; chain intact; head fingerprint 82592db22e4f3083a110664f511db4d3bd4182f699919299ece9f80ab7773621.
 
 | No. | Time (UTC) | Member | Process | Hours | What | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -56,6 +56,8 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 | 7 | 2026-11-28 15:40 | Elif Naz Akdora | Implementation | 1 | Scaffolded the Vite React TypeScript frontend with contract-aligned data models, synthetic patient records, version selection and a scope commitment preview. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/e38367b51a6d30af7f55f2d190f9014572686cd2 |
 | 8 | 2026-11-28 16:15 | Elif Naz Akdora | Implementation | 1.5 | Implemented MetaMask connection, Anvil network checks, wallet challenge sign-in and contract availability checks for the patient workspace. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/8e825a41d3ccf1a277746cdeb66c70268e129a5c |
 | 9 | 2026-11-28 22:18 | Bahattin Baran Serin | Architecture definition | 1.5 | Scaffolded the Spring Boot gateway with fail-closed security and log redaction, and documented eighteen architecture decisions for encrypted storage. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/bec24439b7c2dfffba68d8a5e53101d45d374a98 |
+| 10 | 2026-11-29 12:46 | Elif Naz Akdora | Implementation | 1.75 | Implemented the patient consent workspace: a MetaMask-signed grant form with a revocable My grants list, a three-step sharing dialog in the CareConsent palette, a routed app shell, the wallet sign-in screen and a chain-backed Overview. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/921ffd563353f5e112698924f1844178557f6324 |
+| 11 | 2026-11-29 12:51 | Elif Naz Akdora | Integration | 0.75 | Integrated ReleaseRecorded and research request events from the local chain into an access history that recomputes receipt digests and marks a release verified only when it matches the on-chain commitment, with a request inbox. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/72da27450ddb7571a513fa4f0afe6734e3c0702a |
 
 ## 1. Mission
 
@@ -354,7 +356,7 @@ Project grade 92.7 (60%), team grade 86 (20%), individual contribution (20%).
 
 | Member | Student number | Individual | Member grade |
 | --- | --- | --- | --- |
-| Bahattin Baran Serin | 2300006459 | 56 | 84 |
+| Bahattin Baran Serin | 2300006459 | 22 | 77.2 |
 | Elif Naz Akdora | 2300003761 | 100 | 92.8 |
 | Ayset Mammadova | 2300003102 | 22 | 77.2 |
 | Enes Malik Çolak | 2200005577 | 56 | 84 |
