@@ -1,5 +1,6 @@
 import type { HealthRecord } from "../types/models";
 import { RESOURCE_LABEL, formatDate } from "./format";
+import { RecordIcon } from "./RecordIcon";
 
 interface RecordListProps {
   records: HealthRecord[];
@@ -23,6 +24,9 @@ export function RecordList({ records, activeKey, selectedCountByRecord, onOpen }
               aria-current={active ? "true" : undefined}
               onClick={() => onOpen(record.recordKey)}
             >
+              <span className={`record-icon record-icon-${record.resourceType}`}>
+                <RecordIcon type={record.resourceType} />
+              </span>
               <span className={`chip chip-${record.resourceType}`}>
                 {RESOURCE_LABEL[record.resourceType]}
               </span>

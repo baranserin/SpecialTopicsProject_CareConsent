@@ -98,6 +98,9 @@ export function decodeContractError(e: unknown): DecodedContractError | null {
   };
 }
 
+/** Dispatched on `window` after every confirmed transaction. */
+export const TX_CONFIRMED_EVENT = "careconsent:tx-confirmed";
+
 function isUserRejection(e: unknown): boolean {
   if (isError(e, "ACTION_REJECTED")) return true;
   const code = (e as { code?: unknown; error?: { code?: unknown } } | null);
@@ -133,6 +136,8 @@ export async function runTransaction(
     if (!receipt || receipt.status !== 1) {
       return finish({ phase: "reverted", label, hash: tx.hash, message: "The transaction was reverted by the contract." });
     }
+    // Tell the page the chain changed, so the displayed block number and balances refresh.
+    window.dispatchEvent(new CustomEvent(TX_CONFIRMED_EVENT, { detail: { blockNumber: receipt.blockNumber } }));
     return finish({ phase: "confirmed", label, hash: tx.hash, blockNumber: receipt.blockNumber });
   } catch (e) {
     const decoded = decodeContractError(e);

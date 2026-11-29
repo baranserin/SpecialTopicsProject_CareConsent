@@ -4,7 +4,7 @@ import {
   type HealthRecord,
   type VersionLifecycle,
 } from "../types/models";
-import { RESOURCE_LABEL, formatDate, formatEpoch, shortHex } from "./format";
+import { RESOURCE_LABEL, formatDate, shortHex } from "./format";
 
 interface VersionPanelProps {
   record: HealthRecord;
@@ -28,8 +28,7 @@ export function VersionPanel({ record, selected, onToggle }: VersionPanelProps) 
         <span className={`chip chip-${record.resourceType}`}>{RESOURCE_LABEL[record.resourceType]}</span>
         <h2 id="version-heading">{record.title}</h2>
         <p className="muted small">
-          Select the exact versions you may want to share. Each version is immutable; a correction
-          is a new version and must be selected explicitly.
+          Tick the versions you want to share. A correction is saved as a new version, so choose the one you mean.
         </p>
       </header>
 
@@ -59,7 +58,7 @@ export function VersionPanel({ record, selected, onToggle }: VersionPanelProps) 
                   Recorded {formatDate(v.recordedAt)} · {v.source}
                 </span>
                 <span className="version-meta muted small">
-                  Registered {formatEpoch(v.registeredAt)} · ID{" "}
+                  Synthetic data · not registered on the chain · ID{" "}
                   <span className="mono" title={v.versionId}>{shortHex(v.versionId)}</span>
                 </span>
                 {lifecycle === "superseded" && (

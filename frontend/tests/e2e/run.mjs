@@ -1,0 +1,410 @@
+/**
+ * End-to-end checks for the patient pages against a REAL local chain.
+ *
+ * It drives a headless Chromium browser (Edge or Chrome) over the DevTools protocol, injects the
+ * test-only wallet in ./wallet-shim.js and talks to a running Anvil node, so grants, revocations and
+ * reverts are real transactions. No test framework or extra dependency is needed (Node 22+).
+ *
+ * Prerequisites (see frontend/README.md, "Tests"):
+ *   1. anvil running on 127.0.0.1:8545 with the contracts deployed (fresh-Anvil addresses)
+ *   2. the dev server running:  npm run dev   (http://localhost:5173)
+ *   3. Foundry's `cast` available (only used to act as other accounts and to move chain time)
+ *
+ *   npm run test:e2e
+ *
+ * The run changes chain state (grants, revocations, +40 days of chain time) and restores it with
+ * evm_snapshot / evm_revert when it finishes. Use it only against a LOCAL Anvil, never a shared chain.
+ *
+ * Optional environment variables:
+ *   APP_URL, RPC_URL, BROWSER_PATH, CAST_PATH, DEBUG_PORT, E2E_SHOTS (folder for screenshots),
+ *   CONSENT_MANAGER_ADDRESS
+ */
+import { spawn, execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const env = process.env;
+const APP_URL = env.APP_URL ?? "http://localhost:5173";
+const RPC_URL = env.RPC_URL ?? "http://127.0.0.1:8545";
+const PORT = Number(env.DEBUG_PORT ?? 9336);
+const SHOTS = env.E2E_SHOTS;
+const CAST = env.CAST_PATH ?? join(homedir(), ".foundry", "bin", process.platform === "win32" ? "cast.exe" : "cast");
+// Default = ConsentManager address of the first deployment on a fresh Anvil (same default the app uses).
+const CM = env.CONSENT_MANAGER_ADDRESS ?? "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512";
+// Public Anvil dev-account addresses (docs/contract-interface.md section 6). No keys are used.
+const PATIENT = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"; // account #2
+const GATEWAY = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8"; // account #1
+const CLINICIAN = "0x90F79bf6EB2c4f870365E785982E1f101E93b906"; // account #3
+const STRANGER = "0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc"; // account #5: not a known recipient
+
+const BROWSER_CANDIDATES = [
+  env.BROWSER_PATH,
+  "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+  "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+  "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+  "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  "/usr/bin/google-chrome",
+  "/usr/bin/chromium",
+  "/usr/bin/microsoft-edge",
+].filter(Boolean);
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const hex = (n) => "0x" + n.toString(16).padStart(64, "0");
+const results = [];
+const check = (name, ok, detail = "") => {
+  results.push({ name, ok: !!ok });
+  console.log(`${ok ? "PASS" : "FAIL"} - ${name}${detail ? `  [${detail}]` : ""}`);
+};
+
+async function rpc(method, params = []) {
+  const res = await fetch(RPC_URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+  return (await res.json()).result;
+}
+const cast = (...args) => execFileSync(CAST, args, { encoding: "utf8" }).trim();
+const castAs = (from, ...args) => cast("send", ...args, "--rpc-url", RPC_URL, "--unlocked", "--from", from);
+
+async function preflight() {
+  const problems = [];
+  try {
+    if (parseInt(await rpc("eth_chainId"), 16) !== 31337) problems.push(`${RPC_URL} is not a chain with id 31337`);
+    else if ((await rpc("eth_getCode", [CM, "latest"])) === "0x") problems.push(`no contract at ${CM}: deploy with contracts/script/DeployCareConsent.s.sol on a fresh Anvil`);
+  } catch {
+    problems.push(`Anvil is not reachable at ${RPC_URL}: start it with 'anvil'`);
+  }
+  try { await fetch(APP_URL); } catch { problems.push(`the app is not reachable at ${APP_URL}: start it with 'npm run dev'`); }
+  if (!existsSync(CAST)) problems.push(`cast not found at ${CAST}: install Foundry or set CAST_PATH`);
+  const browser = BROWSER_CANDIDATES.find((p) => existsSync(p));
+  if (!browser) problems.push("no Edge/Chrome found: set BROWSER_PATH");
+  if (typeof WebSocket === "undefined") problems.push("Node 22 or newer is required (global WebSocket)");
+  return { problems, browser };
+}
+
+async function main() {
+  const { problems, browser } = await preflight();
+  if (problems.length) {
+    console.error("Cannot run the end-to-end checks:\n - " + problems.join("\n - "));
+    process.exit(2);
+  }
+  if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+  const shim = readFileSync(fileURLToPath(new URL("./wallet-shim.js", import.meta.url)), "utf8");
+  const profile = mkdtempSync(join(tmpdir(), "careconsent-e2e-"));
+  const snapshot = await rpc("evm_snapshot");
+  const proc = spawn(browser, ["--headless=new", "--disable-gpu", `--remote-debugging-port=${PORT}`, "--window-size=1300,900", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
+
+  let ws;
+  try {
+    let pages;
+    for (let i = 0; i < 60; i++) {
+      try { pages = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json(); if (pages.find((t) => t.type === "page")) break; } catch { /* retry */ }
+      await sleep(250);
+    }
+    ws = new WebSocket(pages.find((t) => t.type === "page").webSocketDebuggerUrl);
+    await new Promise((r) => (ws.onopen = r));
+    let id = 0; const pending = new Map();
+    ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); } };
+    const send = (method, params = {}) => new Promise((resolve, reject) => {
+      const i = ++id; const to = setTimeout(() => reject(new Error(`timeout ${method}`)), 20000);
+      pending.set(i, (d) => { clearTimeout(to); resolve(d); });
+      ws.send(JSON.stringify({ id: i, method, params }));
+    });
+    const ev = async (expression) => {
+      const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+      return r.result?.exceptionDetails ? `EXC:${r.result.exceptionDetails.text}` : r.result?.result?.value;
+    };
+    const shot = async (name) => {
+      if (!SHOTS) return;
+      const r = await send("Page.captureScreenshot", { format: "png" });
+      writeFileSync(join(SHOTS, `${name}.png`), Buffer.from(r.result.data, "base64"));
+    };
+    const waitFor = async (expr, ms = 8000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = await ev(expr); if (v && !String(v).startsWith("EXC")) return v; await sleep(150); } return false; };
+    const click = (sel, text) => ev(`(()=>{const els=[...document.querySelectorAll(${JSON.stringify(sel)})];const el=${text ? `els.find(e=>e.textContent.includes(${JSON.stringify(text)}))` : "els[0]"};if(!el)return "NOT FOUND";el.click();return "ok"})()`);
+    const nav = (label) => ev(`(()=>{const a=[...document.querySelectorAll(".sidebar .nav-link")].find(e=>e.textContent.includes(${JSON.stringify(label)}));if(!a)return "NOT FOUND";a.click();return "ok"})()`);
+    const stat = (label) => ev(`(()=>{const c=[...document.querySelectorAll(".stat-card")].find(x=>x.getAttribute("aria-label")===${JSON.stringify(label)});return c?parseInt(c.querySelector(".stat-value").textContent,10):-1})()`);
+    const text = (sel) => ev(`document.querySelector(${JSON.stringify(sel)})?.innerText ?? ""`);
+    // Enter needs a real keyDown with text so the browser fires the click; other keys use rawKeyDown.
+    const key = async (k, code, vk, txt) => {
+      await send("Input.dispatchKeyEvent", txt ? { type: "keyDown", key: k, code, windowsVirtualKeyCode: vk, text: txt } : { type: "rawKeyDown", key: k, code, windowsVirtualKeyCode: vk });
+      await send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk });
+    };
+    const keydownListenersOnDocument = async () => {
+      const doc = await send("Runtime.evaluate", { expression: "document" });
+      const l = await send("DOMDebugger.getEventListeners", { objectId: doc.result.result.objectId });
+      return (l.result?.listeners ?? []).filter((x) => x.type === "keydown").length;
+    };
+    const blockNow = async () => parseInt(String(await text(".netstatus-label")).match(/block (\d+)/)?.[1] ?? "-1", 10);
+    const guide = () => text(".how-now strong");
+    const go = async (url) => { await send("Page.navigate", { url }); await sleep(1800); };
+    const count = async (n) => parseInt(await ev(`document.querySelector("#grp-${n} .count")?.textContent ?? (document.querySelector(".group") ? "-1" : "0")`), 10);
+    const signIn = async () => {
+      await waitFor("!!document.querySelector('.login-cta')");
+      await click(".login-cta", "Connect MetaMask");
+      await waitFor("!!document.querySelector('.login-account')");
+      await click(".login-cta", "Sign in");
+      return waitFor("!!document.querySelector('.sidebar')", 10000);
+    };
+    const pickTwo = async () => {
+      await ev("document.querySelectorAll('.record-item')[0].click()"); await sleep(150);
+      await click(".version-item input");
+      await ev("document.querySelectorAll('.record-item')[1].click()"); await sleep(200);
+      await click(".version-item input"); await sleep(200);
+    };
+    const openDialogToReview = async () => {
+      await click(".sharebar .btn", "Share selected records");
+      await waitFor("!!document.querySelector('.modal')");
+      await click(".wizard-actions .btn", "Continue"); await click(".wizard-actions .btn", "Continue"); await sleep(250);
+    };
+    const confirmShare = async () => {
+      await click(".wizard-actions .btn", "Confirm in MetaMask");
+      return waitFor("/Permission created/.test(document.querySelector('.modal')?.innerText||'')", 30000);
+    };
+
+    await send("Page.enable");
+    await send("DOMDebugger.enable").catch(() => undefined);
+    await send("Page.addScriptToEvaluateOnNewDocument", { source: shim });
+    await go(APP_URL);
+
+    // ---------------------------------------------------------------- sign-in and chrome
+    check("signs in as the patient on Anvil (sidebar visible)", await signIn());
+    await sleep(1200); await shot("01-home");
+    const chipHeight = await ev("document.querySelector('.netstatus-chip')?.getBoundingClientRect().height");
+    check("network status is a compact chip in the topbar (<= 40px)", chipHeight && chipHeight <= 40, `height ${chipHeight}`);
+    check("network chip shows the chain and block number", /Anvil \(local\) · block \d+/.test(await text(".netstatus-label")), await text(".netstatus-label"));
+    check("after sign-in the patient lands on the Overview", (await ev("document.querySelector('.sidebar .nav-link[aria-current=page]')?.textContent.trim()")) === "Overview" && /Overview/.test(await text("h1")));
+    await waitFor("document.querySelectorAll('.stat-card .skeleton').length === 0");
+    check("Overview has four summary cards, each labelled as chain data", (await ev("document.querySelectorAll('.stat-card .source-chain').length")) === 4);
+    const ovActive0 = await stat("Active permissions"), ovReleases0 = await stat("Releases recorded"), ovPeople0 = await stat("People with access");
+    check("Overview keeps permissions and people as separate numbers (people never exceed permissions)", ovActive0 >= 0 && ovPeople0 >= 0 && ovPeople0 <= ovActive0, `permissions ${ovActive0}, people ${ovPeople0}`);
+    check("Overview has a compact welcome strip", (await ev("document.querySelector('.welcome')?.getBoundingClientRect().height")) <= 90 && /Welcome back/.test(await text(".welcome")));
+    check("Overview separates synthetic records from versions registered on the chain", /not registered on the chain/.test(await text(".ov-records")) && (await ev("!!document.querySelector('.ov-records .source-demo') && !!document.querySelector('.ov-records .onchain-note .source-chain')")) === true);
+    const block0 = await blockNow();
+
+    await nav("Shared with others"); await waitFor("!!document.querySelector('.group, .state-empty')");
+    const base = { active: await count(1), expired: await count(2), revoked: await count(3) };
+    console.log(`  baseline grants active/expired/revoked: ${JSON.stringify(base)}`);
+    check("Overview active count equals the Shared with others page", ovActive0 === base.active, `overview ${ovActive0}, grants page ${base.active}`);
+    await nav("My records"); await sleep(500);
+
+    // ---------------------------------------------------------------- selection and step guide
+    await pickTwo();
+    check("selection bar says 2 record versions selected", /2 record versions selected/.test(await text(".sharebar")));
+    check("guide is on step 2 after selecting", (await guide()) === "Choose who and how long", await guide());
+    check("share button reads 'Share selected records'", (await text(".sharebar-actions .btn:not(.btn-outline)")).trim() === "Share selected records");
+    await click(".sharebar .btn", "Share selected records"); await waitFor("!!document.querySelector('.modal')");
+    check("exactly one document keydown listener while the dialog is open (no duplicate Escape handler)", (await keydownListenersOnDocument()) === 1, `listeners ${await keydownListenersOnDocument()}`);
+    check("guide stays on step 2 while choosing recipient and duration", (await guide()) === "Choose who and how long", await guide());
+    await click(".wizard-actions .btn", "Continue"); await click(".wizard-actions .btn", "Continue"); await sleep(300);
+    check("guide moves to step 3 on the review step", (await guide()) === "Confirm with your wallet", await guide());
+    const dialogText = await text(".modal");
+    check("review shows recipient, purpose, versions and expiry", /Recipient/.test(dialogText) && /Purpose/.test(dialogText) && /Treatment/.test(dialogText) && /Record versions \(2\)/.test(dialogText) && /Access ends/.test(dialogText));
+    check("technical details are collapsed", (await ev("document.querySelector('.modal details.tech')?.open === false")) === true);
+    await shot("02-review");
+
+    // ---------------------------------------------------------------- rejection and errors
+    await ev("window.__wallet.reject = true");
+    await click(".wizard-actions .btn", "Confirm in MetaMask");
+    await waitFor("/declined/.test(document.querySelector('.modal')?.innerText||'')");
+    check("rejected signature says it was declined and nothing changed", /declined[\s\S]*Nothing was changed/.test(await text(".modal")));
+    check("rejection keeps the dialog and the selection", (await ev("!!document.querySelector('.modal') && !!document.querySelector('.sharebar')")) === true);
+    check("button offers 'Try again'", /Try again/.test(await text(".wizard-actions")));
+    await shot("03-rejected");
+    await ev("window.__wallet.reject = false; window.__wallet.failSend = true");
+    await click(".wizard-actions .btn", "Try again");
+    await waitFor("/could not be sent/.test(document.querySelector('.modal')?.innerText||'')");
+    check("generic send failure says the transaction could not be sent", /could not be sent/.test(await text(".modal")));
+    await ev("window.__wallet.failSend = false");
+
+    // ---------------------------------------------------------------- success, refresh, clearing
+    check("grant is confirmed on chain ('Permission created')", await (async () => { await click(".wizard-actions .btn", "Try again"); return waitFor("/Permission created/.test(document.querySelector('.modal')?.innerText||'')", 30000); })());
+    await sleep(1500);
+    const block1 = await blockNow();
+    check("block number in the network bar refreshed after the transaction", block1 > block0, `block ${block0} -> ${block1}`);
+    check("guide shows all three steps done after success", (await ev("document.querySelectorAll('.how-step.how-done').length")) === 3);
+    check("selection is still shown until Done", (await ev("!!document.querySelector('.sharebar')")) === true);
+    await shot("04-success");
+    await click(".wizard-actions .btn", "Done"); await sleep(400);
+    check("selection is cleared after Done", (await ev("!document.querySelector('.sharebar')")) === true);
+    check("guide is back on step 1", (await guide()) === "Pick what to share", await guide());
+
+    // ---------------------------------------------------------------- active grant and activity
+    await nav("Shared with others"); await waitFor("!!document.querySelector('.group')");
+    check("Active group gained the new grant", (await count(1)) === base.active + 1, `active ${base.active} -> ${await count(1)}`);
+    check("Shared with others shows the known recipient by name", /Dr\. Clinician/.test(await text(".item-grant-active")));
+    const peopleDom = await ev("new Set([...document.querySelectorAll('.item-grant-active .recipient')].map(e => e.title.split(' · ').pop().toLowerCase())).size");
+    await nav("Overview"); await waitFor("document.querySelectorAll('.stat-card .skeleton').length === 0");
+    check("Overview shows the new grant without a reload", (await stat("Active permissions")) === ovActive0 + 1, `overview ${ovActive0} -> ${await stat("Active permissions")}`);
+    check("People with access equals the distinct recipients of active permissions", (await stat("People with access")) === peopleDom, `overview ${await stat("People with access")}, permissions page ${peopleDom}`);
+    await nav("Shared with others"); await waitFor("!!document.querySelector('.group')");
+    const activeText = await text(".item-grant-active");
+    check("active grant lists purpose, items and expiry", /Treatment/.test(activeText) && /version/.test(activeText) && /Expires/.test(activeText));
+    await shot("05-active");
+    const [grantId, scope] = JSON.parse(await ev("JSON.stringify([...document.querySelectorAll('.item-grant-active details.tech dd.mono')].map(e=>e.getAttribute('title')))"));
+
+    castAs(GATEWAY, CM, "recordRelease(bytes32,bytes32,address,uint8,bytes32,bytes32)", hex(0xabc01), grantId, CLINICIAN, "1", scope, hex(0xdef01));
+    await nav("Activity"); await waitFor("!!document.querySelector('.item-list')"); await sleep(800);
+    const realRow = await ev("[...document.querySelectorAll('.item')].find(i=>!i.innerText.includes('Demo data'))?.innerText ?? ''");
+    await nav("Overview"); await waitFor("document.querySelectorAll('.stat-card .skeleton').length === 0"); await sleep(400);
+    check("Overview counts the real gateway release", (await stat("Releases recorded")) === ovReleases0 + 1, `releases ${ovReleases0} -> ${await stat("Releases recorded")}`);
+    check("Overview recent activity shows it as not verified, never verified", /Not verified/.test(await text(".ov-activity")) && !/\bVerified\b/.test((await text(".ov-activity")).replace(/Not verified/g, "")));
+    await nav("Activity"); await waitFor("!!document.querySelector('.item-list')"); await sleep(400);
+    check("activity shows the real on-chain release without a Demo badge", /Released to/.test(realRow), realRow.split("\n")[0]);
+    check("a real release without receipt details is 'Not verified', never 'Verified'", /Not verified/.test(realRow) && !/\bVerified\b/.test(realRow.replace("Not verified", "")));
+    check("activity wording does not claim the recipient read the data", /does not mean the person opened/.test(await text(".panel-head")));
+    await shot("06-activity");
+
+    // ---------------------------------------------------------------- revoke: revert, refresh, states
+    await nav("Shared with others"); await waitFor("!!document.querySelector('.item-grant-active')");
+    await click(".item-grant-active .btn", "Stop sharing"); await waitFor("!!document.querySelector('.modal')");
+    check("revoke dialog states the future-only effect and that copies are not recalled", /refuses every new request/.test(await text(".modal")) && /not recalled/.test(await text(".modal")));
+    castAs(PATIENT, CM, "revokeGrant(bytes32)", grantId); // revoke behind the page's back, so the UI's own attempt reverts
+    await click(".modal .btn-danger", "Stop sharing in MetaMask");
+    await waitFor("/already been revoked/.test(document.querySelector('.modal')?.innerText||'')");
+    check("contract revert is decoded ('already been revoked', Nothing was changed)", /already been revoked[\s\S]*Nothing was changed/.test(await text(".modal")));
+    await shot("07-revert");
+    await click(".modal .btn-outline", "Keep sharing"); await click(".panel-head .btn", "Refresh"); await sleep(1500);
+    check("revoked grant moved from Active to Revoked", (await count(3)) === base.revoked + 1 && (await count(1)) === base.active, `active ${await count(1)}, revoked ${await count(3)}`);
+    check("revoked grant shows 'Revoked on'", /Revoked on/.test(await text(".item-grant-revoked")));
+    await shot("08-revoked");
+
+    await nav("My records"); await sleep(600); await pickTwo(); await openDialogToReview();
+    await confirmShare(); await click(".wizard-actions .btn", "Done");
+    await nav("Shared with others"); await waitFor("!!document.querySelector('.item-grant-active')");
+    await ev("window.__wallet.reject = true");
+    await click(".item-grant-active .btn", "Stop sharing"); await waitFor("!!document.querySelector('.modal')");
+    await click(".modal .btn-danger", "Stop sharing in MetaMask");
+    await waitFor("/declined/.test(document.querySelector('.modal')?.innerText||'')");
+    check("a rejected revoke says nothing was changed", /Nothing was changed/.test(await text(".modal")));
+    await ev("window.__wallet.reject = false");
+    await click(".modal .btn-outline", "Keep sharing");
+
+    castAs(PATIENT, CM, "grantAccess(bytes32,address,uint8,bytes32,uint64)", hex(0x5eed02), STRANGER, "1", hex(0x5c0be1), String(Math.floor(Date.now() / 1000) + 3600));
+    await rpc("evm_increaseTime", [40 * 24 * 3600]); await rpc("evm_mine");
+    await click(".panel-head .btn", "Refresh"); await sleep(1500);
+    check("Expired group gained grants after the end date passed", (await count(2)) > base.expired, `expired ${base.expired} -> ${await count(2)}`);
+    check("an expired grant has no stop-sharing button", (await ev("!document.querySelector('.item-grant-expired .btn')")) === true);
+    check("an unknown wallet is labelled as unknown, never given a name", (await ev("[...document.querySelectorAll('.item-grant-expired')].some(e => /Unknown wallet/.test(e.innerText))")) === true);
+    await shot("09-expired");
+
+    // ---------------------------------------------------------------- page refresh
+    await go(APP_URL); await sleep(800);
+    const afterReload = await ev("({badge: !!document.querySelector('.login-account'), shell: !!document.querySelector('.sidebar'), signin: location.pathname === '/login'})");
+    check("after a reload the wallet is restored but sign-in is required again", afterReload.badge && !afterReload.shell && afterReload.signin, JSON.stringify(afterReload));
+    await signIn(); await sleep(800);
+    check("after signing in again the selection is empty and the page is the Overview", (await ev("!document.querySelector('.sharebar')")) === true && (await ev("document.querySelector('.sidebar .nav-link[aria-current=page]')?.textContent.trim()")) === "Overview");
+    await nav("Shared with others"); await waitFor("!!document.querySelector('.group')");
+    check("the item list of a grant survives a reload (browser copy matches the chain)", /version/.test(await text(".item-grant-revoked")));
+
+    // ---------------------------------------------------------------- sign-in page and demo isolation
+    await ev("document.querySelector('.account-btn').click()"); await sleep(200);
+    await ev("[...document.querySelectorAll('.account-pop .menu-item')].find(b=>b.textContent.includes('Sign out')).click()"); await sleep(600);
+    check("signing out returns to the sign-in page", (await ev("location.pathname")) === "/login");
+    check("the sign-in page offers the demo as an option, not by default", (await ev("!!document.querySelector('.login-demo-btn')")) === true && (await ev("location.pathname")) === "/login");
+    check("the demo button is visible without scrolling, right under the primary action", (await ev("(()=>{const d=document.querySelector('.login-demo-btn').getBoundingClientRect();const c=document.querySelector('.login-cta').getBoundingClientRect();return d.top>=c.bottom && d.bottom<=window.innerHeight})()")) === true);
+    await go(APP_URL + "/demo/patient/records"); await sleep(1000);
+    check("the demo shows its ribbon and synthetic records", /demo/i.test(await text(".demo-ribbon")) && (await ev("document.querySelectorAll('.record-item').length")) > 0);
+    await nav("Overview"); await sleep(700);
+    check("the demo Overview has a welcome note and only demo-labelled cards", /demo/i.test(await text(".welcome")) && (await ev("document.querySelectorAll('.stat-card .source-demo').length")) === 4 && (await ev("document.querySelectorAll('.stat-card .source-chain').length")) === 0);
+    check("the demo notice is a labelled landmark", (await ev("document.querySelector('section.demo-ribbon[aria-label]') !== null")) === true);
+    await nav("My records"); await sleep(600);
+    const walletCalls = await ev("window.__wallet.log.length");
+    const chainCalls = await ev("performance.getEntriesByType('resource').filter(e=>e.name.includes('8545')).length");
+    check("the demo makes no wallet request and no chain call", walletCalls === 0 && chainCalls === 0, `wallet calls ${walletCalls}, chain calls ${chainCalls}`);
+    await pickTwo(); await openDialogToReview();
+    check("in the demo the sharing dialog cannot send (explains why)", /demo/i.test(await text(".modal")) && (await ev("[...document.querySelectorAll('.wizard-actions .btn')].find(b=>b.textContent.includes('Confirm')).disabled")) === true);
+    await key("Escape", "Escape", 27); await sleep(250);
+    await nav("Shared with others"); await sleep(500);
+    check("the demo cannot read permissions (they come from the chain)", /Sign in to see what you shared/.test(await text(".state")));
+    check("the demo still made no wallet request after using it", (await ev("window.__wallet.log.length")) === 0);
+    await go(APP_URL + "/patient/records");
+    check("the demo role grants no access to the live workspace", (await ev("location.pathname")) === "/login");
+    await signIn(); await sleep(600);
+
+    // ---------------------------------------------------------------- keyboard
+    await nav("My records"); await sleep(500);
+    await ev("document.getElementById('record-search').focus()");
+    await send("Input.insertText", { text: "diab" }); await sleep(250);
+    check("typing in the search box filters the list", /1 of 6 records shown/.test(await text(".toolbar + p")), await text(".toolbar + p"));
+    check("a clear-search control is visible while a query exists", (await ev("!!document.querySelector('.search-clear')")) === true);
+    await key("Escape", "Escape", 27); await sleep(250);
+    check("Escape clears the search", (await ev("document.getElementById('record-search').value")) === "");
+    await pickTwo();
+    await ev("[...document.querySelectorAll('.sharebar .btn')].find(b=>b.textContent.includes('Share selected records')).focus()");
+    await key("Enter", "Enter", 13, "\r");
+    check("Enter on the focused button opens the dialog", await waitFor("!!document.querySelector('.modal')"));
+    let inside = true; const trail = [];
+    for (let i = 0; i < 14; i++) {
+      await key("Tab", "Tab", 9);
+      const where = await ev("(()=>{const a=document.activeElement;return (document.querySelector('.modal').contains(a)?'in:':'OUT:')+(a.getAttribute('aria-label')||a.textContent||a.tagName).trim().slice(0,16)})()");
+      trail.push(where); if (!String(where).startsWith("in:")) inside = false;
+    }
+    check("Tab stays inside the dialog (focus trap)", inside, trail.slice(0, 5).join(" > "));
+    await key("Escape", "Escape", 27); await sleep(300);
+    check("one Escape closes the dialog and returns focus to the opener", (await ev("!document.querySelector('.modal') && /Share selected/.test(document.activeElement.textContent||'')")) === true);
+    check("no keydown listener is left on the document after closing", (await keydownListenersOnDocument()) === 0, `listeners ${await keydownListenersOnDocument()}`);
+    await ev("[...document.querySelectorAll('.sharebar .btn')].find(b=>b.textContent.includes('Clear')).click()");
+
+    // ---------------------------------------------------------------- layouts: mobile, tablet, 200% zoom
+    const layouts = [
+      { name: "mobile 390px", width: 390, height: 844, dpr: 1, mobile: true },
+      { name: "tablet portrait 768px", width: 768, height: 1024, dpr: 1 },
+      { name: "tablet 820px", width: 820, height: 1180, dpr: 1 },
+      { name: "tablet landscape 1024px", width: 1024, height: 768, dpr: 1 },
+      { name: "200% zoom on a 1280px window (640 CSS px)", width: 640, height: 450, dpr: 2 },
+      { name: "200% zoom on a 1024px window (512 CSS px)", width: 512, height: 400, dpr: 2 },
+    ];
+    for (const L of layouts) {
+      await send("Emulation.setDeviceMetricsOverride", { width: L.width, height: L.height, deviceScaleFactor: L.dpr, mobile: !!L.mobile });
+      await sleep(500);
+      if (L.mobile) {
+        await ev("window.scrollTo(0,0)"); await sleep(200);
+        check("mobile: the navigation drawer is closed by default", (await ev("document.querySelector('.sidebar').getBoundingClientRect().right <= 1")) === true);
+        await ev("document.querySelector('.menu-btn').click()"); await sleep(350);
+        check("mobile: the menu button opens the drawer", (await ev("document.querySelector('.sidebar').classList.contains('is-open') && document.querySelector('.sidebar').getBoundingClientRect().left >= -1")) === true);
+        let drawerInside = true;
+        for (let i = 0; i < 9; i++) { await key("Tab", "Tab", 9); if ((await ev("document.querySelector('.sidebar').contains(document.activeElement)")) !== true) drawerInside = false; }
+        check("mobile: Tab stays inside the open drawer", drawerInside);
+        await key("Escape", "Escape", 27); await sleep(350);
+        check("mobile: Escape closes the drawer and returns focus to the menu button", (await ev("!document.querySelector('.sidebar').classList.contains('is-open') && document.activeElement === document.querySelector('.menu-btn')")) === true);
+        await ev("document.querySelector('.menu-btn').click()"); await sleep(300);
+        await nav("Requests"); await sleep(500);
+        check("mobile: choosing a page closes the drawer and shows that page", (await ev("!document.querySelector('.sidebar').classList.contains('is-open') && /Requests/.test(document.querySelector('h1')?.textContent||'')")) === true);
+        await nav("Overview"); await waitFor("document.querySelectorAll('.stat-card .skeleton').length === 0"); await sleep(500);
+        check("mobile: the account button has an accessible name although its text is hidden", /^Account menu, \w+/.test(await ev("document.querySelector('.account-btn').getAttribute('aria-label') || ''")));
+        check("mobile: the topbar has no breadcrumb that could be clipped", (await ev("getComputedStyle(document.querySelector('.crumbs')).display")) === "none");
+        check("mobile: the Overview activity table stacks into labelled rows", (await ev("getComputedStyle(document.querySelector('.table-stack td')).display")) === "flex");
+      }
+      for (const v of ["Overview", "My records", "Requests", "Shared with others", "Activity"]) {
+        await nav(v); await sleep(700);
+        const over = await ev("document.documentElement.scrollWidth - document.documentElement.clientWidth");
+        check(`${L.name}: no horizontal overflow on '${v}'`, over <= 1, `overflow ${over}px`);
+      }
+      await nav("My records"); await sleep(500); await pickTwo();
+      await ev("window.scrollTo(0, document.body.scrollHeight)"); await sleep(250);
+      const covered = await ev("(()=>{const bar=document.querySelector('.sharebar').getBoundingClientRect();const last=document.querySelector('.demo-tools').getBoundingClientRect();return last.bottom - bar.top})()");
+      check(`${L.name}: the selection bar does not cover the end of the page`, covered <= 1, `overlap ${Math.round(covered)}px`);
+      await click(".sharebar .btn", "Share selected records"); await waitFor("!!document.querySelector('.modal')"); await sleep(300);
+      const fit = await ev("(()=>{const r=document.querySelector('.modal').getBoundingClientRect();const c=document.querySelector('.modal-close').getBoundingClientRect();return {over:document.documentElement.scrollWidth-document.documentElement.clientWidth, inX:r.left>=-1&&r.right<=window.innerWidth+1, closeVisible:c.top>=0&&c.right<=window.innerWidth+1}})()");
+      check(`${L.name}: the sharing dialog fits and its close button is reachable`, fit.over <= 1 && fit.inX && fit.closeVisible, JSON.stringify(fit));
+      await shot(`10-${L.width}x${L.height}@${L.dpr}-dialog`);
+      await key("Escape", "Escape", 27); await sleep(250);
+      await ev("[...document.querySelectorAll('.sharebar .btn')].find(b=>b.textContent.includes('Clear')).click()");
+    }
+    await send("Emulation.clearDeviceMetricsOverride");
+  } catch (e) {
+    check("end-to-end run completed without an unexpected error", false, e.message);
+  } finally {
+    await rpc("evm_revert", [snapshot]).catch(() => undefined);
+    try { ws?.close(); } catch { /* ignore */ }
+    proc.kill();
+    await sleep(300);
+    try { rmSync(profile, { recursive: true, force: true }); } catch { /* browser may still hold the folder; the OS temp folder is cleaned later */ }
+  }
+
+  const failed = results.filter((r) => !r.ok).length;
+  console.log(`\n${results.length - failed}/${results.length} checks passed`);
+  process.exit(failed ? 1 : 0);
+}
+
+main();

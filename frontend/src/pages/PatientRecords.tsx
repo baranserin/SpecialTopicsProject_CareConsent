@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { USE_MOCK, ServiceUnavailableError, loadPatientRecords, type MockScenario } from "../api/records";
-import type { Address, HealthRecord } from "../types/models";
+import type { Address, FhirResourceType, HealthRecord } from "../types/models";
 import { EmptyState, Loading, ServiceUnavailable } from "../components/StatusMessage";
 import { RecordList } from "../components/RecordList";
 import { VersionPanel } from "../components/VersionPanel";
 import { SelectionSummary } from "../components/SelectionSummary";
+import { HowItWorks } from "../components/HowItWorks";
+import { RESOURCE_LABEL } from "../components/format";
+import { Icon } from "../components/icons";
 
 type LoadState =
   | { kind: "loading" }
@@ -17,6 +20,8 @@ const SCENARIOS: { value: MockScenario; label: string }[] = [
   { value: "unavailable", label: "Service error" },
 ];
 
+const CATEGORIES: FhirResourceType[] = ["Condition", "MedicationStatement", "AllergyIntolerance", "Observation"];
+
 function initialScenario(): MockScenario {
   const v = new URLSearchParams(window.location.search).get("demo");
   return v === "empty" || v === "unavailable" ? v : "normal";
@@ -25,17 +30,23 @@ function initialScenario(): MockScenario {
 interface PatientRecordsProps {
   /** Owner address used for the scope commitment. */
   patientAddress: Address;
-  /** True only with a signed-in wallet session for the patient account. */
-  canSign: boolean;
+  /** Why signing is impossible right now (preview, wrong network, ...); null when possible. */
+  signBlock: string | null;
   onGrantCreated?: () => void;
 }
 
-/** Record list, version selection and scope preview. Rendered only for an allowed viewer. */
-export function PatientRecords({ patientAddress, canSign, onGrantCreated }: PatientRecordsProps) {
+/** Record list with search and category filter, version selection and the sharing flow. */
+export function PatientRecords({ patientAddress, signBlock, onGrantCreated }: PatientRecordsProps) {
   const [scenario, setScenario] = useState<MockScenario>(initialScenario);
   const [load, setLoad] = useState<LoadState>({ kind: "loading" });
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  // Where the patient is inside the sharing dialog (null = closed); keeps the step guide in sync.
+  const [dialog, setDialog] = useState<null | "choose" | "review" | "done">(null);
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<FhirResourceType | "all">("all");
+  const step: 1 | 2 | 3 | 4 =
+    dialog === "done" ? 4 : dialog === "review" ? 3 : dialog === "choose" || selected.size > 0 ? 2 : 1;
 
   // Only the latest request may update the page; an older, slower answer is ignored.
   const requestSeq = useRef(0);
@@ -60,8 +71,29 @@ export function PatientRecords({ patientAddress, canSign, onGrantCreated }: Pati
     void fetchRecords(scenario);
   }, [scenario, fetchRecords]);
 
-  const records = load.kind === "ready" ? load.records : [];
-  const activeRecord = records.find((r) => r.recordKey === activeKey) ?? null;
+  const records = useMemo(() => (load.kind === "ready" ? load.records : []), [load]);
+
+  const countByCategory = useMemo(() => {
+    const c = new Map<FhirResourceType, number>();
+    for (const r of records) c.set(r.resourceType, (c.get(r.resourceType) ?? 0) + 1);
+    return c;
+  }, [records]);
+
+  // Filtering only changes what is listed; the selection of versions is kept across filters.
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return records.filter((r) => {
+      if (category !== "all" && r.resourceType !== category) return false;
+      if (!q) return true;
+      return (
+        r.title.toLowerCase().includes(q) ||
+        RESOURCE_LABEL[r.resourceType].toLowerCase().includes(q) ||
+        r.versions.some((v) => v.summary.toLowerCase().includes(q) || v.source.toLowerCase().includes(q))
+      );
+    });
+  }, [records, query, category]);
+
+  const activeRecord = visible.find((r) => r.recordKey === activeKey) ?? visible[0] ?? null;
 
   const selectedCountByRecord = useMemo(() => {
     const counts = new Map<string, number>();
@@ -72,6 +104,11 @@ export function PatientRecords({ patientAddress, canSign, onGrantCreated }: Pati
     return counts;
   }, [records, selected]);
 
+  const hiddenSelected = useMemo(() => {
+    const shown = new Set<string>(visible.flatMap((r) => r.versions.map((v) => v.versionId)));
+    return [...selected].filter((id) => !shown.has(id)).length;
+  }, [visible, selected]);
+
   const toggle = (versionId: string) =>
     setSelected((prev) => {
       const next = new Set(prev);
@@ -80,24 +117,10 @@ export function PatientRecords({ patientAddress, canSign, onGrantCreated }: Pati
       return next;
     });
 
+  const filtering = query.trim() !== "" || category !== "all";
+
   return (
     <>
-      {USE_MOCK && (
-        <div className="segmented demo-switch" role="group" aria-label="Demo state">
-          {SCENARIOS.map((s) => (
-            <button
-              key={s.value}
-              type="button"
-              aria-pressed={scenario === s.value}
-              className={scenario === s.value ? "is-on" : ""}
-              onClick={() => setScenario(s.value)}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
-      )}
-
       {load.kind === "loading" && <Loading label="Loading records…" />}
 
       {load.kind === "unavailable" && (
@@ -112,28 +135,113 @@ export function PatientRecords({ patientAddress, canSign, onGrantCreated }: Pati
       )}
 
       {load.kind === "ready" && records.length > 0 && (
-        <div className="layout">
-          <RecordList
-            records={records}
-            activeKey={activeKey}
-            selectedCountByRecord={selectedCountByRecord}
-            onOpen={setActiveKey}
-          />
-          {activeRecord ? (
-            <VersionPanel record={activeRecord} selected={selected} onToggle={toggle} />
+        <>
+          <HowItWorks current={step} />
+
+          <div className="toolbar" role="search">
+            <div className="search">
+              <label htmlFor="record-search" className="sr-only">
+                Search records
+              </label>
+              <Icon name="search" />
+              <input
+                id="record-search"
+                type="search"
+                placeholder="Search records, e.g. diabetes or antibiotic"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape" && query) {
+                    e.preventDefault();
+                    setQuery("");
+                  }
+                }}
+              />
+              {query && (
+                <button type="button" className="search-clear" aria-label="Clear search" onClick={() => setQuery("")}>
+                  ×
+                </button>
+              )}
+            </div>
+            <div className="filters" role="group" aria-label="Filter by category">
+              <button type="button" aria-pressed={category === "all"} className={category === "all" ? "is-on" : ""} onClick={() => setCategory("all")}>
+                All <span className="count">{records.length}</span>
+              </button>
+              {CATEGORIES.filter((c) => countByCategory.has(c)).map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  aria-pressed={category === c}
+                  className={category === c ? "is-on" : ""}
+                  onClick={() => setCategory(c)}
+                >
+                  {RESOURCE_LABEL[c]} <span className="count">{countByCategory.get(c)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <p className="small muted" aria-live="polite">
+            {filtering ? `${visible.length} of ${records.length} records shown` : `${records.length} records`}
+            {hiddenSelected > 0 && ` · ${hiddenSelected} selected ${hiddenSelected === 1 ? "version is" : "versions are"} hidden by the filter but still selected`}
+          </p>
+
+          {visible.length === 0 ? (
+            <EmptyState
+              title="No records match"
+              detail="Try a different word or choose another category. Your selection is not affected."
+            />
           ) : (
-            <EmptyState title="Select a record" detail="Choose a record to see its versions." />
+            <div className="layout">
+              <RecordList
+                records={visible}
+                activeKey={activeRecord?.recordKey ?? null}
+                selectedCountByRecord={selectedCountByRecord}
+                onOpen={setActiveKey}
+              />
+              {activeRecord ? (
+                <VersionPanel record={activeRecord} selected={selected} onToggle={toggle} />
+              ) : (
+                <EmptyState title="Select a record" detail="Choose a record to see its versions." />
+              )}
+            </div>
           )}
-          <SelectionSummary
-            records={records}
-            selected={selected}
-            patientAddress={patientAddress}
-            canSign={canSign}
-            onGrantCreated={onGrantCreated}
-            onRemove={toggle}
-            onClear={() => setSelected(new Set())}
-          />
-        </div>
+        </>
+      )}
+
+      {USE_MOCK && (
+        <details className="demo-tools">
+          <summary>Demo tools</summary>
+          <p className="small muted">Switch the page between its result states to check each one.</p>
+          <div className="segmented" role="group" aria-label="Demo state">
+            {SCENARIOS.map((s) => (
+              <button
+                key={s.value}
+                type="button"
+                aria-pressed={scenario === s.value}
+                className={scenario === s.value ? "is-on" : ""}
+                onClick={() => setScenario(s.value)}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+        </details>
+      )}
+
+      {/* Last on purpose: its spacer must be the final element so the fixed bar never hides content. */}
+      {load.kind === "ready" && records.length > 0 && (
+        <SelectionSummary
+          records={records}
+          selected={selected}
+          patientAddress={patientAddress}
+          signBlock={signBlock}
+          onSharingChange={(open) => setDialog(open ? "choose" : null)}
+          onProgress={setDialog}
+          onGrantCreated={onGrantCreated}
+          onRemove={toggle}
+          onClear={() => setSelected(new Set())}
+        />
       )}
     </>
   );

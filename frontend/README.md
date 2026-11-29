@@ -6,26 +6,31 @@ Patient dashboard and access history (React + TypeScript + MetaMask).
 
 ## Current status
 
-- Patient record list with synthetic mock data
-- Version list per record with multi-version selection (retired versions cannot be selected)
-- Live `scopeCommitment` preview for the selected versions, computed as the consent contract expects
-- Separate messages for loading, empty result, access denied and service unavailable (S12)
-- MetaMask connection, Anvil network check/switch, address and role badge, disconnect
-- Wallet-challenge sign-in (browser-side mock verification until the gateway exists)
-- Records page only for the signed-in owner; other roles see an access-denied message
+Patient pages (all of them work in the synthetic demo; the chain-backed parts need MetaMask + Anvil):
+
+- **Overview**: summary cards read from the chain, recent activity, sharing status and permissions ending soon
+- **My records**: record list with search and category filter, version selection (kept across
+  filters), three-step sharing dialog (who, how long, review) showing recipient, purpose, record
+  versions and expiry, signed in MetaMask with pending / rejected / reverted / failed states
+- **Requests**: treatment requests (synthetic until the gateway exists) and research requests read
+  from `ResearchSettlement` events. Research is a separate section, labelled, with fees shown as
+  valueless test credits. A research request can be refused on chain; approving it is disabled
+  until the gateway provides the requested versions and fields
+- **Shared with others**: the patient's grants read from `GrantCreated` events, grouped as Active /
+  Expired / Revoked, with a revocation dialog that states what revocation does and does not do.
+  The version list of a grant is shown only from a copy kept in this browser, and only if it
+  reproduces the on-chain scope commitment
+- **Activity**: real `ReleaseRecorded` events for the patient's grants. A release is marked
+  **Verified** only when the receipt details hash to the commitment on chain; otherwise
+  **Not verified** or **Verification failed**. Without a gateway, receipt details are unavailable
+  and nothing is marked verified. Synthetic receipts are labelled "Demo data"
+- MetaMask connection, Anvil network check/switch, address and role badge, disconnect, wallet-
+  challenge sign-in (browser-side mock verification until the gateway exists)
 - Network & contracts check: chain reachable, chain time, contracts deployed, balances
-- Shared transaction helper for MetaMask-signed contract calls (confirmation tracking and
-  readable custom-error messages), ready for the grant screens
 
-- Grant creation (P3): choose a recipient and expiry for the selected versions, sign grantAccess in MetaMask,
-  see each transaction phase, and read the confirmed grant back from the chain
-
-- **My grants** page (P4): grants read from the chain (`GrantCreated` events) with Active / Expired /
-  Revoked status, and revoke through MetaMask with an honest limits notice
-
-Not implemented yet: clinician and researcher screens, gateway
-API integration.
-
+Not implemented yet (blocked on other modules): gateway API integration (real treatment requests,
+receipt details, requested research versions), approving research requests, clinician and researcher
+screens, FHIR import screen.
 ## Run locally
 
 ```bash
@@ -43,7 +48,7 @@ Requests to `/api/*` are proxied to the Spring Boot gateway on `http://localhost
 With `VITE_USE_MOCK=true` (the default) the app shows synthetic records for patient P01
 (Anvil account #2) after sign-in. Without a wallet, **Preview with synthetic data** opens the
 same page in a clearly marked preview. Use the **Records / Empty / Service error** switch, or open
-`?demo=empty` / `?demo=unavailable`, to check each result state by hand.
+`?demo=empty` / `?demo=unavailable` (under "Demo tools" at the bottom of My records), to check each result state by hand.
 
 With `VITE_USE_MOCK=false` the app reports the record service as unavailable and sign-in fails
 closed, because the gateway endpoints are not defined yet; it never falls back to invented data.
@@ -108,35 +113,132 @@ Notes:
 Troubleshooting: after restarting Anvil, MetaMask may keep old nonces. Use MetaMask
 Settings → Advanced → **Clear activity tab data** for the account.
 
+## Application structure and routes
+
+The app is a routed workspace (`react-router-dom`) with a left sidebar, a topbar and one page per task.
+Type is Inter (self-hosted through `@fontsource-variable/inter`, no external font request) and icons are
+Lucide. Brand colours come from the CareConsent logo.
+
+| Route | What it is |
+|---|---|
+| `/login` | Sign-in: connection steps (wallet, account, network, sign in) and the demo as a separate option |
+| `/patient/overview` | **Overview**: four summary cards, recent activity, sharing status, ending-soon list. All numbers come from the real chain |
+| `/patient/records`, `/requests`, `/shared`, `/activity` | My records, Requests, Shared with others, Activity |
+| `/demo/patient/...` | The demo: the same pages with synthetic data. See the rules below |
+| `/clinician`, `/researcher` | Planned workspaces. They show an honest "not available yet" page, never invented data |
+
+Navigation: full sidebar on desktop, icon rail on tablet (below 1100 px), off-canvas drawer on mobile
+(below 760 px; focus moves in, Tab stays inside, Escape closes).
+
+**Overview data sources** (each card says where its number comes from): grants and their status
+(`GrantCreated` events plus `getGrantStatus`), releases (`ReleaseRecorded`), registered versions
+(`VersionRegistered`) and research requests (`ResearchRequestFunded`). Treatment requests and receipt
+details need the gateway and are labelled "Gateway · not connected". "Ending within 7 days" uses chain
+time, not the browser clock.
+
+**Reading the numbers:** "Active permissions" counts permissions; "People with access" counts distinct
+recipients, so one person with several permissions is counted once. Recipients the prototype knows are
+shown by name (Dr. Clinician, Research group, from the Anvil development-account convention); any other
+wallet is shown as "Unknown wallet" with its address. Records are synthetic and not registered on the
+chain: the Overview counts the versions your wallet really registered separately and labels them "Chain".
+
+**Demo rules** (a stricter version of "preview"):
+- It is never the default. The sign-in page offers it as an option, and `?preview=1` links redirect to it.
+- It makes **no wallet request and no chain call**. The wallet hook is switched off under `/demo`, and an
+  end-to-end check fails if the demo touches the wallet or the RPC.
+- The demo "role" is not an authorisation. It cannot open the live workspace, cannot sign or send, and
+  shows no success for anything that needs the gateway.
+- Every demo page carries a ribbon and "Demo data" labels.
+## Dependencies on other modules (backend / gateway)
+
+The frontend only consumes other modules (`docs/design/frontend-screen-flow.md`). It never invents
+gateway decisions, and it never marks anything as verified without real evidence. Until the
+gateway exists, these parts run on **clearly labelled synthetic data** or stay disabled:
+
+| Needed from | What | Current behaviour in the frontend |
+|---|---|---|
+| Gateway (E2, backend owner) | Wallet-challenge issue and verify endpoints | Sign-in is checked **in the browser** and labelled "mock check". It is not a security check |
+| Gateway (E2) | Health record API (records, versions, summaries) | Synthetic records (`src/mocks/mockData.ts`). With `VITE_USE_MOCK=false` the page reports "service unavailable" |
+| Gateway (E2) | Treatment access-request API | Synthetic requests, labelled "Demo data". Refusing a request is not sent anywhere |
+| Gateway (E2) | Release receipt API (versions, outcome, time) | Not connected. Real `ReleaseRecorded` events are read from the chain; without receipt details they show **Not verified**. Synthetic receipts are labelled "Demo data" and are never shown as verified |
+| Gateway (E2) | Research request details (requested versions and fields) | Not available. Research requests are read from the chain (commitment only). **Approving a research request is disabled**, because the patient must see what they approve. Refusing works on chain |
+| Gateway (E2) | Receipt and key services for FHIR import | No import screen yet |
+| Contracts (E3/E6) | `ConsentManager`, `RecordRegistry`, `ResearchSettlement`, ABIs | Used as they are, from `contracts/abi/`. No contract or ABI is modified here |
+| Semantic module (E4) | Query templates and results | No clinician workspace yet |
+
+Not implemented because it depends on the above: gateway API integration, approving research
+requests, clinician and researcher screens, FHIR import screen.
+
+## Tests
+
+Two kinds of checks, both run from `frontend/`. `npm run build` also type-checks the code.
+
+```bash
+npm run build         # type check + production build
+npm run test:logic    # 21 logic tests, no chain or browser needed
+npm run test:e2e      # 116 end-to-end checks against a local Anvil (see prerequisites)
+```
+
+**Logic tests** (`tests/logic.test.mjs`) bundle the real TypeScript sources with esbuild and run them
+with Node's test runner. They cover the receipt verification rule (verified only when the chain
+commitment equals the receipt digest), the scope commitment, the grant status rule and the browser
+copy of a grant's version list (shown only if it reproduces the on-chain commitment).
+
+**End-to-end checks** (`tests/e2e/run.mjs`) drive a headless Edge or Chrome and talk to a real Anvil
+node. A test-only wallet (`tests/e2e/wallet-shim.js`) forwards requests to Anvil's unlocked dev
+account #2, so no private key is needed. They cover: sign-in, network bar and block refresh, search
+and category filter, selection and step guide, the sharing dialog, rejected signatures, send failures,
+decoded contract reverts, active / expired / revoked grants, real release events and their
+verification state, page reload, keyboard use (Enter, Escape, Tab focus trap), and layouts at
+390 px, 768 px, 820 px, 1024 px and 200 % zoom.
+
+Prerequisites for the end-to-end checks:
+
+1. Node 22 or newer (global `WebSocket`) and Edge or Chrome installed.
+2. `anvil` running on `127.0.0.1:8545`, with the contracts deployed on a fresh Anvil
+   (see "MetaMask + Anvil" below). The default addresses are used unless
+   `CONSENT_MANAGER_ADDRESS` is set.
+3. The dev server running: `npm run dev` (`http://localhost:5173`).
+4. Foundry's `cast` (installed with Foundry). It is used to act as the gateway and to move chain time.
+
+The run changes chain state (grants, revocations, +40 days of chain time) and restores it with
+`evm_snapshot` / `evm_revert` when it ends. **Run it only against a local Anvil, never a shared
+chain.** If the prerequisites are missing it stops with a list of what to fix.
+Optional variables: `APP_URL`, `RPC_URL`, `BROWSER_PATH`, `CAST_PATH`, `DEBUG_PORT`, `E2E_SHOTS`
+(a folder for screenshots).
 ## Structure
 
 ```
 index.html                 Vite entry page
+public/                    CareConsent logo and favicon
+tests/                     logic tests and end-to-end checks (see "Tests")
 src/
   main.tsx                 React entry
-  App.tsx                  top bar, sign-in gate, access decision for the records page
+  App.tsx                  router and session provider
+  app/                     shell (sidebar, topbar, account menu, network status), routes, guards, session and workspace contexts
+  pages/Login.tsx          sign-in screen
+  pages/patient/           Overview, Records, Requests, Shared, Activity pages
   styles.css               styles and colour tokens
-  pages/PatientRecords.tsx loading, record list, versions, selection, demo states
-  api/records.ts           record data access (mock source, demo scenarios)
+  pages/PatientRecords.tsx records with search and filter, selection, sharing dialog, demo states
+  chain/overview.ts        data for the Overview page, read from the chain
+  api/                     data access: records, treatment requests, receipts (synthetic sources)
   mocks/mockData.ts        synthetic patient records and versions, Anvil test accounts
   types/models.ts          contract-aligned types, grant status rule, scopeCommitment
   chain/
     contracts.ts           contract addresses (env or fresh-Anvil defaults) and ABIs
     chainStatus.ts         chain reachable, chain time, deployed contracts, balances
-    transactions.ts        MetaMask transaction phases and custom-error messages
-  components/
-    RecordList.tsx         record list
-    VersionPanel.tsx       versions of the open record with checkboxes
-    SelectionSummary.tsx   selected versions and scopeCommitment preview
-    StatusMessage.tsx      EmptyState, ServiceUnavailable, AccessDenied, Loading
-    WalletControls.tsx     top-bar wallet button/badge, network and error banners
-    ChainStatusPanel.tsx   Network & contracts panel
-    format.ts              date and hex formatting helpers
+    transactions.ts        MetaMask transaction phases, custom-error messages, tx-confirmed event
+    grants.ts              grantAccess / revokeGrant, list the patient's grants
+    grantMemory.ts         browser copy of a grant's version list (shown only if it matches the chain)
+    releases.ts            ReleaseRecorded events for the patient's grants
+    receipts.ts            receipt digest and verification rule (verified / unverified / failed)
+    research.ts            research requests from ResearchSettlement, refuse on chain
+  components/              record list, versions, selection bar, sharing dialog, grant list,
+                           request inbox, research requests, activity, wallet controls, network bar
   wallet/
     wallet.ts              MetaMask connection, chain check, roles, wallet-challenge sign-in
     useWallet.ts           React hook: wallet state, account/chain change handling, session
 ```
-
 ## Alignment with the contracts
 
 `src/types/models.ts` follows [`docs/contract-interface.md`](../docs/contract-interface.md) and
@@ -157,5 +259,5 @@ with the backend API.
 ## Planned next steps
 
 - Replace mock sign-in with the gateway challenge/verify endpoints
-- Verify receipts against their on-chain commitments
+- Connect the gateway request and receipt APIs, then enable research approval
 - Clinician and researcher screens
