@@ -42,6 +42,8 @@ careconsent:
   ipfs:
     node-a-api-url: ${CC_IPFS_NODE_A_API:http://127.0.0.1:5001}
     node-b-api-url: ${CC_IPFS_NODE_B_API:http://127.0.0.1:5002}
+    connect-timeout: ${CC_IPFS_CONNECT_TIMEOUT:2s}
+    request-timeout: ${CC_IPFS_REQUEST_TIMEOUT:30s}
   keys:
     # Path to the key-encryption key (KEK) file. Kept outside the repository.
     kek-path: ${CC_KEK_PATH:}

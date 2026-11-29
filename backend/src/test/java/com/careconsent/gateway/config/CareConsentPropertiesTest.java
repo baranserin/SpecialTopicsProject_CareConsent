@@ -20,6 +20,8 @@ class CareConsentPropertiesTest {
 		assertThat(properties.chain().chainId()).isEqualTo(31337L);
 		assertThat(properties.ipfs().nodeAApiUrl()).isEqualTo("http://127.0.0.1:5001");
 		assertThat(properties.ipfs().nodeBApiUrl()).isEqualTo("http://127.0.0.1:5002");
+		assertThat(properties.ipfs().connectTimeout()).isEqualTo(java.time.Duration.ofSeconds(2));
+		assertThat(properties.ipfs().requestTimeout()).isEqualTo(java.time.Duration.ofSeconds(30));
 		assertThat(properties.cors().allowedOrigins()).containsExactly("http://localhost:5173");
 	}
 

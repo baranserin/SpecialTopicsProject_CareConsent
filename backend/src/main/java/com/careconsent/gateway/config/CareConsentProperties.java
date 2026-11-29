@@ -1,5 +1,6 @@
 package com.careconsent.gateway.config;
 
+import java.time.Duration;
 import java.util.List;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -35,7 +36,13 @@ public record CareConsentProperties(Chain chain, Ipfs ipfs, Keys keys, Cors cors
 		}
 	}
 
-	public record Ipfs(String nodeAApiUrl, String nodeBApiUrl) {
+	/**
+	 * @param nodeAApiUrl Kubo RPC API of the first private node
+	 * @param nodeBApiUrl Kubo RPC API of the second private node
+	 * @param connectTimeout TCP connect timeout towards a node
+	 * @param requestTimeout upper bound for one RPC call (add, cat, pin)
+	 */
+	public record Ipfs(String nodeAApiUrl, String nodeBApiUrl, Duration connectTimeout, Duration requestTimeout) {
 	}
 
 	/**
