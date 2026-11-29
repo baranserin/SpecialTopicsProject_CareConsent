@@ -67,6 +67,7 @@ cp .env.example .env      # then fill in the values you need
 | `CC_*_ADDRESS` | Deployed contract addresses | empty |
 | `CC_GATEWAY_PRIVATE_KEY` | Allowlisted gateway signer (Anvil account #1) | empty |
 | `CC_IPFS_NODE_A_API`, `CC_IPFS_NODE_B_API` | Kubo RPC API of the two private nodes | `:5001`, `:5002` |
+| `CC_IPFS_CONNECT_TIMEOUT`, `CC_IPFS_REQUEST_TIMEOUT` | Timeouts towards the IPFS nodes | `2s`, `30s` |
 | `CC_KEK_PATH` | Key-encryption key file, outside the repository | empty (`./data/dev.kek` in `dev`) |
 | `CC_DB_URL` | Manifest database | in-memory H2 (`./data/careconsent` in `dev`) |
 | `CC_CORS_ALLOWED_ORIGINS` | Frontend origin | `http://localhost:5173` |
@@ -92,12 +93,25 @@ makes every stored record unreadable.
 On Linux/macOS a generated KEK is made owner-only (`rw-------`). On Windows it inherits the
 permissions of the folder it is created in, so keep it inside your own user profile.
 
+## Private IPFS nodes
+
+The gateway stores encrypted envelopes on two local Kubo nodes forming a private network. Create
+and start them once from the repository root (details: [`docs/backend-ipfs-setup.md`](../docs/backend-ipfs-setup.md)):
+
+```powershell
+.\scripts\ipfs\private-ipfs.ps1 init
+.\scripts\ipfs\private-ipfs.ps1 start
+```
+
+(`scripts/ipfs/private-ipfs.sh init|start|status|stop` in Git Bash.)
+
 ## Build, test, run
 
 From the `backend/` folder:
 
 ```bash
-./mvnw test                                              # all tests
+./mvnw test                                              # all tests (IPFS faked in-process)
+./mvnw test -Dgroups=ipfs -DexcludedGroups=              # integration tests against the real private nodes
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev    # start on http://localhost:8080
 curl http://localhost:8080/api/health                    # {"status":"UP"}
 ```
