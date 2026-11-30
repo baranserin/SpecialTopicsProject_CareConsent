@@ -43,7 +43,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 
 ### Work log
 
-13 entries; chain intact; head fingerprint e9f7b84272b579412e2926488b2d72f5e225ce995e527d468fab14dd395a7d7f.
+15 entries; chain intact; head fingerprint 82eeea4787508cb0a77d4a7f7279ce644eec2466661dd8213ec738f77fc2b594.
 
 | No. | Time (UTC) | Member | Process | Hours | What | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -60,6 +60,8 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 | 11 | 2026-11-29 12:51 | Elif Naz Akdora | Integration | 0.75 | Integrated ReleaseRecorded and research request events from the local chain into an access history that recomputes receipt digests and marks a release verified only when it matches the on-chain commitment, with a request inbox. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/72da27450ddb7571a513fa4f0afe6734e3c0702a |
 | 12 | 2026-11-29 18:06 | Bahattin Baran Serin | Implementation | 1 | Implemented AES-256-GCM envelope encryption with fresh per-version keys, KEK wrapping bound to the versionId and tamper-rejection unit tests. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/caf64c9f4a870cd6a62ebcdf6bc13fd25e7b16f7 |
 | 13 | 2026-11-29 18:36 | Bahattin Baran Serin | Implementation | 0.75 | Configured two private Kubo IPFS nodes with a swarm key and implemented the encrypted object store with dual pinning and rollback. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/3fdd8770838a58ca5d244176092ab169af58e793 |
+| 14 | 2026-11-30 18:01 | Enes Malik Çolak | System/software requirements definition | 1 | Defined 15 detailed system use cases covering 12 user stories and 47 requirements. Corrected FR-11 formatting, reviewed consent and release workflows against the approved proposal, and documented unresolved integration decisions. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/98dba7198c19372f941d709a7f9cd09c18945a1d |
+| 15 | 2026-11-30 18:02 | Enes Malik Çolak | Verification | 3 | Prepared the acceptance test plan, 29 detailed test cases across 13 testing categories, and synthetic acceptance fixture specifications. Defined 27 access-control scenarios, 10 research settlement scenarios, and the planned full-scale evaluation dataset. Executed 39 successful Python semantic reference checks and reviewed test coverage, evidence requirements, security constraints and integration blockers. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/d0dc690de38b7445f4922d64e9ab730006052e66 |
 
 ## 1. Mission
 
@@ -361,6 +363,6 @@ Project grade 92.7 (60%), team grade 86 (20%), individual contribution (20%).
 | Bahattin Baran Serin | 2300006459 | 100 | 92.8 |
 | Elif Naz Akdora | 2300003761 | 100 | 92.8 |
 | Ayset Mammadova | 2300003102 | 22 | 77.2 |
-| Enes Malik Çolak | 2200005577 | 56 | 84 |
+| Enes Malik Çolak | 2200005577 | 100 | 92.8 |
 | Hasan Samet Yurtbilir | 2100004509 | 100 | 92.8 |
 
