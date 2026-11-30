@@ -43,7 +43,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 
 ### Work log
 
-15 entries; chain intact; head fingerprint 82eeea4787508cb0a77d4a7f7279ce644eec2466661dd8213ec738f77fc2b594.
+17 entries; chain intact; head fingerprint de27cf2e2a76b337d0dcdb7245ad518cb5c03e6e693c03d92216de99ecb20d57.
 
 | No. | Time (UTC) | Member | Process | Hours | What | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -62,6 +62,8 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 | 13 | 2026-11-29 18:36 | Bahattin Baran Serin | Implementation | 0.75 | Configured two private Kubo IPFS nodes with a swarm key and implemented the encrypted object store with dual pinning and rollback. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/3fdd8770838a58ca5d244176092ab169af58e793 |
 | 14 | 2026-11-30 18:01 | Enes Malik Çolak | System/software requirements definition | 1 | Defined 15 detailed system use cases covering 12 user stories and 47 requirements. Corrected FR-11 formatting, reviewed consent and release workflows against the approved proposal, and documented unresolved integration decisions. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/98dba7198c19372f941d709a7f9cd09c18945a1d |
 | 15 | 2026-11-30 18:02 | Enes Malik Çolak | Verification | 3 | Prepared the acceptance test plan, 29 detailed test cases across 13 testing categories, and synthetic acceptance fixture specifications. Defined 27 access-control scenarios, 10 research settlement scenarios, and the planned full-scale evaluation dataset. Executed 39 successful Python semantic reference checks and reviewed test coverage, evidence requirements, security constraints and integration blockers. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/d0dc690de38b7445f4922d64e9ab730006052e66 |
+| 16 | 2026-11-30 21:13 | Hasan Samet Yurtbilir | Verification | 1.5 | Verified frontend-to-Anvil integration across build, 21 logic tests, and 101 passing E2E checks, and implemented CareConsentE2E.t.sol validating P01 64-hex versionIds, 30-day clinician flow, revocation, and research settlement. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/dfcfe7d3cd80243e983ed60b7eeb0e96cf103b03 |
+| 17 | 2026-11-30 21:14 | Hasan Samet Yurtbilir | Verification | 0.75 | Compiled the permanent smart-contract verification and proposal traceability report in docs/contracts-test-report.md covering all 76 passing Foundry tests, live Anvil deployment checks, and privacy audit results. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/01425a46d1bb9986b7c455faa935770d06c24872 |
 
 ## 1. Mission
 

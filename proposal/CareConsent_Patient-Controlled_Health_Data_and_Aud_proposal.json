@@ -4,7 +4,7 @@
  "stage": "proposal",
  "stageLabel": "Proposal",
  "stageFills": "The plan: who the system is for, what it will do, how it will be built and checked, and who does what. Nothing is implemented yet: the Delivery and evidence part stays empty.",
- "saved": "2026-11-30T18:04:11.937Z",
+ "saved": "2026-11-30T21:14:32.201Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -369,6 +369,34 @@
     "ref": "",
     "prev": "c604533079575d319dcc567aafed4a65110225c68e357c201e72fafb1eef118a",
     "hash": "82eeea4787508cb0a77d4a7f7279ce644eec2466661dd8213ec738f77fc2b594"
+   },
+   {
+    "seq": 16,
+    "ts": "2026-11-30T21:13:34.550Z",
+    "member": "Hasan Samet Yurtbilir",
+    "process": "P09",
+    "story": "S3",
+    "hours": 1.5,
+    "description": "Verified frontend-to-Anvil integration across build, 21 logic tests, and 101 passing E2E checks, and implemented CareConsentE2E.t.sol validating P01 64-hex versionIds, 30-day clinician flow, revocation, and research settlement.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/dfcfe7d3cd80243e983ed60b7eeb0e96cf103b03",
+    "kind": "work",
+    "ref": "",
+    "prev": "82eeea4787508cb0a77d4a7f7279ce644eec2466661dd8213ec738f77fc2b594",
+    "hash": "1f95d03d9da65f249e191a9468c3bd26adc5ecff2a545d267344054359bbff54"
+   },
+   {
+    "seq": 17,
+    "ts": "2026-11-30T21:14:18.740Z",
+    "member": "Hasan Samet Yurtbilir",
+    "process": "P09",
+    "story": "S10",
+    "hours": 0.75,
+    "description": "Compiled the permanent smart-contract verification and proposal traceability report in docs/contracts-test-report.md covering all 76 passing Foundry tests, live Anvil deployment checks, and privacy audit results.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/01425a46d1bb9986b7c455faa935770d06c24872",
+    "kind": "work",
+    "ref": "",
+    "prev": "1f95d03d9da65f249e191a9468c3bd26adc5ecff2a545d267344054359bbff54",
+    "hash": "de27cf2e2a76b337d0dcdb7245ad518cb5c03e6e693c03d92216de99ecb20d57"
    }
   ],
   "customers": [],
