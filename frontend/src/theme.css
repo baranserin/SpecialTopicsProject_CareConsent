@@ -488,3 +488,100 @@ h2 { font-size: 1rem; letter-spacing: -0.005em; }
   .page-head-text h1 { font-size: 1.2rem; }
   .page-head-actions { grid-column: 1 / -1; justify-content: flex-start; }
 }
+
+/* =====================================================================================
+   Aqua layer for the signed-in workspaces, in step with the sign-in page.
+   A soft turquoise canvas, floating rounded panels (sidebar, topbar, content), a sidebar that
+   runs from navy into dark teal, aqua-tinted tables and fields, and stat cards with a role
+   accent. Role colours, the page header and every behaviour stay as they are.
+   ===================================================================================== */
+:root {
+  --canvas: #e6f5f6;
+  --canvas-2: #eef9f9;
+  --surface-sunk: #f2fafa;
+  --hair: #d9eeef;
+  --border: #cfe8ea;
+  --aqua: #12b5bc;
+  --aqua-soft: #e3f6f6;
+  --e1: 0 1px 2px rgba(9, 72, 80, 0.06), 0 2px 8px rgba(9, 72, 80, 0.04);
+  --e2: 0 8px 24px rgba(9, 72, 80, 0.1), 0 1px 3px rgba(9, 72, 80, 0.06);
+}
+body, .shell-main { background: transparent; }
+.shell {
+  background:
+    radial-gradient(60% 50% at 100% 0%, rgba(69, 201, 205, 0.28) 0%, rgba(69, 201, 205, 0) 70%),
+    radial-gradient(50% 45% at 0% 100%, rgba(139, 221, 217, 0.35) 0%, rgba(139, 221, 217, 0) 70%),
+    linear-gradient(180deg, #eaf7f8 0%, #e3f3f5 100%);
+  background-attachment: fixed;
+}
+
+/* sidebar: navy into dark teal */
+.sidebar {
+  background:
+    radial-gradient(120% 40% at 0% 100%, rgba(18, 181, 188, 0.22) 0%, rgba(18, 181, 188, 0) 70%),
+    linear-gradient(180deg, #0b2a3f 0%, #0b3a4c 55%, #0a4d55 100%);
+}
+.nav-link[aria-current="page"] { background: rgba(255, 255, 255, 0.13); }
+
+/* floating panels on desktop and tablet */
+@media (min-width: 760px) {
+  .shell { padding: 12px; gap: 12px; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); }
+  .sidebar { top: 12px; height: calc(100vh - 24px); border-radius: 20px; box-shadow: 0 14px 34px rgba(8, 44, 60, 0.22); }
+  .nav-link[aria-current="page"]::before { left: -12px; }
+  .topbar {
+    top: 12px; margin: 0; border-radius: 16px; border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.9); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    box-shadow: var(--e1);
+  }
+  .page { padding-left: 4px; padding-right: 4px; }
+  .demo-ribbon, .banner { margin-top: 10px; border-radius: 12px; border: 1px solid #ecd3a2; }
+}
+@media (min-width: 760px) and (max-width: 1099px) {
+  .nav-link[aria-current="page"]::before { left: -10px; }
+}
+
+/* page header band: aqua wash with a faint grid, role accent kept */
+.page-head {
+  background:
+    linear-gradient(rgba(18, 181, 188, 0.06) 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(90deg, rgba(18, 181, 188, 0.06) 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(105deg, var(--role-soft) 0%, #e9f8f8 38%, rgba(255, 255, 255, 0.96) 78%);
+  border-color: var(--border); border-radius: 18px;
+}
+.page-head-icon { background: var(--role); color: #fff; border: 0; box-shadow: 0 6px 16px color-mix(in srgb, var(--role) 30%, transparent); }
+
+/* stat cards: separate cards with a role accent along the bottom */
+.stat-grid { gap: 14px; background: transparent; border: 0; box-shadow: none; overflow: visible; }
+.stat-grid::before { display: none; }
+.stat-card, .stat-card:first-child {
+  position: relative; overflow: hidden; background: #fff; border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--e1);
+  border-top: 1px solid var(--border);
+  transition: box-shadow var(--t-med) var(--ease), transform var(--t-med) var(--ease);
+}
+.stat-card::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--role); }
+.stat-card:hover { box-shadow: var(--e2); }
+.stat-icon { width: 34px; height: 34px; border-radius: 10px; background: var(--role); color: #fff; }
+@media (max-width: 1099px) { .stat-card:nth-child(n + 3) { border-top: 1px solid var(--border); } }
+@media (max-width: 679px) { .stat-grid { gap: 10px; } .stat-card + .stat-card { border-top: 1px solid var(--border); } }
+
+/* surfaces */
+.panel, .ov-card { border-color: var(--border); border-radius: 18px; box-shadow: var(--e1); }
+.welcome { border-color: var(--border); border-left-color: var(--role); }
+.item { border-color: var(--hair); }
+.state-empty { background: var(--aqua-soft); border-color: #b9e3e5; }
+
+/* tables and filters */
+.table th { background: #eaf7f8; color: #3f6570; border-bottom-color: var(--hair); }
+.table tbody tr:hover { background: #f1fbfb; }
+.filters { background: #eaf7f8; border-color: var(--hair); }
+
+/* fields */
+.search input, .field input[type="text"], .field select { border-color: #bfdfe2; background: #fff; }
+.search input:hover, .field input[type="text"]:hover { border-color: #8fcfd3; }
+
+/* guide steps (my records): connected like a stepper */
+.how-step { border-color: var(--border); }
+.how-done .how-num { background: #12a3a9; }
+@media (min-width: 760px) {
+  .sharebar { left: calc(var(--sidebar-w) + 24px + (100% - var(--sidebar-w) - 24px) / 2); width: min(1140px, calc(100% - var(--sidebar-w) - 48px)); }
+}
