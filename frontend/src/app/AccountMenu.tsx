@@ -30,22 +30,24 @@ export function AccountMenu() {
   const session = wallet.session;
   const roleLabel = demo ? "Demo viewer" : session ? ROLE_LABEL[session.role] : "Not signed in";
   const initials = demo ? "D" : session ? ROLE_LABEL[session.role].slice(0, 1) : "?";
+  const addrText = demo ? "synthetic data" : shortHex(wallet.address ?? "", 6, 4);
 
   return (
     <div className="account" ref={root}>
       <button
         type="button"
         className="account-btn"
-        aria-label={`Account menu, ${roleLabel}`}
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((v) => !v)}
       >
         <span className="avatar-sm" aria-hidden="true">{initials}</span>
         <span className="account-text">
-          <span className="account-role">{roleLabel}</span>
-          <span className="account-addr mono">{demo ? "synthetic data" : shortHex(wallet.address ?? "", 6, 4)}</span>
+          <span className="account-role">{roleLabel}</span>{" "}
+          <span className="account-addr mono">{addrText}</span>
         </span>
+        {/* The visible text is the button's name (WCAG 2.5.3); this only adds what the button does. */}
+        <span className="sr-only">, account menu</span>
         <Icon name="chevronDown" size={14} />
       </button>
 
