@@ -8,8 +8,9 @@ import { verifyRelease, type Verification } from "../../chain/receipts";
 import { TX_CONFIRMED_EVENT } from "../../chain/transactions";
 import { useSession } from "../../app/session";
 import { useWorkspace } from "../../app/workspace";
+import { SourceChip, StatCard } from "../../components/DataCards";
 import { formatEpoch, shortHex } from "../../components/format";
-import { Icon, type IconName } from "../../components/icons";
+import { Icon } from "../../components/icons";
 import { NoActivityIllustration, NothingSharedIllustration } from "../../components/illustrations";
 import { PageHeader } from "../../components/PageHeader";
 import { Recipient } from "../../components/Recipient";
@@ -18,36 +19,6 @@ import { AccessDenied, ServiceUnavailable } from "../../components/StatusMessage
 import { MOCK_RECORDS } from "../../mocks/mockData";
 import { PURPOSE_LABEL, type AccessReceipt } from "../../types/models";
 import { NETWORK_NAME } from "../../wallet/wallet";
-
-type Source = "chain" | "gateway" | "demo";
-
-function SourceChip({ source }: { source: Source }) {
-  const text = source === "chain" ? "Chain" : source === "gateway" ? "Gateway · not connected" : "Demo data";
-  return <span className={`source source-${source}`}>{text}</span>;
-}
-
-interface StatCardProps {
-  icon: IconName;
-  label: string;
-  value: number | string;
-  hint: string;
-  source: Source;
-  loading?: boolean;
-}
-
-function StatCard({ icon, label, value, hint, source, loading }: StatCardProps) {
-  return (
-    <section className="stat-card" aria-label={label}>
-      <div className="stat-card-top">
-        <span className="stat-icon"><Icon name={icon} size={18} /></span>
-        <SourceChip source={source} />
-      </div>
-      <p className="stat-value num">{loading ? <span className="skeleton skeleton-num" /> : value}</p>
-      <p className="stat-label">{label}</p>
-      <p className="stat-hint small muted">{hint}</p>
-    </section>
-  );
-}
 
 function Card({ title, action, children, className = "" }: { title: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (

@@ -4,6 +4,7 @@ import { WalletNotices } from "../components/WalletControls";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 import { useSession } from "./session";
+import type { WorkspaceRole } from "./nav";
 import { WorkspaceProvider, useWorkspace, type Mode } from "./workspace";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -86,9 +87,9 @@ function Frame() {
 }
 
 /** Application frame (sidebar, topbar, page area) for the live workspace or the demo. */
-export function Shell({ mode }: { mode: Mode }) {
+export function Shell({ mode, role = "patient" }: { mode: Mode; role?: WorkspaceRole }) {
   return (
-    <WorkspaceProvider mode={mode}>
+    <WorkspaceProvider mode={mode} role={role}>
       <Frame />
     </WorkspaceProvider>
   );
