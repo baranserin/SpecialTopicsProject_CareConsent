@@ -25,7 +25,7 @@ globalThis.localStorage = {
   removeItem: (k) => void store.delete(k),
 };
 
-let receipts, models, memory, roles, view, queries, health, dir;
+let receipts, models, memory, roles, view, queries, health, rview, dir;
 before(async () => {
   dir = mkdtempSync(join(tmpdir(), "careconsent-logic-"));
   await build({
@@ -38,6 +38,7 @@ before(async () => {
       view: "src/chain/grantView.ts",
       queries: "src/api/clinicalQueries.ts",
       health: "src/chain/txHealth.ts",
+      rview: "src/chain/researchView.ts",
     },
     bundle: true,
     platform: "node",
@@ -47,8 +48,8 @@ before(async () => {
     logLevel: "silent",
   });
   const load = (name) => import(pathToFileURL(join(dir, `${name}.mjs`)).href);
-  [receipts, models, memory, roles, view, queries, health] = await Promise.all(
-    ["receipts", "models", "memory", "roles", "view", "queries", "health"].map(load),
+  [receipts, models, memory, roles, view, queries, health, rview] = await Promise.all(
+    ["receipts", "models", "memory", "roles", "view", "queries", "health", "rview"].map(load),
   );
 });
 after(() => dir && rmSync(dir, { recursive: true, force: true }));
@@ -214,5 +215,46 @@ test("why a sent transaction is not confirmed", async (t) => {
   });
   await t.test("the timeout message warns that it may still be confirmed", () => {
     assert.match(health.stuckMessage({ kind: "timeout" }, 0), /may still be confirmed later/);
+  });
+});
+
+test("researcher ledger and form rules", async (t) => {
+  const S = models.RequestStatus;
+  const rows = [
+    { status: S.Funded, fee: 40n }, { status: S.Funded, fee: 10n }, { status: S.Expired, fee: 25n },
+    { status: S.Settled, fee: 30n }, { status: S.Refused, fee: 5n }, { status: S.Refunded, fee: 7n },
+  ];
+  await t.test("the ledger splits credits into waiting, refundable, paid and returned", () => {
+    const l = rview.summarizeLedger(rows);
+    assert.deepEqual(l.waiting, { count: 2, credits: 50n });
+    assert.deepEqual(l.refundable, { count: 1, credits: 25n });
+    assert.deepEqual(l.settled, { count: 1, credits: 30n });
+    assert.deepEqual(l.returned, { count: 2, credits: 12n });
+  });
+  await t.test("only an expired, still funded request can be refunded", () => {
+    assert.equal(rview.canRefund(S.Expired), true);
+    for (const s of [S.Funded, S.Settled, S.Refused, S.Refunded, S.NotFound]) assert.equal(rview.canRefund(s), false);
+  });
+  await t.test("the fee is a whole number of credits between 1 and the balance", () => {
+    assert.deepEqual(rview.parseFee(" 40 ", 100n), { ok: true, value: 40n });
+    assert.deepEqual(rview.parseFee("100", 100n), { ok: true, value: 100n });
+    assert.match(rview.parseFee("", 100n).error, /Enter a fee/);
+    assert.match(rview.parseFee("1.5", 100n).error, /whole number/);
+    assert.match(rview.parseFee("-3", 100n).error, /whole number/);
+    assert.match(rview.parseFee("0", 100n).error, /at least 1/);
+    assert.match(rview.parseFee("101", 100n).error, /higher than your balance of 100/);
+  });
+  await t.test("the patient is a valid address other than the researcher", () => {
+    const r = rview.parsePatient(PATIENT.toLowerCase(), OTHER);
+    assert.equal(r.ok, true);
+    assert.equal(r.value, PATIENT);
+    assert.match(rview.parsePatient("", OTHER).error, /Enter the patient/);
+    assert.match(rview.parsePatient("0x1234", OTHER).error, /not a valid wallet address/);
+    assert.match(rview.parsePatient(OTHER, OTHER).error, /your own/);
+  });
+  await t.test("the researcher lands on Research requests and keeps deep links in the own workspace", () => {
+    assert.equal(roles.roleHome("researcher"), "/researcher/requests");
+    assert.equal(roles.landingAfterSignIn("researcher", "/researcher/new"), "/researcher/new");
+    assert.equal(roles.landingAfterSignIn("researcher", "/clinician/access"), "/researcher/requests");
   });
 });

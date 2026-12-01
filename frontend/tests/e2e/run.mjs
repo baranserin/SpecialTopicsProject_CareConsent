@@ -47,6 +47,10 @@ const PATIENT = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"; // account #2
 const GATEWAY = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8"; // account #1
 const CLINICIAN = "0x90F79bf6EB2c4f870365E785982E1f101E93b906"; // account #3
 const STRANGER = "0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc"; // account #5: not a known recipient
+const RESEARCHER = "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65"; // account #4
+// Fresh-Anvil defaults for the other two contracts (same as the app's).
+const REG = env.RECORD_REGISTRY_ADDRESS ?? "0x5FbDB2315678afecb367f032d93F642f64180aa3";
+const RS = env.RESEARCH_SETTLEMENT_ADDRESS ?? "0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0";
 
 const BROWSER_CANDIDATES = [
   env.BROWSER_PATH,
@@ -126,6 +130,7 @@ async function main() {
   if (SHOTS) mkdirSync(SHOTS, { recursive: true });
   // The test wallet talks to the test chain, never to the manual one.
   const shim = `window.__SHIM_RPC = ${JSON.stringify(RPC_URL)};\n` + readFileSync(fileURLToPath(new URL("./wallet-shim.js", import.meta.url)), "utf8");
+  const AXE_SOURCE = readFileSync(fileURLToPath(new URL("../../node_modules/axe-core/axe.min.js", import.meta.url)), "utf8");
   const profile = mkdtempSync(join(tmpdir(), "careconsent-e2e-"));
   const snapshot = await rpc("evm_snapshot");
   const proc = spawn(browser, ["--headless=new", "--disable-gpu", `--remote-debugging-port=${PORT}`, "--window-size=1300,900", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
@@ -197,10 +202,19 @@ async function main() {
       return waitFor("/Permission created/.test(document.querySelector('.modal')?.innerText||'')", 30000);
     };
 
+    // axe-core (dev dependency) checks WCAG 2.0/2.1 A and AA rules plus axe best practices on the live DOM.
+    const axeCheck = async (label) => {
+      if ((await ev("typeof window.axe")) !== "object") await send("Runtime.evaluate", { expression: AXE_SOURCE });
+      const found = JSON.parse(await ev(`axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"] } })
+        .then(r => JSON.stringify(r.violations.map(v => v.id + " (" + v.impact + ") x" + v.nodes.length + ": " + v.nodes[0].target.join(" "))))`));
+      check(`axe WCAG 2.1 A/AA: ${label} has no violations`, found.length === 0, found.slice(0, 3).join("; "));
+    };
+
     await send("Page.enable");
     await send("DOMDebugger.enable").catch(() => undefined);
     await send("Page.addScriptToEvaluateOnNewDocument", { source: shim });
     await go(APP_URL);
+    await axeCheck("the sign-in page");
 
     // ---------------------------------------------------------------- sign-in and chrome
     check("signs in as the patient on Anvil (sidebar visible)", await signIn());
@@ -362,6 +376,7 @@ async function main() {
     check("the demo button is visible without scrolling, right under the primary action", (await ev("(()=>{const d=document.querySelector('.login-demo-btn').getBoundingClientRect();const c=document.querySelector('.login-cta').getBoundingClientRect();return d.top>=c.bottom && d.bottom<=window.innerHeight})()")) === true);
     await go(APP_URL + "/demo/patient/records"); await sleep(1000);
     check("the demo shows its ribbon and synthetic records", /demo/i.test(await text(".demo-ribbon")) && (await ev("document.querySelectorAll('.record-item').length")) > 0);
+    await axeCheck("the demo records page");
     await nav("Overview"); await sleep(700);
     check("the demo Overview has a welcome note and only demo-labelled cards", /demo/i.test(await text(".welcome")) && (await ev("document.querySelectorAll('.stat-card .source-demo').length")) === 4 && (await ev("document.querySelectorAll('.stat-card .source-chain').length")) === 0);
     check("the demo notice is a labelled landmark", (await ev("document.querySelector('section.demo-ribbon[aria-label]') !== null")) === true);
@@ -391,6 +406,7 @@ async function main() {
     await ev("[...document.querySelectorAll('.sharebar .btn')].find(b=>b.textContent.includes('Share selected records')).focus()");
     await key("Enter", "Enter", 13, "\r");
     check("Enter on the focused button opens the dialog", await waitFor("!!document.querySelector('.modal')"));
+    await axeCheck("the open sharing dialog");
     let inside = true; const trail = [];
     for (let i = 0; i < 14; i++) {
       await key("Tab", "Tab", 9);
@@ -429,7 +445,7 @@ async function main() {
         await nav("Requests"); await sleep(500);
         check("mobile: choosing a page closes the drawer and shows that page", (await ev("!document.querySelector('.sidebar').classList.contains('is-open') && /Requests/.test(document.querySelector('h1')?.textContent||'')")) === true);
         await nav("Overview"); await waitFor("document.querySelectorAll('.stat-card .skeleton').length === 0"); await sleep(500);
-        check("mobile: the account button has an accessible name although its text is hidden", /^Account menu, \w+/.test(await ev("document.querySelector('.account-btn').getAttribute('aria-label') || ''")));
+        check("mobile: the account button keeps its name (role and address) although its text is hidden visually", (await ev("(()=>{const b=document.querySelector('.account-btn');const t=b.querySelector('.account-text');return getComputedStyle(t).display!=='none' && t.getBoundingClientRect().width<=1 && b.querySelector('.account-role').textContent.trim().length > 0 && /account menu/.test(b.querySelector('.sr-only').textContent) && !b.hasAttribute('aria-label')})()")) === true);
         check("mobile: the topbar has no breadcrumb that could be clipped", (await ev("getComputedStyle(document.querySelector('.crumbs')).display")) === "none");
         check("mobile: the Overview activity table stacks into labelled rows", (await ev("getComputedStyle(document.querySelector('.table-stack td')).display")) === "flex");
       }
@@ -469,6 +485,7 @@ async function main() {
       await nav(v); await sleep(700);
       const problems = await a11y();
       check(`a11y: '${v}' has one h1, named controls, labelled fields and the current page marked`, problems.length === 0, problems.slice(0, 3).join("; "));
+      await axeCheck(`patient '${v}'`);
     }
 
     // ---------------------------------------------------------------- clinician workspace (chain only)
@@ -523,11 +540,20 @@ async function main() {
     check("the permissions page shows no health data", noHealth(await text("main")));
     let problems = await a11y();
     check("a11y: 'Patient access' passes the structural audit", problems.length === 0, problems.slice(0, 3).join("; "));
+    await axeCheck("clinician 'Patient access'");
     await shot("11-clinician-access");
+    // The table must fit its panel at every desktop width (full sidebar and icon rail), never scroll sideways.
+    for (const w of [1440, 1280, 1180, 1100, 1024, 960, 900]) {
+      await send("Emulation.setDeviceMetricsOverride", { width: w, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(350);
+      const fit = await ev("({page: document.documentElement.scrollWidth - document.documentElement.clientWidth, table: Math.max(0, ...[...document.querySelectorAll('.table-wrap')].map(t => t.scrollWidth - t.clientWidth))})");
+      check(`${w}px: the permissions table fits without sideways scrolling`, fit.page <= 1 && fit.table <= 1, JSON.stringify(fit));
+    }
+    await send("Emulation.clearDeviceMetricsOverride"); await sleep(300);
 
     await ev(`document.querySelector('[title="${hex(0xc1a1)}"]').closest('tr').querySelector('a.btn').click()`); await sleep(1200);
-    await waitFor("!!document.querySelector('#grant-select')");
-    check("Open queries selects that permission", (await ev("new URLSearchParams(location.search).get('grant')")) === hex(0xc1a1) && (await ev("document.querySelector('#grant-select').value")) === hex(0xc1a1));
+    await waitFor("!!document.querySelector('#grant-picker')");
+    check("Open queries selects that permission", (await ev("new URLSearchParams(location.search).get('grant')")) === hex(0xc1a1) && (await ev("document.querySelector('#grant-picker input:checked')?.value")) === hex(0xc1a1));
+    check("every permission option shows in full (no clipped text)", (await ev("[...document.querySelectorAll('#grant-picker .pick-title, #grant-picker .pick-body .small')].every(e => e.scrollWidth <= e.clientWidth + 1)")) === true);
     check("the five reviewed questions are offered, with no free query text", (await ev("document.querySelectorAll('.template input[type=radio]').length")) === 5 && (await ev("!document.querySelector('main textarea')")) === true);
     check("running a question is disabled and the page says the query service is not connected",
       (await ev("[...document.querySelectorAll('main .btn')].find(b=>b.textContent.includes('Run question')).disabled")) === true && /not connected/.test(await text(".notice-warn")));
@@ -537,6 +563,7 @@ async function main() {
     check("the queries page shows no health data", noHealth(await text("main")));
     problems = await a11y();
     check("a11y: 'Clinical queries' passes the structural audit", problems.length === 0, problems.slice(0, 3).join("; "));
+    await axeCheck("clinician 'Clinical queries'");
     await shot("12-clinician-queries");
 
     await nav("Request access"); await sleep(600);
@@ -544,6 +571,7 @@ async function main() {
     check("sending a request is disabled until the gateway is connected", (await ev("[...document.querySelectorAll('main .btn')].find(b=>b.textContent.includes('Send request')).disabled")) === true);
     problems = await a11y();
     check("a11y: 'Request access' passes the structural audit", problems.length === 0, problems.slice(0, 3).join("; "));
+    await axeCheck("clinician 'Request access'");
 
     castAs(PATIENT, CM, "revokeGrant(bytes32)", hex(0xc1a1));
     await nav("Patient access"); await sleep(400); await nav("Clinical queries"); await sleep(1500);
@@ -557,6 +585,122 @@ async function main() {
         await nav(v); await sleep(700);
         const over = await ev("document.documentElement.scrollWidth - document.documentElement.clientWidth");
         check(`${L.name}: no horizontal overflow on clinician '${v}'`, over <= 1, `overflow ${over}px`);
+      }
+    }
+    await send("Emulation.clearDeviceMetricsOverride");
+
+    // ---------------------------------------------------------------- researcher workspace (chain)
+    const credits = () => BigInt(cast("call", RS, "creditBalances(address)(uint256)", RESEARCHER, "--rpc-url", RPC_URL).split(" ")[0]);
+    castAs(PATIENT, REG, "registerVersion(bytes32,bytes32,bytes32)", hex(0xe501), hex(0xd501), hex(0));
+    castAs(PATIENT, REG, "registerVersion(bytes32,bytes32,bytes32)", hex(0xe502), hex(0xd502), hex(0));
+    castAs(PATIENT, REG, "registerVersion(bytes32,bytes32,bytes32)", hex(0xe503), hex(0xd503), hex(0));
+    castAs(PATIENT, REG, "retireVersion(bytes32)", hex(0xe503));
+    const bal0 = credits();
+    console.log(`  researcher starting balance: ${bal0} test credits`);
+
+    await ev("document.querySelector('.account-btn').click()"); await sleep(200);
+    await ev("[...document.querySelectorAll('.account-pop .menu-item')].find(b=>b.textContent.includes('Sign out')).click()"); await sleep(500);
+    await ev(`sessionStorage.setItem("shim-account", ${JSON.stringify(RESEARCHER)})`);
+    await go(APP_URL + "/researcher/new");
+    check("researcher signs in", await signIn());
+    await sleep(800);
+    check("after sign-in the researcher returns to the page they asked for", (await ev("location.pathname")) === "/researcher/new");
+    check("the sidebar is the researcher workspace with its own pages", /Researcher workspace/.test(await text(".workspace-label")) &&
+      (await ev("[...document.querySelectorAll('.sidebar .nav-link')].map(a=>a.textContent.trim()).join('|')")) === "Research requests|New request");
+    await pushPath("/clinician/access"); await sleep(600);
+    check("a signed-in researcher opening a clinician page is sent to the researcher workspace", (await ev("location.pathname")) === "/researcher/requests", await ev("location.pathname"));
+    await nav("New request"); await waitFor("!!document.querySelector('#rq-patient-input')");
+
+    // validation: nothing is sent while the form is incomplete or wrong
+    const sends0 = await ev("window.__wallet.log.filter(m => m === 'eth_sendTransaction').length");
+    await click("main button[type=submit]", "Fund in MetaMask"); await sleep(300);
+    check("submitting without a patient shows a field error tied to the input", /Enter the patient's wallet address/.test(await text("#rq-patient-err")) &&
+      (await ev("document.getElementById('rq-patient-input').getAttribute('aria-invalid')")) === "true" &&
+      /rq-patient-err/.test(await ev("document.getElementById('rq-patient-input').getAttribute('aria-describedby')")));
+    await ev("document.getElementById('rq-patient-input').focus()"); await send("Input.insertText", { text: "0x1234" });
+    await ev("document.getElementById('rq-fee').focus()"); await sleep(200);
+    check("an invalid address is explained", /not a valid wallet address/.test(await text("#rq-patient-err")));
+    await click("main .btn", "Use patient P01"); await sleep(300);
+    check("Use patient P01 fills the address and names the development account", /Patient P01/.test(await text("#rq-patient-help")) && (await ev("!document.getElementById('rq-patient-err')")) === true);
+    await waitFor("document.querySelectorAll('.pick-list .pick').length >= 3", 8000);
+    check("the patient's registered versions are listed as opaque identifiers, without titles", (await ev("document.querySelectorAll('.pick-list .pick').length")) === 3 && (await ev("[...document.querySelectorAll('.pick-title')].every(e => /^0x[0-9a-f]+…[0-9a-f]+$/i.test(e.textContent))")) === true);
+    check("a retired version cannot be selected", (await ev("[...document.querySelectorAll('.pick')].some(p => /Retired/.test(p.innerText) && p.querySelector('input').disabled)")) === true);
+    const setFee = async (v) => { await ev("(()=>{const e=document.getElementById('rq-fee');e.focus();e.select()})()"); await send("Input.insertText", { text: v }); await ev("document.getElementById('rq-patient-input').focus()"); await sleep(200); };
+    await setFee("abc");
+    check("a fee that is not a whole number is explained", /whole number/.test(await text("#rq-fee-err")) && (await ev("document.getElementById('rq-fee').getAttribute('aria-invalid')")) === "true");
+    await setFee("99999999");
+    check("a fee above the balance is explained", /higher than your balance/.test(await text("#rq-fee-err")));
+    await setFee("40");
+    await click("main button[type=submit]", "Fund in MetaMask"); await sleep(300);
+    check("submitting without a version sends nothing and says what is missing", /at least one record version/.test(await text("#rq-missing")) &&
+      (await ev("window.__wallet.log.filter(m => m === 'eth_sendTransaction').length")) === sends0);
+    await ev("[...document.querySelectorAll('.pick input:not(:disabled)')].slice(0, 2).forEach(i => i.click())"); await sleep(200);
+    check("the review shows the selection and the scope commitment", /2 selected/.test(await text("section[aria-labelledby=rq-review]")) && /0x[0-9a-f]+…/.test(await text("section[aria-labelledby=rq-review] dd.mono")));
+    check("the study purpose and fields are labelled as gateway terms, not asked for", /not connected/.test(await text("section[aria-labelledby=rq-gw]")) && (await ev("!document.querySelector('section[aria-labelledby=rq-gw] input, section[aria-labelledby=rq-gw] textarea')")) === true);
+    await axeCheck("researcher 'New request' (filled)");
+    problems = await a11y();
+    check("a11y: 'New request' passes the structural audit", problems.length === 0, problems.slice(0, 3).join("; "));
+    await click("main button[type=submit]", "Fund in MetaMask");
+    check("funding is confirmed on chain before the page says so", await waitFor("/Request funded/.test(document.querySelector('.notice-ok')?.innerText||'')", 20000));
+    check("the fee left the researcher's balance on chain", credits() === bal0 - 40n, `${bal0} -> ${credits()}`);
+    await sleep(500);
+    check("the form shows the new balance and clears the selection", new RegExp(`Available: ${bal0 - 40n} `).test(await text("#rq-fee-help")) && (await ev("document.querySelectorAll('.pick input:checked').length")) === 0, await text("#rq-fee-help"));
+    await shot("13-researcher-new");
+
+    await nav("Research requests"); await waitFor("!!document.querySelector('.rr-table')", 10000); await sleep(400);
+    check("the balance card matches the chain", (await stat("Available balance")) === Number(bal0 - 40n), `${await stat("Available balance")}`);
+    const newest = await ev("document.querySelector('.rr-table tbody tr .mono[title]')?.getAttribute('title')");
+    check("the funded request is listed first as waiting for the patient", /Waiting for the patient/.test(await text(".rr-table tbody tr")) && /40 test credits/.test(await text(".rr-table tbody tr")));
+    const returned0 = await stat("Returned to you");
+    castAs(PATIENT, RS, "refuseResearchRequest(bytes32)", newest);
+    await click(".page-head-actions .btn", "Refresh"); await sleep(1500);
+    check("a refusal by the patient shows as refused and the fee as returned", /Refused by the patient/.test(await text(`.rr-table tbody tr:has([title="${newest}"])`)) &&
+      (await stat("Returned to you")) === returned0 + 40 && credits() === bal0, `returned ${returned0} -> ${await stat("Returned to you")}`);
+
+    const t1 = Number(cast("block", "latest", "-f", "timestamp", "--rpc-url", RPC_URL));
+    castAs(RESEARCHER, RS, "fundResearchRequest(bytes32,address,bytes32,uint256,uint64)", hex(0xf701), PATIENT, hex(0x5c71), "25", String(t1 + 3600));
+    await rpc("evm_increaseTime", [7200]); await rpc("evm_mine");
+    await click(".page-head-actions .btn", "Refresh"); await sleep(1500);
+    const expRow = `.rr-table tbody tr:has([title="${hex(0xf701)}"])`;
+    check("an unanswered request past its end is 'Expired, refund due' with a Refund action and a notice", /Expired, refund due/.test(await text(expRow)) &&
+      (await ev(`!!document.querySelector('${expRow} button')`)) === true && /still hold/.test(await text(".notice-warn")));
+    await ev(`document.querySelector('${expRow} button').click()`); await waitFor("!!document.querySelector('.modal')");
+    check("the refund dialog says why, what happens and that credits have no value", /expired on/.test(await text(".modal")) && /patient is not paid/.test(await text(".modal")) && /no monetary value/.test(await text(".modal")));
+    await axeCheck("the refund dialog");
+    await ev("window.__wallet.reject = true");
+    await click(".modal .btn", "Refund in MetaMask");
+    await waitFor("/declined/.test(document.querySelector('.modal')?.innerText||'')");
+    check("a rejected refund says nothing was changed and keeps the credits in escrow", /Nothing was changed/.test(await text(".modal")) && credits() === bal0 - 25n);
+    await ev("window.__wallet.reject = false");
+    await click(".modal .btn", "Try again");
+    check("the refund is confirmed on chain before the page says so", await waitFor("/returned to your balance/.test(document.querySelector('.notice-ok')?.innerText||'')", 20000));
+    await sleep(800);
+    check("the refunded request shows as Refunded and the credits are back", /Refunded/.test(await text(expRow)) && credits() === bal0);
+
+    const t2 = Number(cast("block", "latest", "-f", "timestamp", "--rpc-url", RPC_URL));
+    castAs(RESEARCHER, RS, "fundResearchRequest(bytes32,address,bytes32,uint256,uint64)", hex(0xf801), PATIENT, hex(0x5c81), "30", String(t2 + 7 * 86400));
+    castAs(PATIENT, CM, "grantAccess(bytes32,address,uint8,bytes32,uint64)", hex(0xa801), RESEARCHER, "2", hex(0x5c81), String(t2 + 7 * 86400));
+    castAs(GATEWAY, CM, "recordRelease(bytes32,bytes32,address,uint8,bytes32,bytes32)", hex(0xe801), hex(0xa801), RESEARCHER, "2", hex(0x5c81), hex(0xd801));
+    castAs(GATEWAY, RS, "settleResearch(bytes32,bytes32)", hex(0xf801), hex(0xe801));
+    const paid0 = await stat("Paid to patients");
+    await click(".page-head-actions .btn", "Refresh"); await sleep(1500);
+    const setRow = `.rr-table tbody tr:has([title="${hex(0xf801)}"])`;
+    check("a gateway-attested settlement shows as Settled and counts as paid to the patient", /Settled/.test(await text(setRow)) && (await stat("Paid to patients")) === paid0 + 30, `paid ${paid0} -> ${await stat("Paid to patients")}`);
+    check("a settled request does not show an export; it says the export needs the gateway", /Export needs the gateway/.test(await text(setRow)) && /not connected/.test(await text("section[aria-labelledby=exp-heading]")));
+    check("the balance card agrees with the chain balance", (await stat("Available balance")) === Number(credits()), `${await stat("Available balance")} vs ${credits()}`);
+    problems = await a11y();
+    check("a11y: 'Research requests' passes the structural audit", problems.length === 0, problems.slice(0, 3).join("; "));
+    await axeCheck("researcher 'Research requests'");
+    await shot("14-researcher-requests");
+
+    for (const L of layouts.filter((x) => [390, 768, 1024, 640].includes(x.width))) {
+      await send("Emulation.setDeviceMetricsOverride", { width: L.width, height: L.height, deviceScaleFactor: L.dpr, mobile: !!L.mobile });
+      await sleep(400);
+      for (const v of ["Research requests", "New request"]) {
+        if (L.mobile) { await ev("document.querySelector('.menu-btn').click()"); await sleep(300); }
+        await nav(v); await sleep(700);
+        const over = await ev("document.documentElement.scrollWidth - document.documentElement.clientWidth");
+        check(`${L.name}: no horizontal overflow on researcher '${v}'`, over <= 1, `overflow ${over}px`);
       }
     }
     await send("Emulation.clearDeviceMetricsOverride");
