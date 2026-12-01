@@ -39,9 +39,21 @@ Clinician workspace (chain only, no health data):
 - **Request access** (C2): the clinician's own address to give the patient, and what a request contains.
   **Sending is disabled** until the gateway request API exists
 
+Researcher workspace (chain; test credits have no monetary value):
+
+- **Research requests** (R1): every request the researcher funded (`ResearchRequestFunded` plus
+  `getRequestStatus`) with Waiting / Expired / Settled / Returned filters, and the test-credit ledger:
+  available balance (`creditBalances`), credits held in escrow, paid to patients and returned. An
+  expired, unanswered request can be **refunded through MetaMask** (`refundExpiredRequest`)
+- **New request** (R2): patient address, record versions the patient **registered on chain**
+  (`VersionRegistered`, opaque identifiers only), expiry from chain time (7, 14 or 30 days) and a fee,
+  with field-level validation; **funded through MetaMask** (`fundResearchRequest`). The study purpose,
+  requested fields and exports go through the gateway, so they are labelled "not connected" and are
+  not asked for. The patient can refuse such a request but not approve it until the gateway exists
+
 Not implemented yet (blocked on other modules): gateway API integration (real treatment requests,
-receipt details, requested research versions, query results, clinician requests), approving research
-requests, researcher screens, FHIR import screen.
+receipt details, requested research versions and fields, query results, clinician requests,
+research exports), approving research requests, FHIR import screen.
 ## Run locally
 
 ```bash
@@ -144,11 +156,12 @@ Lucide. Brand colours come from the CareConsent logo.
 | `/patient/records`, `/requests`, `/shared`, `/activity` | My records, Requests, Shared with others, Activity |
 | `/demo/patient/...` | The demo: the same pages with synthetic data. See the rules below |
 | `/clinician/access`, `/queries`, `/request` | Clinician workspace: Patient access, Clinical queries, Request access |
-| `/researcher` | Planned workspace. It shows an honest "not available yet" page, never invented data |
+| `/researcher/requests`, `/new` | Researcher workspace: Research requests, New request |
 
 **Role-based routing.** After sign-in each role lands on its own workspace (patient: Overview, clinician:
 Patient access). A page asked for before sign-in is reopened only when it lies inside the person's own
-workspace; another role's page sends them to their own home. The role label comes from the Anvil
+workspace; another role's page sends them to their own home (patient: Overview, clinician: Patient
+access, researcher: Research requests). The role label comes from the Anvil
 development-account convention and is display only: the pages read only what the chain returns for the
 signed-in address.
 
@@ -191,9 +204,11 @@ gateway exists, these parts run on **clearly labelled synthetic data** or stay d
 | Contracts (E3/E6) | `ConsentManager`, `RecordRegistry`, `ResearchSettlement`, ABIs | Used as they are, from `contracts/abi/`. No contract or ABI is modified here |
 | Gateway (E2) | Clinician request API (create, pending, refused) | Not connected. "Requests you sent" says so; **Send request is disabled** |
 | Gateway (E2) + semantic module (E4) | Query execution and results for T1 to T5 | Templates are listed from `semantic/queries/README.md`; **Run question is disabled**. No result is shown |
+| Gateway (E2) | Research terms (study purpose, requested fields) and exports | Not connected. New request does not ask for them; Exports says so; a settled request says the export needs the gateway |
+| Gateway (E2) | Record import and version registration | Researchers can only choose versions the patient registered on chain. On a chain without registered versions, New request says so and cannot be funded |
 
 Not implemented because it depends on the above: gateway API integration, approving research
-requests, clinician requests and query results, researcher screens, FHIR import screen.
+requests, clinician requests and query results, research terms and exports, FHIR import screen.
 
 ## Tests
 
@@ -201,8 +216,8 @@ Two kinds of checks, both run from `frontend/`. `npm run build` also type-checks
 
 ```bash
 npm run build         # type check + production build
-npm run test:logic    # 43 logic tests, no chain or browser needed
-npm run test:e2e      # 168 end-to-end checks on their own Anvil (port 8546, see prerequisites)
+npm run test:logic    # 49 logic tests, no chain or browser needed
+npm run test:e2e      # 228 end-to-end checks on their own Anvil (port 8546, see prerequisites)
 ```
 
 **Logic tests** (`tests/logic.test.mjs`) bundle the real TypeScript sources with esbuild and run them
@@ -210,7 +225,8 @@ with Node's test runner. They cover the receipt verification rule (verified only
 commitment equals the receipt digest), the scope commitment, the grant status rule and the browser
 copy of a grant's version list (shown only if it reproduces the on-chain commitment), role-based
 routing, grouping permissions by status with chain-time expiry, the T1 to T5 evaluation window, and
-why a sent transaction is not confirmed (nonce gap, replaced, slow, unreachable, timeout).
+why a sent transaction is not confirmed (nonce gap, replaced, slow, unreachable, timeout), and the
+researcher's test-credit ledger, refund eligibility and form validation.
 
 **End-to-end checks** (`tests/e2e/run.mjs`) drive a headless Edge or Chrome and talk to a real Anvil
 node. A test-only wallet (`tests/e2e/wallet-shim.js`) forwards requests to Anvil's unlocked dev
@@ -222,8 +238,15 @@ verification state, page reload, keyboard use (Enter, Escape, Tab focus trap), a
 390 px, 768 px, 820 px, 1024 px and 200 % zoom. For the clinician they cover deep links through
 sign-in, redirects away from patient pages, Active / Expired / Revoked permissions and their counts,
 release counts, the absence of health data, the disabled query and request actions, and revocation.
-A structural accessibility audit (one `h1`, named controls, labelled fields, `aria-current`, unique
-ids, skip link) runs on every patient and clinician page; it is not a full WCAG audit.
+For the researcher they cover field errors, funding, refusal, refund (rejected, then confirmed) and
+a gateway-attested settlement, each matched against the on-chain balance.
+
+**Accessibility.** [axe-core](https://github.com/dequelabs/axe-core) (dev dependency) checks WCAG
+2.0/2.1 A and AA rules and axe best practices on the sign-in page, the demo, every patient,
+clinician and researcher page, and the sharing and refund dialogs. A structural audit adds one `h1`,
+named controls, labelled fields, `aria-current`, unique ids and the skip link; keyboard, focus-trap
+and layout checks are listed above. Automated checks find a subset of WCAG issues; a manual screen
+reader pass is still advised.
 
 Prerequisites for the end-to-end checks:
 
@@ -251,6 +274,7 @@ src/
   pages/Login.tsx          sign-in screen
   pages/patient/           Overview, Records, Requests, Shared, Activity pages
   pages/clinician/         Patient access, Clinical queries, Request access pages
+  pages/researcher/        Research requests, New request pages
   styles.css               styles and colour tokens
   pages/PatientRecords.tsx records with search and filter, selection, sharing dialog, demo states
   chain/overview.ts        data for the Overview page, read from the chain
@@ -267,7 +291,10 @@ src/
     grantMemory.ts         browser copy of a grant's version list (shown only if it matches the chain)
     releases.ts            ReleaseRecorded events for the patient's grants or to a grantee
     receipts.ts            receipt digest and verification rule (verified / unverified / failed)
-    research.ts            research requests from ResearchSettlement, refuse on chain
+    research.ts            research requests (by patient or researcher), fund, refund, refuse, credits,
+                           versions registered by a patient
+    researchView.ts        pure helpers: test-credit ledger, refund rule, fee and patient validation
+    txHealth.ts            why a sent transaction is not confirmed (nonce gap, slow, timeout)
   components/              record list, versions, selection bar, sharing dialog, grant list,
                            request inbox, research requests, activity, wallet controls, network bar
   wallet/
@@ -296,4 +323,4 @@ with the backend API.
 - Replace mock sign-in with the gateway challenge/verify endpoints
 - Connect the gateway request and receipt APIs, then enable research approval
 - Connect the clinician request and query APIs (enable Send request and Run question)
-- Researcher screens: my research requests (chain), new request, export and credit receipt
+- Connect research terms and exports (R3) once the gateway provides them, then enable approval
