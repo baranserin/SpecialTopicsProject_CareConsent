@@ -277,7 +277,7 @@ Two kinds of checks, both run from `frontend/`. `npm run build` also type-checks
 
 ```bash
 npm run build         # type check + production build
-npm run test:logic    # 49 logic tests, no chain or browser needed
+npm run test:logic    # 54 logic tests, no chain or browser needed
 npm run test:e2e      # 262 end-to-end checks on their own Anvil (port 8546, see prerequisites)
 npm run test:chain    # 8 checks that the manual chain survives save, restart and crash (ports 8547/8548)
 ```
