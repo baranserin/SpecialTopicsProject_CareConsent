@@ -6,6 +6,8 @@ import "./styles.css";
 import "./shell.css";
 import "./login.css";
 import "./overview.css";
+import "./workspace.css";
+import "./theme.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

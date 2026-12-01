@@ -1,21 +1,29 @@
 /**
  * Distinct messages for the result states required by S12 and the Definition of Done:
  * an empty answer must never look like a failure, and a failure must never look empty.
+ * Each state has its own icon (from the one icon set), colour and wording.
  */
+import type { ReactNode } from "react";
+import { Icon, type IconName } from "./icons";
 
 interface EmptyStateProps {
   title: string;
   detail?: string;
+  /** Defaults to an inbox. */
+  icon?: IconName;
+  /** Real next steps only (links or buttons that work); never a decorative button. */
+  children?: ReactNode;
 }
 
 /** A valid answer with nothing to show (e.g. no records imported yet). */
-export function EmptyState({ title, detail }: EmptyStateProps) {
+export function EmptyState({ title, detail, icon = "requests", children }: EmptyStateProps) {
   return (
     <div className="state state-empty" role="status">
-      <span className="state-icon" aria-hidden="true">○</span>
+      <span className="state-icon" aria-hidden="true"><Icon name={icon} size={18} /></span>
       <div>
         <p className="state-title">{title}</p>
         {detail && <p className="state-detail">{detail}</p>}
+        {children && <div className="state-actions">{children}</div>}
       </div>
     </div>
   );
@@ -30,7 +38,7 @@ interface ServiceUnavailableProps {
 export function ServiceUnavailable({ detail, onRetry }: ServiceUnavailableProps) {
   return (
     <div className="state state-error" role="alert">
-      <span className="state-icon" aria-hidden="true">!</span>
+      <span className="state-icon" aria-hidden="true"><Icon name="offline" size={18} /></span>
       <div>
         <p className="state-title">Service unavailable</p>
         <p className="state-detail">
@@ -38,9 +46,11 @@ export function ServiceUnavailable({ detail, onRetry }: ServiceUnavailableProps)
           health history. No clinical content was released.
         </p>
         {onRetry && (
-          <button type="button" className="btn btn-outline btn-sm" onClick={onRetry}>
-            Try again
-          </button>
+          <div className="state-actions">
+            <button type="button" className="btn btn-outline btn-sm" onClick={onRetry}>
+              Try again
+            </button>
+          </div>
         )}
       </div>
     </div>
@@ -56,7 +66,7 @@ interface AccessDeniedProps {
 export function AccessDenied({ title = "Access not permitted", detail }: AccessDeniedProps) {
   return (
     <div className="state state-denied" role="alert">
-      <span className="state-icon" aria-hidden="true">⛔</span>
+      <span className="state-icon" aria-hidden="true"><Icon name="denied" size={18} /></span>
       <div>
         <p className="state-title">{title}</p>
         <p className="state-detail">{detail}</p>
@@ -65,11 +75,14 @@ export function AccessDenied({ title = "Access not permitted", detail }: AccessD
   );
 }
 
-export function Loading({ label }: { label: string }) {
+/** Loading: the label is announced; placeholder bars show where content will appear. */
+export function Loading({ label, rows = 3 }: { label: string; rows?: number }) {
   return (
     <div className="state state-loading" role="status" aria-live="polite">
-      <span className="spinner" aria-hidden="true" />
-      <p className="state-title">{label}</p>
+      <p className="state-title"><span className="spinner" aria-hidden="true" />{label}</p>
+      {Array.from({ length: rows }, (_, i) => (
+        <span key={i} className="skeleton-bar" style={{ width: `${92 - i * 14}%` }} aria-hidden="true" />
+      ))}
     </div>
   );
 }

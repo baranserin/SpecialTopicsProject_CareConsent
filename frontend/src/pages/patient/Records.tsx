@@ -6,7 +6,7 @@ export function RecordsPage() {
   const { patient, signBlock, bumpGrants } = useWorkspace();
   return (
     <>
-      <PageHeader title="My records" description="Choose which record versions to share, with whom and for how long." />
+      <PageHeader sources={["synthetic", "chain"]} title="My records" description="Choose which record versions to share, with whom and for how long." />
       <PatientRecords patientAddress={patient} signBlock={signBlock} onGrantCreated={bumpGrants} />
     </>
   );

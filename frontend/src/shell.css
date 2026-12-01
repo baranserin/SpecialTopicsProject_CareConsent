@@ -161,7 +161,8 @@
   .menu-btn { display: inline-grid; }
   .topbar { gap: 8px; padding: 0 12px; }
   .crumbs { display: none; }
-  .account-text { display: none; }
+  /* Hidden visually only, so it still names the account button for screen readers. */
+  .account-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
   .account-btn { padding: 0 6px; }
   .netstatus-label { max-width: 9.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .page { padding: 20px 14px 56px; }

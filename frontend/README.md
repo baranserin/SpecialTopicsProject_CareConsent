@@ -28,16 +28,58 @@ Patient pages (all of them work in the synthetic demo; the chain-backed parts ne
   challenge sign-in (browser-side mock verification until the gateway exists)
 - Network & contracts check: chain reachable, chain time, contracts deployed, balances
 
+Clinician workspace (chain only, no health data):
+
+- **Patient access** (C1): every permission naming the clinician, read from `GrantCreated` events plus
+  `getGrantStatus`, with Active / Expired / Revoked filters, chain-time expiry ("Ends in ..."), and the
+  number of `ReleaseRecorded` events per permission
+- **Clinical queries** (C3): pick an active treatment permission and one of the five reviewed templates
+  T1 to T5 (`semantic/queries`), with the evaluation interval from chain time. **Running is disabled**
+  until the gateway query API exists; no result is ever produced in the browser
+- **Request access** (C2): the clinician's own address to give the patient, and what a request contains.
+  **Sending is disabled** until the gateway request API exists
+
+Researcher workspace (chain; test credits have no monetary value):
+
+- **Research requests** (R1): every request the researcher funded (`ResearchRequestFunded` plus
+  `getRequestStatus`) with Waiting / Expired / Settled / Returned filters, and the test-credit ledger:
+  available balance (`creditBalances`), credits held in escrow, paid to patients and returned. An
+  expired, unanswered request can be **refunded through MetaMask** (`refundExpiredRequest`)
+- **New request** (R2): patient address, record versions the patient **registered on chain**
+  (`VersionRegistered`, opaque identifiers only), expiry from chain time (7, 14 or 30 days) and a fee,
+  with field-level validation; **funded through MetaMask** (`fundResearchRequest`). While patient P01
+  has no version registered on chain (registration needs the gateway's import), the form offers P01's
+  synthetic versions instead, labelled "Demo data" and "not registered on the chain"; funding commits
+  to them the same way. Registered versions always take precedence. This exists only in the synthetic
+  setup (`VITE_USE_MOCK`) on the local Anvil chain (31337); such a request can be refunded but never
+  settled, because settlement needs a gateway release of registered versions. The study purpose,
+  requested fields and exports go through the gateway, so they are labelled "not connected" and are
+  not asked for. The patient can refuse such a request but not approve it until the gateway exists
+
 Not implemented yet (blocked on other modules): gateway API integration (real treatment requests,
-receipt details, requested research versions), approving research requests, clinician and researcher
-screens, FHIR import screen.
+receipt details, requested research versions and fields, query results, clinician requests,
+research exports), approving research requests, FHIR import screen.
 ## Run locally
+
+**Quick start (one command, for the demo):**
 
 ```bash
 cd frontend
-npm install
+npm install          # once
+npm start            # chain + app: http://localhost:5173
+```
+
+`npm start` uses the chain already running on `127.0.0.1:8545` as it is, or, if none is running,
+starts the persistent manual chain (`npm run chain:manual`, state in `frontend/.anvil/`) and deploys
+the contracts on a brand-new chain. Then it starts the app. Ctrl+C stops only what it started; the
+chain state is kept for next time. Needs Node 22+ and Foundry (`anvil`, `forge`).
+
+Other commands:
+
+```bash
 cp .env.example .env.local   # optional
-npm run dev                  # http://localhost:5173
+npm run dev                  # the app only (http://localhost:5173)
+npm run chain:manual         # the persistent chain only
 npm run build                # type check + production build into dist/
 ```
 
@@ -56,6 +98,8 @@ closed, because the gateway endpoints are not defined yet; it never falls back t
 ## MetaMask + Anvil
 
 ### 1. Start the chain and deploy the contracts
+
+`npm start` (above) does this for you. By hand, without persistence:
 
 ```bash
 anvil                                    # terminal 1: http://127.0.0.1:8545, chain 31337
@@ -76,6 +120,21 @@ The ABIs are imported directly from `contracts/abi/`; regenerate them there, not
 
 1. Import Anvil test private keys into MetaMask (test accounts only). Account #2 shows as
    Patient, #3 as Clinician, #4 as Researcher.
+   **Tip:** use a separate Chrome profile with a fresh MetaMask for testing, and connect all three
+   accounts to the site once (MetaMask › Connected sites, or tick all three in the picker). Then
+   choosing a role on the sign-in page offers "Continue as … (0x…)": one click switches to that
+   connected account and asks MetaMask only for the sign-in signature, made with that account.
+   Before sign-in the page follows the account MetaMask lists first; a signed-in session stays while
+   its account is still connected. If the role's account is not connected, "Switch to a … account"
+   opens MetaMask's own account picker (`wallet_requestPermissions`): keep the other accounts ticked
+   there. MetaMask lists connected accounts "most recently used first", so the app picks the account
+   for the chosen role from the list rather than taking the first one.
+   **Sign out** keeps the connections; **Disconnect** revokes the site's permission for all accounts
+   (`wallet_revokePermissions`), after which they must be connected again.
+   **Anvil log noise:** while MetaMask shows a transaction to a CareConsent contract it probes the
+   address for token metadata (`symbol()` 0x95d89b41, `decimals()`, `balanceOf()`,
+   `supportsInterface()`). The contracts have no such functions, so Anvil prints reverted `eth_call`s
+   (for example "EVM Stack Underflow"). They come from MetaMask, not from the app, and are harmless.
 2. Click **Connect wallet**. On another network a warning bar appears; click
    **Switch to Anvil (local)** (the app offers to add the network if MetaMask does not know it).
 3. Click **Sign in** and sign the message. It is bound to this site, the account, chain 31337, a
@@ -93,6 +152,23 @@ Notes:
 - Changing account or network ends the session; a sign-in that finishes after such a change is
   discarded. A session lasts 30 minutes.
 - **Disconnect** forgets the account and asks MetaMask to revoke this site's permission.
+- **Keep the MetaMask chain persistent and for manual use only.** MetaMask keeps its own list of
+  each account's transactions and numbers the next one after the highest it knows. If the chain is
+  restarted or rolled back (or a queued transaction is dropped from the node), MetaMask still counts
+  transactions the chain no longer has, so it numbers the next one too high and the node queues it
+  forever; the app then says "MetaMask numbered this transaction 15, but the chain expects number 1".
+  - **Prevent it:** start the manual chain with `npm run chain:manual` (Anvil on 8545 with its state
+    saved in `frontend/.anvil/`, written every 5 seconds). A restart, a closed terminal or a crash
+    continues from the same block, nonces and grants. To move an Anvil that is already running onto
+    this, run `npm run chain:save` (it only reads the chain), stop that Anvil, then `npm run chain:manual`.
+  - **Fix it once:** in MetaMask first select the affected account and the local network, then
+    Settings › Developer tools › **Delete activity and nonce data** (older versions: Settings ›
+    Advanced › Clear activity tab data), close and reopen the browser. If the next transaction still shows a high nonce, remove the
+    local network in MetaMask (network menu › the network › Delete), add it again (RPC
+    `http://127.0.0.1:8545`, chain ID `31337`, symbol ETH) and repeat the deletion for each account.
+  - Whoever runs Anvil drops a queued transaction with
+    `cast rpc anvil_dropTransaction <hash> --rpc-url http://127.0.0.1:8545`, so it is not confirmed later.
+  - The end-to-end checks use their own chain on port 8546 and never touch 8545.
 
 ### 3. Manual test checklist
 
@@ -121,14 +197,37 @@ Lucide. Brand colours come from the CareConsent logo.
 
 | Route | What it is |
 |---|---|
-| `/login` | Sign-in: connection steps (wallet, account, network, sign in) and the demo as a separate option |
+| `/login` | Sign-in: "Choose your role" with three selectable role cards (real radio buttons), a compact wallet / account / network strip and a "Continue as …" button. The wallet's own role is preselected until the person chooses; a choice is never changed by the page. On a wallet-role mismatch the button becomes "Continue as … (0x…)" when that role's account is already connected to the site (only the signature is asked for), otherwise "Switch to a … account", which opens MetaMask's account picker (`wallet_requestPermissions`); no signature is requested and nothing opens until the wallet's role matches and the challenge is signed. The demo is a secondary link |
 | `/patient/overview` | **Overview**: four summary cards, recent activity, sharing status, ending-soon list. All numbers come from the real chain |
 | `/patient/records`, `/requests`, `/shared`, `/activity` | My records, Requests, Shared with others, Activity |
 | `/demo/patient/...` | The demo: the same pages with synthetic data. See the rules below |
-| `/clinician`, `/researcher` | Planned workspaces. They show an honest "not available yet" page, never invented data |
+| `/clinician/access`, `/queries`, `/request` | Clinician workspace: Patient access, Clinical queries, Request access |
+| `/researcher/requests`, `/new` | Researcher workspace: Research requests, New request |
+
+**Role-based routing.** After sign-in each role lands on its own workspace (patient: Overview, clinician:
+Patient access). A page asked for before sign-in is reopened only when it lies inside the person's own
+workspace; another role's page sends them to their own home (patient: Overview, clinician: Patient
+access, researcher: Research requests). The role label comes from the Anvil
+development-account convention and is display only: the pages read only what the chain returns for the
+signed-in address.
 
 Navigation: full sidebar on desktop, icon rail on tablet (below 1100 px), off-canvas drawer on mobile
 (below 760 px; focus moves in, Tab stays inside, Escape closes).
+
+**Design system** (`src/theme.css`, loaded last; tokens in its `:root`):
+
+- An aqua canvas with soft turquoise light, in step with the sign-in page; on desktop and tablet the
+  sidebar (navy into dark teal, logo on a white plate), the topbar and the content float as
+  separate rounded panels. Page headers carry a faint aqua grid; summary figures are separate cards
+  with a role-coloured accent. Stronger shadows only on dialogs, popovers and toasts.
+- One accent per workspace on navigation, buttons, the summary strip and charts: patient petrol
+  `#0a6285`, clinician teal `#1f7a6f`, researcher violet `#5b3fa6`. Status colours keep their meaning
+  (green ok, amber warning, red failure) and badges add a dot, so colour is never the only signal.
+- Charts use chain reads only and state their numbers in text: time left on active permissions,
+  where a researcher's test credits are, and receipt checks.
+- Long technical notes sit behind an accessible info tip; gateway gaps stay visible in the page text.
+- Motion answers an action (page fade, dialog scale, hover and press) and is switched off under
+  `prefers-reduced-motion`. A toast confirms a transaction only after the chain confirms it.
 
 **Overview data sources** (each card says where its number comes from): grants and their status
 (`GrantCreated` events plus `getGrantStatus`), releases (`ReleaseRecorded`), registered versions
@@ -164,10 +263,13 @@ gateway exists, these parts run on **clearly labelled synthetic data** or stay d
 | Gateway (E2) | Research request details (requested versions and fields) | Not available. Research requests are read from the chain (commitment only). **Approving a research request is disabled**, because the patient must see what they approve. Refusing works on chain |
 | Gateway (E2) | Receipt and key services for FHIR import | No import screen yet |
 | Contracts (E3/E6) | `ConsentManager`, `RecordRegistry`, `ResearchSettlement`, ABIs | Used as they are, from `contracts/abi/`. No contract or ABI is modified here |
-| Semantic module (E4) | Query templates and results | No clinician workspace yet |
+| Gateway (E2) | Clinician request API (create, pending, refused) | Not connected. "Requests you sent" says so; **Send request is disabled** |
+| Gateway (E2) + semantic module (E4) | Query execution and results for T1 to T5 | Templates are listed from `semantic/queries/README.md`; **Run question is disabled**. No result is shown |
+| Gateway (E2) | Research terms (study purpose, requested fields) and exports | Not connected. New request does not ask for them; Exports says so; a settled request says the export needs the gateway |
+| Gateway (E2) | Record import and version registration | Researchers choose versions the patient registered on chain. Until registration exists, New request offers P01's synthetic versions, labelled as not registered; for any other patient without versions it says so and cannot be funded |
 
 Not implemented because it depends on the above: gateway API integration, approving research
-requests, clinician and researcher screens, FHIR import screen.
+requests, clinician requests and query results, research terms and exports, FHIR import screen.
 
 ## Tests
 
@@ -175,37 +277,52 @@ Two kinds of checks, both run from `frontend/`. `npm run build` also type-checks
 
 ```bash
 npm run build         # type check + production build
-npm run test:logic    # 21 logic tests, no chain or browser needed
-npm run test:e2e      # 116 end-to-end checks against a local Anvil (see prerequisites)
+npm run test:logic    # 54 logic tests, no chain or browser needed
+npm run test:e2e      # 262 end-to-end checks on their own Anvil (port 8546, see prerequisites)
+npm run test:chain    # 8 checks that the manual chain survives save, restart and crash (ports 8547/8548)
 ```
 
 **Logic tests** (`tests/logic.test.mjs`) bundle the real TypeScript sources with esbuild and run them
 with Node's test runner. They cover the receipt verification rule (verified only when the chain
 commitment equals the receipt digest), the scope commitment, the grant status rule and the browser
-copy of a grant's version list (shown only if it reproduces the on-chain commitment).
+copy of a grant's version list (shown only if it reproduces the on-chain commitment), role-based
+routing, grouping permissions by status with chain-time expiry, the T1 to T5 evaluation window, and
+why a sent transaction is not confirmed (nonce gap, replaced, slow, unreachable, timeout), and the
+researcher's test-credit ledger, refund eligibility and form validation.
 
 **End-to-end checks** (`tests/e2e/run.mjs`) drive a headless Edge or Chrome and talk to a real Anvil
 node. A test-only wallet (`tests/e2e/wallet-shim.js`) forwards requests to Anvil's unlocked dev
-account #2, so no private key is needed. They cover: sign-in, network bar and block refresh, search
+account #2 (or another dev account the test names), so no private key is needed. They cover: sign-in, network bar and block refresh, search
 and category filter, selection and step guide, the sharing dialog, rejected signatures, send failures,
-decoded contract reverts, active / expired / revoked grants, real release events and their
+decoded contract reverts, a nonce gap (the wait ends with a clear message), a slow confirmation
+that still succeeds, active / expired / revoked grants, real release events and their
 verification state, page reload, keyboard use (Enter, Escape, Tab focus trap), and layouts at
-390 px, 768 px, 820 px, 1024 px and 200 % zoom.
+390 px, 768 px, 820 px, 1024 px and 200 % zoom. For the clinician they cover deep links through
+sign-in, redirects away from patient pages, Active / Expired / Revoked permissions and their counts,
+release counts, the absence of health data, the disabled query and request actions, and revocation.
+For the researcher they cover field errors, funding, refusal, refund (rejected, then confirmed) and
+a gateway-attested settlement, each matched against the on-chain balance.
+
+**Accessibility.** [axe-core](https://github.com/dequelabs/axe-core) (dev dependency) checks WCAG
+2.0/2.1 A and AA rules and axe best practices on the sign-in page, the demo, every patient,
+clinician and researcher page, and the sharing and refund dialogs. A structural audit adds one `h1`,
+named controls, labelled fields, `aria-current`, unique ids and the skip link; keyboard, focus-trap
+and layout checks are listed above. Automated checks find a subset of WCAG issues; a manual screen
+reader pass is still advised.
 
 Prerequisites for the end-to-end checks:
 
 1. Node 22 or newer (global `WebSocket`) and Edge or Chrome installed.
-2. `anvil` running on `127.0.0.1:8545`, with the contracts deployed on a fresh Anvil
-   (see "MetaMask + Anvil" below). The default addresses are used unless
-   `CONSENT_MANAGER_ADDRESS` is set.
+2. Foundry (`anvil`, `forge`, `cast`).
 3. The dev server running: `npm run dev` (`http://localhost:5173`).
-4. Foundry's `cast` (installed with Foundry). It is used to act as the gateway and to move chain time.
 
-The run changes chain state (grants, revocations, +40 days of chain time) and restores it with
-`evm_snapshot` / `evm_revert` when it ends. **Run it only against a local Anvil, never a shared
-chain.** If the prerequisites are missing it stops with a list of what to fix.
-Optional variables: `APP_URL`, `RPC_URL`, `BROWSER_PATH`, `CAST_PATH`, `DEBUG_PORT`, `E2E_SHOTS`
-(a folder for screenshots).
+**Separate chains.** The run starts its own Anvil on `127.0.0.1:8546`, deploys the contracts there,
+and stops it when it ends. The chain you use with MetaMask (`127.0.0.1:8545`) is not touched, so its
+nonces and grants stay as they are; the run refuses port 8545 unless `E2E_ALLOW_MANUAL_CHAIN=1`.
+If an Anvil already listens on 8546 it is reused and rolled back with `evm_snapshot` / `evm_revert`
+(queued transactions are dropped first). If the prerequisites are missing it stops with a list of
+what to fix. Optional variables: `APP_URL`, `RPC_URL`, `BROWSER_PATH`, `CAST_PATH`, `ANVIL_PATH`,
+`FORGE_PATH`, `DEBUG_PORT`, `E2E_SHOTS` (a folder for screenshots).
 ## Structure
 
 ```
@@ -218,21 +335,28 @@ src/
   app/                     shell (sidebar, topbar, account menu, network status), routes, guards, session and workspace contexts
   pages/Login.tsx          sign-in screen
   pages/patient/           Overview, Records, Requests, Shared, Activity pages
+  pages/clinician/         Patient access, Clinical queries, Request access pages
+  pages/researcher/        Research requests, New request pages
   styles.css               styles and colour tokens
   pages/PatientRecords.tsx records with search and filter, selection, sharing dialog, demo states
   chain/overview.ts        data for the Overview page, read from the chain
-  api/                     data access: records, treatment requests, receipts (synthetic sources)
+  api/                     data access: records, treatment requests, receipts (synthetic sources),
+                           clinical query templates T1 to T5 (not connected)
   mocks/mockData.ts        synthetic patient records and versions, Anvil test accounts
   types/models.ts          contract-aligned types, grant status rule, scopeCommitment
   chain/
     contracts.ts           contract addresses (env or fresh-Anvil defaults) and ABIs
     chainStatus.ts         chain reachable, chain time, deployed contracts, balances
     transactions.ts        MetaMask transaction phases, custom-error messages, tx-confirmed event
-    grants.ts              grantAccess / revokeGrant, list the patient's grants
+    grants.ts              grantAccess / revokeGrant, grants by owner (patient) or by grantee (clinician)
+    grantView.ts           pure helpers: group by status, ending soon, time left (chain time)
     grantMemory.ts         browser copy of a grant's version list (shown only if it matches the chain)
-    releases.ts            ReleaseRecorded events for the patient's grants
+    releases.ts            ReleaseRecorded events for the patient's grants or to a grantee
     receipts.ts            receipt digest and verification rule (verified / unverified / failed)
-    research.ts            research requests from ResearchSettlement, refuse on chain
+    research.ts            research requests (by patient or researcher), fund, refund, refuse, credits,
+                           versions registered by a patient
+    researchView.ts        pure helpers: test-credit ledger, refund rule, fee and patient validation
+    txHealth.ts            why a sent transaction is not confirmed (nonce gap, slow, timeout)
   components/              record list, versions, selection bar, sharing dialog, grant list,
                            request inbox, research requests, activity, wallet controls, network bar
   wallet/
@@ -260,4 +384,5 @@ with the backend API.
 
 - Replace mock sign-in with the gateway challenge/verify endpoints
 - Connect the gateway request and receipt APIs, then enable research approval
-- Clinician and researcher screens
+- Connect the clinician request and query APIs (enable Send request and Run question)
+- Connect research terms and exports (R3) once the gateway provides them, then enable approval

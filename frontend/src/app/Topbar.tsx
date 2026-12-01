@@ -2,12 +2,12 @@ import { useLocation } from "react-router-dom";
 import { Icon } from "../components/icons";
 import { AccountMenu } from "./AccountMenu";
 import { NetworkStatus } from "./NetworkStatus";
-import { pageLabel } from "./nav";
+import { WORKSPACE, pageLabel } from "./nav";
 import { useWorkspace } from "./workspace";
 
 /** Page context on the left (breadcrumb), network status and account on the right. */
 export function Topbar({ onMenu, menuRef }: { onMenu: () => void; menuRef: React.RefObject<HTMLButtonElement> }) {
-  const { mode } = useWorkspace();
+  const { mode, role } = useWorkspace();
   const { pathname } = useLocation();
   return (
     <header className="topbar">
@@ -22,9 +22,9 @@ export function Topbar({ onMenu, menuRef }: { onMenu: () => void; menuRef: React
         <Icon name="menu" />
       </button>
       <nav className="crumbs" aria-label="Breadcrumb">
-        <span>Patient workspace</span>
+        <span>{WORKSPACE[role].label}</span>
         <Icon name="arrowRight" size={13} />
-        <strong>{pageLabel(pathname)}</strong>
+        <strong>{pageLabel(pathname, role)}</strong>
       </nav>
       <div className="topbar-right">
         {mode === "demo" ? <span className="badge badge-demo">Demo</span> : <NetworkStatus />}

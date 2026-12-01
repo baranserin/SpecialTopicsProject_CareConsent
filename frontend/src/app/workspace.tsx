@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import { MOCK_PATIENT } from "../mocks/mockData";
 import { NETWORK_NAME } from "../wallet/wallet";
 import type { Address } from "../types/models";
+import type { WorkspaceRole } from "./nav";
 import { useSession } from "./session";
 
 /**
@@ -13,9 +14,14 @@ export type Mode = "live" | "demo";
 
 interface WorkspaceValue {
   mode: Mode;
-  /** URL prefix of the patient workspace, e.g. "/patient" or "/demo/patient". */
+  /** Whose workspace this is. The demo only exists for the patient. */
+  role: WorkspaceRole;
+  /** URL prefix of the workspace, e.g. "/patient", "/clinician" or "/demo/patient". */
   base: string;
+  /** The synthetic patient P01 whose records the patient pages show. */
   patient: Address;
+  /** The signed-in wallet address (null in the demo or when signed out). */
+  account: Address | null;
   /** True when reads and transactions go to the real local chain. */
   live: boolean;
   /** Why signing is impossible right now (demo, wrong network, ...); null when it is possible. */
@@ -27,7 +33,7 @@ interface WorkspaceValue {
 
 const WorkspaceContext = createContext<WorkspaceValue | null>(null);
 
-export function WorkspaceProvider({ mode, children }: { mode: Mode; children: ReactNode }) {
+export function WorkspaceProvider({ mode, role = "patient", children }: { mode: Mode; role?: WorkspaceRole; children: ReactNode }) {
   const { wallet } = useSession();
   const [grantsVersion, setGrantsVersion] = useState(0);
   const bumpGrants = useCallback(() => setGrantsVersion((v) => v + 1), []);
@@ -44,14 +50,16 @@ export function WorkspaceProvider({ mode, children }: { mode: Mode; children: Re
             : null;
     return {
       mode,
-      base: mode === "demo" ? "/demo/patient" : "/patient",
+      role,
+      base: mode === "demo" ? `/demo/${role}` : `/${role}`,
       patient: MOCK_PATIENT.address,
+      account: mode === "demo" ? null : ((wallet.session?.address as Address | undefined) ?? null),
       live,
       signBlock,
       grantsVersion,
       bumpGrants,
     };
-  }, [mode, wallet.onExpectedChain, wallet.session, grantsVersion, bumpGrants]);
+  }, [mode, role, wallet.onExpectedChain, wallet.session, grantsVersion, bumpGrants]);
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
 }

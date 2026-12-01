@@ -6,6 +6,11 @@ import { OverviewPage } from "../pages/patient/Overview";
 import { RecordsPage } from "../pages/patient/Records";
 import { RequestsPage } from "../pages/patient/Requests";
 import { SharedPage } from "../pages/patient/Shared";
+import { ClinicianAccessPage } from "../pages/clinician/Access";
+import { ClinicianQueriesPage } from "../pages/clinician/Queries";
+import { ClinicianRequestPage } from "../pages/clinician/RequestAccess";
+import { ResearcherNewRequestPage } from "../pages/researcher/NewRequest";
+import { ResearcherRequestsPage } from "../pages/researcher/Requests";
 import { WorkspaceNotice } from "../pages/workspaces/WorkspaceNotice";
 import { RequireRole, roleHome } from "./guards";
 import { useSession } from "./session";
@@ -61,28 +66,35 @@ export function AppRoutes() {
         {patientPages}
       </Route>
 
+      {/* Clinician: permissions are read from the chain; requests and queries wait for the gateway. */}
       <Route
         path="/clinician"
         element={
           <RequireRole role="clinician">
-            <WorkspaceNotice
-              title="Clinician workspace"
-              detail="Access requests and clinical queries need the gateway, which is not connected yet. Nothing is shown here instead of inventing results."
-            />
+            <Shell mode="live" role="clinician" />
           </RequireRole>
         }
-      />
+      >
+        <Route index element={<Navigate to="access" replace />} />
+        <Route path="access" element={<ClinicianAccessPage />} />
+        <Route path="queries" element={<ClinicianQueriesPage />} />
+        <Route path="request" element={<ClinicianRequestPage />} />
+        <Route path="*" element={<Navigate to="access" replace />} />
+      </Route>
+      {/* Researcher: requests, credits, funding and refunds on chain; terms and exports wait for the gateway. */}
       <Route
         path="/researcher"
         element={
           <RequireRole role="researcher">
-            <WorkspaceNotice
-              title="Researcher workspace"
-              detail="Research requests need the gateway's request API, which is not connected yet. Nothing is shown here instead of inventing results."
-            />
+            <Shell mode="live" role="researcher" />
           </RequireRole>
         }
-      />
+      >
+        <Route index element={<Navigate to="requests" replace />} />
+        <Route path="requests" element={<ResearcherRequestsPage />} />
+        <Route path="new" element={<ResearcherNewRequestPage />} />
+        <Route path="*" element={<Navigate to="requests" replace />} />
+      </Route>
       <Route
         path="/unsupported"
         element={<WorkspaceNotice title="Account not supported" detail="This wallet account has no CareConsent workspace. Sign in with a patient, clinician or researcher account." />}

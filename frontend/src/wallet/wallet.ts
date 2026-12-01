@@ -59,27 +59,43 @@ export function isExpectedChain(chainId: bigint | null): boolean {
 export interface WalletState {
   address: Address | null;
   chainId: bigint | null;
+  /** Every account this site may use (eth_accounts); MetaMask lists its selected account first. */
+  accounts: Address[];
 }
+
+const toAddresses = (list: unknown): Address[] => (Array.isArray(list) ? list.map((a) => getAddress(String(a)) as Address) : []);
 
 /** Reads the current account and chain without opening a MetaMask prompt. */
 export async function readWalletState(): Promise<WalletState> {
   const eth = getInjectedProvider();
-  if (!eth) return { address: null, chainId: null };
-  const accounts = (await eth.request({ method: "eth_accounts" })) as string[];
+  if (!eth) return { address: null, chainId: null, accounts: [] };
+  const accounts = toAddresses(await eth.request({ method: "eth_accounts" }));
   const chainHex = (await eth.request({ method: "eth_chainId" })) as string;
-  return {
-    address: accounts[0] ? (getAddress(accounts[0]) as Address) : null,
-    chainId: BigInt(chainHex),
-  };
+  return { address: accounts[0] ?? null, chainId: BigInt(chainHex), accounts };
 }
 
 /** Opens the MetaMask connection prompt. */
 export async function connectWallet(): Promise<WalletState> {
   const eth = requireProvider();
-  const accounts = (await eth.request({ method: "eth_requestAccounts" })) as string[];
+  const accounts = toAddresses(await eth.request({ method: "eth_requestAccounts" }));
   if (!accounts[0]) throw new WalletError("No account was shared by MetaMask.");
   const chainHex = (await eth.request({ method: "eth_chainId" })) as string;
-  return { address: getAddress(accounts[0]) as Address, chainId: BigInt(chainHex) };
+  return { address: accounts[0], chainId: BigInt(chainHex), accounts };
+}
+
+/**
+ * Opens MetaMask's account picker for this site (wallet_requestPermissions), so the person can pick
+ * a different account without disconnecting. MetaMask lists the permitted accounts "most recently used
+ * first", so the first one is not necessarily the one just picked: with `prefer`, the first permitted
+ * account that matches it is used instead.
+ */
+export async function chooseWalletAccount(prefer?: (account: Address) => boolean): Promise<WalletState> {
+  const eth = requireProvider();
+  await eth.request({ method: "wallet_requestPermissions", params: [{ eth_accounts: {} }] });
+  const accounts = toAddresses(await eth.request({ method: "eth_accounts" }));
+  if (!accounts[0]) throw new WalletError("No account was shared by MetaMask.");
+  const chainHex = (await eth.request({ method: "eth_chainId" })) as string;
+  return { address: (prefer && accounts.find(prefer)) || accounts[0], chainId: BigInt(chainHex), accounts };
 }
 
 /** Asks MetaMask to switch to the expected chain, adding the local Anvil network if needed. */
@@ -104,9 +120,24 @@ export async function switchToExpectedChain(): Promise<void> {
   }
 }
 
-/** ethers provider over MetaMask's connection (reads and signing use the wallet's chain). */
+let cachedProvider: { eth: InjectedProvider; provider: BrowserProvider } | null = null;
+
+/**
+ * ethers provider over MetaMask's connection (reads and signing use the wallet's chain).
+ * One instance is shared, so the chain id is detected once instead of on every read; it is dropped
+ * whenever the wallet's account or chain changes (resetBrowserProvider).
+ */
 export function getBrowserProvider(): BrowserProvider {
-  return new BrowserProvider(requireProvider());
+  const eth = requireProvider();
+  // cacheTimeout -1: a shared provider must not hand back a 250 ms-old "latest" block after a
+  // transaction confirms; the chain id is still detected only once.
+  if (!cachedProvider || cachedProvider.eth !== eth) cachedProvider = { eth, provider: new BrowserProvider(eth, undefined, { cacheTimeout: -1 }) };
+  return cachedProvider.provider;
+}
+
+/** Forget the shared provider (after an account or chain change). */
+export function resetBrowserProvider(): void {
+  cachedProvider = null;
 }
 
 /**
@@ -241,7 +272,9 @@ export function createMockChallengeService(): ChallengeService {
       if (current.chainId !== known.chainId || !isExpectedChain(current.chainId)) {
         throw new WalletError("The network changed during sign-in. Please try again.");
       }
-      if (current.address?.toLowerCase() !== known.address.toLowerCase()) {
+      // The signing account must still be one this site may use. It need not be MetaMask's selected
+      // account: with several accounts connected, the person picks one here and signs with it.
+      if (!current.accounts.some((a) => a.toLowerCase() === known.address.toLowerCase())) {
         throw new WalletError("The MetaMask account changed during sign-in. Please try again.");
       }
       const recovered = verifyMessage(known.message, signature);

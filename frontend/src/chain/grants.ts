@@ -103,14 +103,24 @@ export interface GrantRow {
   status: GrantStatus;
 }
 
-/** All grants created by `owner`, newest first, with their current on-chain status. */
-export async function listGrants(owner: Address): Promise<{ rows: GrantRow[]; chainTime: UnixSeconds }> {
+/** Grants matching a GrantCreated filter, newest first, with their current on-chain status. */
+async function listGrantsBy(owner: Address | null, grantee: Address | null): Promise<{ rows: GrantRow[]; chainTime: UnixSeconds }> {
   const consent = getContract("ConsentManager", getBrowserProvider());
-  const events = await consent.queryFilter(consent.filters.GrantCreated(null, owner));
+  const events = await consent.queryFilter(consent.filters.GrantCreated(null, owner, grantee));
   const ids = events.map((e) => (e as EventLog).args[0] as Bytes32);
   const rows = await Promise.all(ids.map((id) => readGrant(id)));
   rows.sort((a, b) => b.grant.grantedAt - a.grant.grantedAt);
   return { rows, chainTime: await readChainTime() };
+}
+
+/** All grants created by `owner` (the patient's own permissions). */
+export function listGrants(owner: Address): Promise<{ rows: GrantRow[]; chainTime: UnixSeconds }> {
+  return listGrantsBy(owner, null);
+}
+
+/** All grants naming `grantee` as recipient (what a clinician has been given). */
+export function listGrantsReceived(grantee: Address): Promise<{ rows: GrantRow[]; chainTime: UnixSeconds }> {
+  return listGrantsBy(null, grantee);
 }
 
 /** Signs and sends ConsentManager.revokeGrant. Revocation blocks future gateway releases only. */

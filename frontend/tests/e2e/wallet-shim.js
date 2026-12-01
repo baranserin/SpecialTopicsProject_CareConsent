@@ -2,31 +2,66 @@
  * TEST-ONLY wallet. Injected by tests/e2e/run.mjs before the page loads; it is never part of the app.
  *
  * It behaves like an EIP-1193 wallet (window.ethereum) for ONE well-known Anvil dev account (#2, the
- * patient) and forwards every request to the local Anvil node, whose dev accounts are unlocked, so no
- * private key is needed anywhere. The test can set:
- *   window.__wallet.reject   = true  -> the next sign/send is rejected (EIP-1193 error 4001)
- *   window.__wallet.failSend = true  -> sending a transaction fails with a generic JSON-RPC error
+ * patient, unless sessionStorage "shim-account" names another dev account) and forwards every
+ * request to the test Anvil node (window.__SHIM_RPC, set by run.mjs), whose dev accounts are
+ * unlocked, so no private key is needed anywhere. The test can set:
+ *   window.__wallet.reject      = true -> the next sign/send is rejected (EIP-1193 error 4001)
+ *   window.__wallet.failSend    = true -> sending a transaction fails with a generic JSON-RPC error
+ *   window.__wallet.nonceOffset = n    -> transactions use (chain nonce + n), like MetaMask after
+ *                                         the chain was rolled back under it (a nonce gap)
+ *   window.__wallet.nextAccount = addr -> the next wallet_requestPermissions (account picker) picks addr
+ * sessionStorage "shim-permitted" (JSON list) adds accounts the site may also use, like MetaMask after
+ * several accounts were connected once: eth_accounts lists the selected account first, then the others,
+ * and a signature or transaction from a permitted account is made with that account.
+ *   window.__wallet.mostRecentFirst = true -> like real MetaMask: the account picker ADDS the picked
+ *                                         account to the permitted ones and eth_accounts keeps the most
+ *                                         recently used account first, so the picked one is not first
+ *   window.__wallet.select(addr)       -> the person selects addr in the extension (moves it first)
+ *   window.__wallet.permit(list)       -> the site's permitted accounts change in the extension
  */(() => {
-  const RPC = "http://127.0.0.1:8545"; const ACCT = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
-  const L = {}; const w = (window.__wallet = { reject: false, failSend: false, log: [] });
+  const RPC = window.__SHIM_RPC || "http://127.0.0.1:8546";
+  // Account #2 (patient) by default; a test switches account with sessionStorage "shim-account".
+  let ACCT = sessionStorage.getItem("shim-account") || "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
+  const L = {}; const w = (window.__wallet = { reject: false, failSend: false, nonceOffset: 0, nextAccount: null, log: [] });
   const rpc = (method, params) => fetch(RPC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method, params }) })
     .then(r => r.json()).then(j => { if (j.error) { const e = new Error(j.error.message); e.code = j.error.code; e.data = j.error.data; throw e; } return j.result; });
   const rejectErr = () => { const e = new Error("User rejected the request."); e.code = 4001; return e; };
+  const permitted = () => { const extra = JSON.parse(sessionStorage.getItem("shim-permitted") || "[]"); return [ACCT, ...extra.filter(a => a.toLowerCase() !== ACCT.toLowerCase())]; };
+  // MetaMask refuses a request from an account the site is not permitted to use (EIP-1193 4100).
+  const fromOf = (addr) => { if (!addr) return ACCT; if (!permitted().some(a => a.toLowerCase() === String(addr).toLowerCase())) { const e = new Error("The requested account has not been authorized."); e.code = 4100; throw e; } return addr; };
   window.ethereum = {
     isMetaMask: true,
     request: async ({ method, params = [] }) => {
       w.log.push(method);
       const connected = sessionStorage.getItem("shim-connected") === "1";
       switch (method) {
-        case "eth_requestAccounts": sessionStorage.setItem("shim-connected", "1"); return [ACCT];
-        case "eth_accounts": return connected ? [ACCT] : [];
+        case "eth_requestAccounts": sessionStorage.setItem("shim-connected", "1"); return permitted();
+        case "eth_accounts": return connected ? permitted() : [];
         case "wallet_revokePermissions": sessionStorage.removeItem("shim-connected"); (L.accountsChanged || []).forEach(f => f([])); return null;
         case "wallet_switchEthereumChain": case "wallet_addEthereumChain": return null;
-        case "personal_sign": if (w.reject) throw rejectErr(); return rpc("personal_sign", [params[0], params[1]]);
+        case "wallet_requestPermissions":
+          // MetaMask's account picker: the test sets __wallet.nextAccount to the account "picked".
+          if (w.reject) throw rejectErr();
+          sessionStorage.setItem("shim-connected", "1");
+          if (w.nextAccount && w.mostRecentFirst) {
+            const extra = JSON.parse(sessionStorage.getItem("shim-permitted") || "[]");
+            sessionStorage.setItem("shim-permitted", JSON.stringify([...extra, w.nextAccount]));
+            w.nextAccount = null;
+            (L.accountsChanged || []).forEach(f => f(permitted()));
+          } else if (w.nextAccount) {
+            ACCT = w.nextAccount; w.nextAccount = null; sessionStorage.setItem("shim-account", ACCT);
+            (L.accountsChanged || []).forEach(f => f([ACCT]));
+          }
+          return [{ parentCapability: "eth_accounts" }];
+        case "personal_sign": if (w.reject) throw rejectErr(); return rpc("personal_sign", [params[0], fromOf(params[1])]);
         case "eth_sendTransaction":
           if (w.reject) throw rejectErr();
           if (w.failSend) { const e = new Error("Internal JSON-RPC error."); e.code = -32603; throw e; }
-          return rpc(method, [{ ...params[0], from: ACCT }]);
+          if (w.nonceOffset) {
+            const next = parseInt(await rpc("eth_getTransactionCount", [ACCT, "latest"]), 16);
+            return rpc(method, [{ ...params[0], from: ACCT, nonce: "0x" + (next + w.nonceOffset).toString(16) }]);
+          }
+          return rpc(method, [{ ...params[0], from: fromOf(params[0]?.from) }]);
         default: return rpc(method, params);
       }
     },
@@ -34,4 +69,6 @@
     removeListener: (ev, fn) => { L[ev] = (L[ev] || []).filter(f => f !== fn); },
   };
   w.emit = (ev, arg) => (L[ev] || []).forEach(f => f(arg));
+  w.select = (addr) => { ACCT = addr; sessionStorage.setItem("shim-account", addr); w.emit("accountsChanged", permitted()); };
+  w.permit = (list) => { sessionStorage.setItem("shim-permitted", JSON.stringify(list)); if (!list.some(a => a.toLowerCase() === ACCT.toLowerCase())) ACCT = list[0]; w.emit("accountsChanged", permitted()); };
 })();

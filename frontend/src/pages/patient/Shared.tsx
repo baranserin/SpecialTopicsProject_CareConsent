@@ -9,6 +9,7 @@ export function SharedPage() {
   return (
     <>
       <PageHeader
+        sources={["chain"]}
         title="Shared with others"
         description="Everyone who can currently receive your records, and what you ended or let expire."
       />

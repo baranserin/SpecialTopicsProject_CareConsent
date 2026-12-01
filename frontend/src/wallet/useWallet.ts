@@ -7,6 +7,8 @@ import {
   createMockChallengeService,
   describeWalletError,
   devRoleFor,
+  chooseWalletAccount,
+  resetBrowserProvider,
   disconnectWallet,
   gatewayChallengeService,
   getInjectedProvider,
@@ -19,11 +21,14 @@ import {
   type WalletSession,
 } from "./wallet";
 
-export type WalletBusy = "connecting" | "switching" | "signing" | null;
+export type WalletBusy = "connecting" | "choosing" | "switching" | "signing" | null;
 
 export interface UseWallet {
   hasProvider: boolean;
+  /** The account the app signs with: MetaMask's selected one, or another permitted one chosen here. */
   address: Address | null;
+  /** All accounts this site may use (MetaMask's permission). */
+  accounts: Address[];
   chainId: bigint | null;
   onExpectedChain: boolean;
   role: Role;
@@ -31,8 +36,17 @@ export interface UseWallet {
   busy: WalletBusy;
   error: string | null;
   connect: () => Promise<void>;
+  /**
+   * Opens MetaMask's account picker to share a different account (ends any session). With `role`,
+   * a permitted account for that role is used afterwards, whatever order MetaMask lists them in.
+   */
+  chooseAccount: (role?: Role) => Promise<void>;
   switchNetwork: () => Promise<void>;
-  signIn: () => Promise<void>;
+  /**
+   * Signs the challenge. With `account` (one the site is already permitted to use) the app first
+   * switches to it, so choosing a role and signing is one step; the signature must still recover to it.
+   */
+  signIn: (account?: Address) => Promise<void>;
   signOut: () => void;
   /** Forgets the account locally and asks MetaMask to revoke this site's permission. */
   disconnect: () => Promise<void>;
@@ -46,6 +60,7 @@ export interface UseWallet {
 export function useWallet(enabled = true): UseWallet {
   const hasProvider = getInjectedProvider() !== null;
   const [address, setAddress] = useState<Address | null>(null);
+  const [accounts, setAccounts] = useState<Address[]>([]);
   const [chainId, setChainId] = useState<bigint | null>(null);
   const [session, setSession] = useState<WalletSession | null>(null);
   const [busy, setBusy] = useState<WalletBusy>(null);
@@ -54,6 +69,8 @@ export function useWallet(enabled = true): UseWallet {
   // Latest account/chain, so a sign-in that finishes after a MetaMask change is discarded.
   const latest = useRef<{ address: Address | null; chainId: bigint | null }>({ address: null, chainId: null });
   latest.current = { address, chainId };
+  const sessionRef = useRef<WalletSession | null>(null);
+  sessionRef.current = session;
 
   // Restore an existing connection (no prompt) and follow MetaMask account/chain changes.
   // A session is bound to one account and chain, so any change ends it.
@@ -63,16 +80,26 @@ export function useWallet(enabled = true): UseWallet {
     readWalletState()
       .then((s) => {
         setAddress(s.address);
+        setAccounts(s.accounts);
         setChainId(s.chainId);
       })
       .catch(() => undefined);
 
     const onAccounts = (...args: unknown[]) => {
-      const accounts = (args[0] as string[] | undefined) ?? [];
-      setAddress(accounts[0] ? (getAddress(accounts[0]) as Address) : null);
+      resetBrowserProvider();
+      const list = ((args[0] as string[] | undefined) ?? []).map((a) => getAddress(a) as Address);
+      setAccounts(list);
+      // MetaMask also emits accountsChanged when it only reorders the permitted accounts ("most
+      // recently used first"). A signed-in session stays while its account is still permitted;
+      // when that account is no longer permitted the session ends. Before sign-in the page follows
+      // the account MetaMask lists first.
+      const signedIn = sessionRef.current?.address.toLowerCase();
+      if (signedIn && list.some((a) => a.toLowerCase() === signedIn)) return;
+      setAddress(list[0] ?? null);
       setSession(null);
     };
     const onChain = (...args: unknown[]) => {
+      resetBrowserProvider();
       setChainId(BigInt(args[0] as string));
       setSession(null);
     };
@@ -108,7 +135,22 @@ export function useWallet(enabled = true): UseWallet {
     () =>
       run("connecting", async () => {
         const s = await connectWallet();
+        resetBrowserProvider();
         setAddress(s.address);
+        setAccounts(s.accounts);
+        setChainId(s.chainId);
+      }),
+    [run],
+  );
+
+  const chooseAccount = useCallback(
+    (wanted?: Role) =>
+      run("choosing", async () => {
+        setSession(null);
+        const s = await chooseWalletAccount(wanted ? (a) => devRoleFor(a) === wanted : undefined);
+        resetBrowserProvider();
+        setAddress(s.address);
+        setAccounts(s.accounts);
         setChainId(s.chainId);
       }),
     [run],
@@ -118,6 +160,7 @@ export function useWallet(enabled = true): UseWallet {
     () =>
       run("switching", async () => {
         await switchToExpectedChain();
+        resetBrowserProvider();
         const s = await readWalletState();
         setChainId(s.chainId);
       }),
@@ -125,17 +168,26 @@ export function useWallet(enabled = true): UseWallet {
   );
 
   const signIn = useCallback(
-    () =>
+    (account?: Address) =>
       run("signing", async () => {
-        if (!address || chainId === null) throw new WalletError("Connect MetaMask before signing in.");
-        const result = await signInWithWallet(service.current, address, chainId);
+        let signer = address;
+        if (account && account.toLowerCase() !== address?.toLowerCase()) {
+          if (!accounts.some((a) => a.toLowerCase() === account.toLowerCase())) throw new WalletError("That account is not connected to this site in MetaMask.");
+          resetBrowserProvider();
+          setSession(null);
+          setAddress(account);
+          latest.current = { address: account, chainId };
+          signer = account;
+        }
+        if (!signer || chainId === null) throw new WalletError("Connect MetaMask before signing in.");
+        const result = await signInWithWallet(service.current, signer, chainId);
         const now = latest.current;
         if (now.address?.toLowerCase() !== result.address.toLowerCase() || now.chainId !== result.chainId) {
           throw new WalletError("The MetaMask account or network changed during sign-in. Please try again.");
         }
         setSession(result);
       }),
-    [run, address, chainId],
+    [run, address, accounts, chainId],
   );
 
   const signOut = useCallback(() => setSession(null), []);
@@ -143,7 +195,9 @@ export function useWallet(enabled = true): UseWallet {
   const disconnect = useCallback(async () => {
     setSession(null);
     setAddress(null);
+    setAccounts([]);
     setError(null);
+    resetBrowserProvider();
     await disconnectWallet();
   }, []);
   const clearError = useCallback(() => setError(null), []);
@@ -153,6 +207,7 @@ export function useWallet(enabled = true): UseWallet {
   return {
     hasProvider,
     address,
+    accounts,
     chainId,
     onExpectedChain: isExpectedChain(chainId),
     role,
@@ -160,6 +215,7 @@ export function useWallet(enabled = true): UseWallet {
     busy,
     error,
     connect,
+    chooseAccount,
     switchNetwork,
     signIn,
     signOut,

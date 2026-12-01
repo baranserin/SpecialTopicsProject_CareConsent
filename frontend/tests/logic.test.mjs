@@ -25,12 +25,21 @@ globalThis.localStorage = {
   removeItem: (k) => void store.delete(k),
 };
 
-let receipts, models, memory, dir;
+let receipts, models, memory, roles, view, queries, health, rview, dir;
 before(async () => {
   dir = mkdtempSync(join(tmpdir(), "careconsent-logic-"));
   await build({
     absWorkingDir: root,
-    entryPoints: { receipts: "src/chain/receipts.ts", models: "src/types/models.ts", memory: "src/chain/grantMemory.ts" },
+    entryPoints: {
+      receipts: "src/chain/receipts.ts",
+      models: "src/types/models.ts",
+      memory: "src/chain/grantMemory.ts",
+      roles: "src/app/roleRoutes.ts",
+      view: "src/chain/grantView.ts",
+      queries: "src/api/clinicalQueries.ts",
+      health: "src/chain/txHealth.ts",
+      rview: "src/chain/researchView.ts",
+    },
     bundle: true,
     platform: "node",
     format: "esm",
@@ -39,7 +48,9 @@ before(async () => {
     logLevel: "silent",
   });
   const load = (name) => import(pathToFileURL(join(dir, `${name}.mjs`)).href);
-  [receipts, models, memory] = await Promise.all([load("receipts"), load("models"), load("memory")]);
+  [receipts, models, memory, roles, view, queries, health, rview] = await Promise.all(
+    ["receipts", "models", "memory", "roles", "view", "queries", "health", "rview"].map(load),
+  );
 });
 after(() => dir && rmSync(dir, { recursive: true, force: true }));
 
@@ -109,4 +120,173 @@ test("grant memory only shows a version list that matches the chain", async (t) 
     assert.equal(memory.recallGrant(h(22), PATIENT, h(999)), null);
   });
   await t.test("returns null for an unknown grant", () => assert.equal(memory.recallGrant(h(23), PATIENT, scope()), null));
+});
+
+test("role-based routing", async (t) => {
+  await t.test("each role has its own home", () => {
+    assert.equal(roles.roleHome("patient"), "/patient/overview");
+    assert.equal(roles.roleHome("clinician"), "/clinician/access");
+    assert.equal(roles.roleHome("gateway"), "/unsupported");
+    assert.equal(roles.roleHome("unknown"), "/unsupported");
+  });
+  await t.test("a page asked for before sign-in is kept inside the own workspace", () => {
+    assert.equal(roles.landingAfterSignIn("clinician", "/clinician/queries"), "/clinician/queries");
+    assert.equal(roles.landingAfterSignIn("patient", "/patient/shared"), "/patient/shared");
+  });
+  await t.test("another role's page, the demo or a strange value falls back to the home", () => {
+    assert.equal(roles.landingAfterSignIn("clinician", "/patient/records"), "/clinician/access");
+    assert.equal(roles.landingAfterSignIn("patient", "/clinician/access"), "/patient/overview");
+    assert.equal(roles.landingAfterSignIn("clinician", "/demo/patient/overview"), "/clinician/access");
+    assert.equal(roles.landingAfterSignIn("clinician", "/clinicianx/access"), "/clinician/access");
+    assert.equal(roles.landingAfterSignIn("clinician", "//evil.example/clinician/"), "/clinician/access");
+    assert.equal(roles.landingAfterSignIn("clinician", undefined), "/clinician/access");
+    assert.equal(roles.landingAfterSignIn("unknown", "/clinician/access"), "/unsupported");
+  });
+});
+
+test("clinician permission view", async (t) => {
+  const g = (id, expiresAt, revoked = false) => ({
+    grant: { grantId: h(id), owner: PATIENT, grantee: OTHER, purpose: 1, scopeCommitment: h(6), grantedAt: 0, expiresAt, revoked, revokedAt: revoked ? 50 : 0 },
+  });
+  const now = 1000;
+  const rows = [g(1, 5000), g(2, 1200), g(3, 900), g(4, 5000, true), g(5, 1000)].map((r) => ({ ...r, status: models.grantStatusAt(r.grant, now) }));
+  await t.test("groups rows by on-chain status, with expiry exactly at chain time counted as expired", () => {
+    const grp = view.groupByStatus(rows);
+    assert.deepEqual(grp.active.map((r) => r.grant.grantId), [h(1), h(2)]);
+    assert.deepEqual(grp.expired.map((r) => r.grant.grantId), [h(3), h(5)]);
+    assert.deepEqual(grp.revoked.map((r) => r.grant.grantId), [h(4)]);
+  });
+  await t.test("ending soon lists only active permissions inside the window, soonest first", () => {
+    assert.deepEqual(view.endingSoon(rows, now, 300).map((r) => r.grant.grantId), [h(2)]);
+    assert.deepEqual(view.endingSoon(rows, now, 10000).map((r) => r.grant.grantId), [h(2), h(1)]);
+  });
+  await t.test("time left is worded from chain time", () => {
+    assert.equal(view.timeLeft(now + 3 * 86400 + 5, now), "Ends in 3 days");
+    assert.equal(view.timeLeft(now + 47 * 3600, now), "Ends in 47 hours");
+    assert.equal(view.timeLeft(now + 3600, now), "Ends in 1 hour");
+    assert.equal(view.timeLeft(now + 90, now), "Ends in 1 minute");
+    assert.equal(view.timeLeft(now + 30, now), "Ends in under a minute");
+    assert.equal(view.timeLeft(now, now), "Ended");
+  });
+});
+
+test("clinical query templates", async (t) => {
+  await t.test("exactly the five reviewed templates T1 to T5, and running them is not connected yet", () => {
+    assert.deepEqual(queries.CLINICAL_TEMPLATES.map((q) => q.id), ["T1", "T2", "T3", "T4", "T5"]);
+    assert.equal(queries.QUERY_SERVICE_CONNECTED, false);
+  });
+  await t.test("interval templates are T1, T4 and T5", () => {
+    assert.deepEqual(queries.CLINICAL_TEMPLATES.filter((q) => q.usesInterval).map((q) => q.id), ["T1", "T4", "T5"]);
+  });
+  await t.test("the evaluation window matches the semantic fixtures: [2025-12-01, 2026-12-01) UTC", () => {
+    const at = Date.UTC(2026, 11, 1, 9, 30) / 1000;
+    const w = queries.evaluationWindow(at);
+    assert.equal(new Date(w.start * 1000).toISOString(), "2025-12-01T00:00:00.000Z");
+    assert.equal(new Date(w.end * 1000).toISOString(), "2026-12-01T00:00:00.000Z");
+  });
+});
+
+test("why a sent transaction is not confirmed", async (t) => {
+  const base = { txNonce: 0, latestNonce: 0, pendingNonce: 1, mined: false, elapsedMs: 2000 };
+  await t.test("a normal pending transaction is just waiting", () => assert.deepEqual(health.judgePending(base), { kind: "waiting" }));
+  await t.test("a mined transaction is left to the receipt", () => assert.deepEqual(health.judgePending({ ...base, mined: true, elapsedMs: 999999 }), { kind: "waiting" }));
+  await t.test("nonce 7 on a chain expecting 0 is a nonce gap (the case seen after a chain rollback)", () => {
+    assert.deepEqual(health.judgePending({ ...base, txNonce: 7, latestNonce: 0, pendingNonce: 0 }), { kind: "nonce-gap", expected: 0 });
+  });
+  await t.test("a higher nonce that the node can still execute next is not a gap", () => {
+    assert.deepEqual(health.judgePending({ ...base, txNonce: 1, latestNonce: 0, pendingNonce: 2 }), { kind: "waiting" });
+  });
+  await t.test("a nonce already used on chain without a receipt means it was replaced", () => {
+    assert.deepEqual(health.judgePending({ ...base, txNonce: 2, latestNonce: 3, pendingNonce: 3 }), { kind: "replaced" });
+  });
+  await t.test("long waits become slow, then time out", () => {
+    assert.equal(health.judgePending({ ...base, elapsedMs: health.SLOW_AFTER_MS }).kind, "slow");
+    assert.equal(health.judgePending({ ...base, elapsedMs: health.GIVE_UP_AFTER_MS }).kind, "timeout");
+  });
+  await t.test("an unreachable chain is reported, and times out after the limit", () => {
+    assert.equal(health.judgePending({ ...base, latestNonce: null, pendingNonce: null }).kind, "unreachable");
+    assert.equal(health.judgePending({ ...base, latestNonce: null, pendingNonce: null, elapsedMs: health.GIVE_UP_AFTER_MS }).kind, "timeout");
+  });
+  await t.test("the nonce-gap message names both numbers, says nothing changed and how to fix it", () => {
+    const m = health.stuckMessage({ kind: "nonce-gap", expected: 0 }, 7);
+    assert.match(m, /numbered this transaction 7, but the chain expects number 0/);
+    assert.match(m, /Nothing was changed/);
+    assert.match(m, /Clear activity tab data/);
+    assert.match(m, /Settings › Developer tools › Delete activity and nonce data/);
+    assert.match(m, /first select this account/);
+  });
+  await t.test("the timeout message warns that it may still be confirmed", () => {
+    assert.match(health.stuckMessage({ kind: "timeout" }, 0), /may still be confirmed later/);
+  });
+});
+
+test("researcher ledger and form rules", async (t) => {
+  const S = models.RequestStatus;
+  const rows = [
+    { status: S.Funded, fee: 40n }, { status: S.Funded, fee: 10n }, { status: S.Expired, fee: 25n },
+    { status: S.Settled, fee: 30n }, { status: S.Refused, fee: 5n }, { status: S.Refunded, fee: 7n },
+  ];
+  await t.test("the ledger splits credits into waiting, refundable, paid and returned", () => {
+    const l = rview.summarizeLedger(rows);
+    assert.deepEqual(l.waiting, { count: 2, credits: 50n });
+    assert.deepEqual(l.refundable, { count: 1, credits: 25n });
+    assert.deepEqual(l.settled, { count: 1, credits: 30n });
+    assert.deepEqual(l.returned, { count: 2, credits: 12n });
+  });
+  await t.test("only an expired, still funded request can be refunded", () => {
+    assert.equal(rview.canRefund(S.Expired), true);
+    for (const s of [S.Funded, S.Settled, S.Refused, S.Refunded, S.NotFound]) assert.equal(rview.canRefund(s), false);
+  });
+  await t.test("the fee is a whole number of credits between 1 and the balance", () => {
+    assert.deepEqual(rview.parseFee(" 40 ", 100n), { ok: true, value: 40n });
+    assert.deepEqual(rview.parseFee("100", 100n), { ok: true, value: 100n });
+    assert.match(rview.parseFee("", 100n).error, /Enter a fee/);
+    assert.match(rview.parseFee("1.5", 100n).error, /whole number/);
+    assert.match(rview.parseFee("-3", 100n).error, /whole number/);
+    assert.match(rview.parseFee("0", 100n).error, /at least 1/);
+    assert.match(rview.parseFee("101", 100n).error, /higher than your balance of 100/);
+  });
+  await t.test("the patient is a valid address other than the researcher", () => {
+    const r = rview.parsePatient(PATIENT.toLowerCase(), OTHER);
+    assert.equal(r.ok, true);
+    assert.equal(r.value, PATIENT);
+    assert.match(rview.parsePatient("", OTHER).error, /Enter the patient/);
+    assert.match(rview.parsePatient("0x1234", OTHER).error, /not a valid wallet address/);
+    assert.match(rview.parsePatient(OTHER, OTHER).error, /your own/);
+  });
+  await t.test("the researcher lands on Research requests and keeps deep links in the own workspace", () => {
+    assert.equal(roles.roleHome("researcher"), "/researcher/requests");
+    assert.equal(roles.landingAfterSignIn("researcher", "/researcher/new"), "/researcher/new");
+    assert.equal(roles.landingAfterSignIn("researcher", "/clinician/access"), "/researcher/requests");
+  });
+});
+
+test("synthetic record versions for a research request are development-only", async (t) => {
+  // The real source, built once per environment: synthetic setup on Anvil, gateway mode, another chain.
+  const variant = async (name, env) => {
+    const out = mkdtempSync(join(tmpdir(), `careconsent-synth-${name}-`));
+    await build({
+      absWorkingDir: root,
+      entryPoints: { research: "src/chain/research.ts" },
+      bundle: true,
+      platform: "node",
+      format: "esm",
+      outdir: out,
+      outExtension: { ".js": ".mjs" },
+      define: { "import.meta.env": JSON.stringify(env) },
+      logLevel: "silent",
+    });
+    return import(pathToFileURL(join(out, "research.mjs")).href);
+  };
+  const dev = await variant("dev", { VITE_USE_MOCK: "true" });
+  const gateway = await variant("gateway", { VITE_USE_MOCK: "false" });
+  const otherChain = await variant("chain", { VITE_USE_MOCK: "true", VITE_CHAIN_ID: "11155111" });
+  await t.test("offered for P01 in the synthetic setup on the local Anvil chain, as identifiers only", () => {
+    const list = dev.syntheticVersionsFor(PATIENT);
+    assert.ok(list.length > 0);
+    for (const v of list) assert.deepEqual(Object.keys(v).sort(), ["registeredAt", "retired", "superseded", "versionId"]);
+  });
+  await t.test("never for another patient", () => assert.deepEqual(dev.syntheticVersionsFor(OTHER), []));
+  await t.test("never with the gateway connected (VITE_USE_MOCK=false)", () => assert.deepEqual(gateway.syntheticVersionsFor(PATIENT), []));
+  await t.test("never on a chain other than the local Anvil chain", () => assert.deepEqual(otherChain.syntheticVersionsFor(PATIENT), []));
 });
