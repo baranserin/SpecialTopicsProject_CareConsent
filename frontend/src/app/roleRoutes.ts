@@ -20,7 +20,7 @@ export function roleHome(role: Role): string {
     case "clinician":
       return "/clinician/access";
     case "researcher":
-      return "/researcher";
+      return "/researcher/requests";
     default:
       return "/unsupported";
   }

@@ -33,6 +33,8 @@ function demoRow(): ResearchRequestRow {
     fundedAt: 1_795_000_000,
     expiresAt: 1_795_000_000 + 14 * 24 * 3600,
     status: RequestStatus.Funded,
+    settledReleaseId: ("0x" + "0".repeat(64)) as Bytes32,
+    settledAt: 0,
   };
 }
 

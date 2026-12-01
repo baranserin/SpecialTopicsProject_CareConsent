@@ -13,7 +13,7 @@ export interface NavGroup {
 }
 
 /** Roles that have a workspace with its own navigation. */
-export type WorkspaceRole = "patient" | "clinician";
+export type WorkspaceRole = "patient" | "clinician" | "researcher";
 
 /** Patient workspace navigation (the same routes serve the live workspace and the demo). */
 export const PATIENT_NAV: NavGroup[] = [
@@ -49,9 +49,21 @@ export const CLINICIAN_NAV: NavGroup[] = [
   },
 ];
 
+/** Researcher workspace navigation (docs/design/frontend-screen-flow.md, R1 and R2). */
+export const RESEARCHER_NAV: NavGroup[] = [
+  {
+    label: "Workspace",
+    items: [
+      { to: "requests", label: "Research requests", icon: "researcher" },
+      { to: "new", label: "New request", icon: "requests" },
+    ],
+  },
+];
+
 export const WORKSPACE: Record<WorkspaceRole, { label: string; icon: IconName; nav: NavGroup[] }> = {
   patient: { label: "Patient workspace", icon: "user", nav: PATIENT_NAV },
   clinician: { label: "Clinician workspace", icon: "clinician", nav: CLINICIAN_NAV },
+  researcher: { label: "Researcher workspace", icon: "researcher", nav: RESEARCHER_NAV },
 };
 
 /** First page of a workspace: where its logo link and its index route lead. */
