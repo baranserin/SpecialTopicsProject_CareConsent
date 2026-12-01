@@ -85,15 +85,17 @@ export async function connectWallet(): Promise<WalletState> {
 
 /**
  * Opens MetaMask's account picker for this site (wallet_requestPermissions), so the person can pick
- * a different account without disconnecting. Returns the account MetaMask now shares.
+ * a different account without disconnecting. MetaMask lists the permitted accounts "most recently used
+ * first", so the first one is not necessarily the one just picked: with `prefer`, the first permitted
+ * account that matches it is used instead.
  */
-export async function chooseWalletAccount(): Promise<WalletState> {
+export async function chooseWalletAccount(prefer?: (account: Address) => boolean): Promise<WalletState> {
   const eth = requireProvider();
   await eth.request({ method: "wallet_requestPermissions", params: [{ eth_accounts: {} }] });
   const accounts = toAddresses(await eth.request({ method: "eth_accounts" }));
   if (!accounts[0]) throw new WalletError("No account was shared by MetaMask.");
   const chainHex = (await eth.request({ method: "eth_chainId" })) as string;
-  return { address: accounts[0], chainId: BigInt(chainHex), accounts };
+  return { address: (prefer && accounts.find(prefer)) || accounts[0], chainId: BigInt(chainHex), accounts };
 }
 
 /** Asks MetaMask to switch to the expected chain, adding the local Anvil network if needed. */

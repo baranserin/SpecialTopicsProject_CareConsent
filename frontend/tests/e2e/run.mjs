@@ -803,6 +803,29 @@ async function main() {
       const acctText = (await text(".account-btn")).replace(/\s+/g, " ");
       check(`${role} then signs the challenge with that account and opens the ${role.toLowerCase()} workspace`, opened && path.startsWith(home) && acctText.toLowerCase().includes(acct.slice(0, 6).toLowerCase()), `${path} | ${acctText}`);
     }
+
+    // ---------------------------------------------------------------- real MetaMask account order
+    // MetaMask lists permitted accounts "most recently used first": after the picker adds the
+    // clinician account, the patient account can still be listed first.
+    await signOut();
+    await ev(`sessionStorage.setItem("shim-account", ${JSON.stringify(PATIENT)}); sessionStorage.setItem("shim-permitted", "[]")`);
+    await go(APP_URL + "/login");
+    await waitFor("/Continue as Patient/.test(document.querySelector('.login-cta')?.textContent || '') && !document.querySelector('.login-cta').disabled", 6000);
+    await ev("window.__wallet.mostRecentFirst = true");
+    await click(".role-card", "Clinician"); await sleep(250);
+    check("with only the patient account connected, choosing Clinician opens MetaMask's picker and says to keep the other accounts ticked", (await text(".login-cta")).trim() === "Switch to a clinician account" && /keep your other CareConsent accounts ticked/.test(await text(".login-mismatch")));
+    await ev(`window.__wallet.nextAccount = ${JSON.stringify(CLINICIAN)}`);
+    await click(".login-cta", "Switch to a clinician account");
+    await waitFor("/Continue as Clinician/.test(document.querySelector('.login-cta')?.textContent || '') && !document.querySelector('.login-cta').disabled", 6000);
+    const order = await ev("window.ethereum.request({ method: 'eth_accounts' })");
+    check("after the picker adds the clinician account, the app uses it although MetaMask still lists the patient first", order[0].toLowerCase() === PATIENT.toLowerCase() && (await text(".login-cta")).trim() === "Continue as Clinician", JSON.stringify(order));
+    await click(".login-cta", "Continue as Clinician");
+    check("the clinician signs in with the clinician account", (await waitFor("!!document.querySelector('.sidebar')", 10000)) && (await text(".account-btn")).includes(CLINICIAN.slice(0, 6)));
+    await ev(`window.__wallet.select(${JSON.stringify(PATIENT)})`); await sleep(600);
+    check("MetaMask reordering its accounts (another account selected) does not end a session whose account is still connected", (await ev("!!document.querySelector('.sidebar')")) === true && (await text(".account-btn")).includes(CLINICIAN.slice(0, 6)));
+    await ev(`window.__wallet.permit([${JSON.stringify(PATIENT)}])`); await sleep(800);
+    check("removing the signed-in account's permission in MetaMask ends the session", (await ev("location.pathname")) === "/login", await ev("location.pathname"));
+    await ev("window.__wallet.mostRecentFirst = false");
     await ev('sessionStorage.removeItem("shim-account"); sessionStorage.removeItem("shim-permitted")');
   } catch (e) {
     check("end-to-end run completed without an unexpected error", false, e.message);

@@ -88,7 +88,7 @@ export function LoginPage() {
   else if (mismatch)
     cta = {
       label: busy === "choosing" ? "Choose the account in MetaMask…" : `Switch to a ${label.toLowerCase()} account`,
-      onClick: () => void wallet.chooseAccount(),
+      onClick: () => void wallet.chooseAccount(selected),
       disabled: busy !== null,
       tone: "switch",
     };
@@ -194,7 +194,7 @@ export function LoginPage() {
                       This account opens the <strong>{ROLE_LABEL[walletRole]}</strong> workspace.{" "}
                       {permittedForRole
                         ? `Your ${label.toLowerCase()} account is already connected to this site; use it to continue as ${label}.`
-                        : `Choose your ${label.toLowerCase()} account in MetaMask to continue as ${label}.`}
+                        : `Choose your ${label.toLowerCase()} account in MetaMask to continue as ${label}; keep your other CareConsent accounts ticked to switch back without MetaMask.`}
                     </>
                   ) : (
                     <>This account has no CareConsent role. Choose a {label.toLowerCase()} account in MetaMask.</>

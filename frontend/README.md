@@ -124,8 +124,13 @@ The ABIs are imported directly from `contracts/abi/`; regenerate them there, not
    accounts to the site once (MetaMask › Connected sites, or tick all three in the picker). Then
    choosing a role on the sign-in page offers "Use your … account": the app switches to that
    connected account without a MetaMask prompt, and the person still signs the challenge with it.
-   Switching the active account in MetaMask also updates the page. If the role's account is not
-   connected, "Switch to a … account" opens MetaMask's own account picker (`wallet_requestPermissions`).
+   Before sign-in the page follows the account MetaMask lists first; a signed-in session stays while
+   its account is still connected. If the role's account is not connected, "Switch to a … account"
+   opens MetaMask's own account picker (`wallet_requestPermissions`): keep the other accounts ticked
+   there. MetaMask lists connected accounts "most recently used first", so the app picks the account
+   for the chosen role from the list rather than taking the first one.
+   **Sign out** keeps the connections; **Disconnect** revokes the site's permission for all accounts
+   (`wallet_revokePermissions`), after which they must be connected again.
    **Anvil log noise:** while MetaMask shows a transaction to a CareConsent contract it probes the
    address for token metadata (`symbol()` 0x95d89b41, `decimals()`, `balanceOf()`,
    `supportsInterface()`). The contracts have no such functions, so Anvil prints reverted `eth_call`s

@@ -13,6 +13,11 @@
  * sessionStorage "shim-permitted" (JSON list) adds accounts the site may also use, like MetaMask after
  * several accounts were connected once: eth_accounts lists the selected account first, then the others,
  * and a signature or transaction from a permitted account is made with that account.
+ *   window.__wallet.mostRecentFirst = true -> like real MetaMask: the account picker ADDS the picked
+ *                                         account to the permitted ones and eth_accounts keeps the most
+ *                                         recently used account first, so the picked one is not first
+ *   window.__wallet.select(addr)       -> the person selects addr in the extension (moves it first)
+ *   window.__wallet.permit(list)       -> the site's permitted accounts change in the extension
  */(() => {
   const RPC = window.__SHIM_RPC || "http://127.0.0.1:8546";
   // Account #2 (patient) by default; a test switches account with sessionStorage "shim-account".
@@ -38,7 +43,12 @@
           // MetaMask's account picker: the test sets __wallet.nextAccount to the account "picked".
           if (w.reject) throw rejectErr();
           sessionStorage.setItem("shim-connected", "1");
-          if (w.nextAccount) {
+          if (w.nextAccount && w.mostRecentFirst) {
+            const extra = JSON.parse(sessionStorage.getItem("shim-permitted") || "[]");
+            sessionStorage.setItem("shim-permitted", JSON.stringify([...extra, w.nextAccount]));
+            w.nextAccount = null;
+            (L.accountsChanged || []).forEach(f => f(permitted()));
+          } else if (w.nextAccount) {
             ACCT = w.nextAccount; w.nextAccount = null; sessionStorage.setItem("shim-account", ACCT);
             (L.accountsChanged || []).forEach(f => f([ACCT]));
           }
@@ -59,4 +69,6 @@
     removeListener: (ev, fn) => { L[ev] = (L[ev] || []).filter(f => f !== fn); },
   };
   w.emit = (ev, arg) => (L[ev] || []).forEach(f => f(arg));
+  w.select = (addr) => { ACCT = addr; sessionStorage.setItem("shim-account", addr); w.emit("accountsChanged", permitted()); };
+  w.permit = (list) => { sessionStorage.setItem("shim-permitted", JSON.stringify(list)); if (!list.some(a => a.toLowerCase() === ACCT.toLowerCase())) ACCT = list[0]; w.emit("accountsChanged", permitted()); };
 })();

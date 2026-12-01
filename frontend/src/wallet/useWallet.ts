@@ -36,8 +36,11 @@ export interface UseWallet {
   busy: WalletBusy;
   error: string | null;
   connect: () => Promise<void>;
-  /** Opens MetaMask's account picker to share a different account (ends any session). */
-  chooseAccount: () => Promise<void>;
+  /**
+   * Opens MetaMask's account picker to share a different account (ends any session). With `role`,
+   * a permitted account for that role is used afterwards, whatever order MetaMask lists them in.
+   */
+  chooseAccount: (role?: Role) => Promise<void>;
   /**
    * Use another account the site is already permitted to use, without a MetaMask prompt. Only an
    * account from `accounts` is accepted; the session ends and the next sign-in signs with it.
@@ -67,6 +70,8 @@ export function useWallet(enabled = true): UseWallet {
   // Latest account/chain, so a sign-in that finishes after a MetaMask change is discarded.
   const latest = useRef<{ address: Address | null; chainId: bigint | null }>({ address: null, chainId: null });
   latest.current = { address, chainId };
+  const sessionRef = useRef<WalletSession | null>(null);
+  sessionRef.current = session;
 
   // Restore an existing connection (no prompt) and follow MetaMask account/chain changes.
   // A session is bound to one account and chain, so any change ends it.
@@ -84,8 +89,13 @@ export function useWallet(enabled = true): UseWallet {
     const onAccounts = (...args: unknown[]) => {
       resetBrowserProvider();
       const list = ((args[0] as string[] | undefined) ?? []).map((a) => getAddress(a) as Address);
-      // A change made in MetaMask (selected account, permissions) is followed and ends the session.
       setAccounts(list);
+      // MetaMask also emits accountsChanged when it only reorders the permitted accounts ("most
+      // recently used first"). A signed-in session stays while its account is still permitted;
+      // when that account is no longer permitted the session ends. Before sign-in the page follows
+      // the account MetaMask lists first.
+      const signedIn = sessionRef.current?.address.toLowerCase();
+      if (signedIn && list.some((a) => a.toLowerCase() === signedIn)) return;
       setAddress(list[0] ?? null);
       setSession(null);
     };
@@ -135,10 +145,10 @@ export function useWallet(enabled = true): UseWallet {
   );
 
   const chooseAccount = useCallback(
-    () =>
+    (wanted?: Role) =>
       run("choosing", async () => {
         setSession(null);
-        const s = await chooseWalletAccount();
+        const s = await chooseWalletAccount(wanted ? (a) => devRoleFor(a) === wanted : undefined);
         resetBrowserProvider();
         setAddress(s.address);
         setAccounts(s.accounts);
