@@ -1,5 +1,5 @@
 /**
- * End-to-end checks for the patient pages against a REAL local chain.
+ * End-to-end checks for the patient and clinician pages against a REAL local chain.
  *
  * It drives a headless Chromium browser (Edge or Chrome) over the DevTools protocol, injects the
  * test-only wallet in ./wallet-shim.js and talks to a running Anvil node, so grants, revocations and
@@ -392,6 +392,117 @@ async function main() {
       await ev("[...document.querySelectorAll('.sharebar .btn')].find(b=>b.textContent.includes('Clear')).click()");
     }
     await send("Emulation.clearDeviceMetricsOverride");
+
+    // ---------------------------------------------------------------- accessibility basics (patient)
+    // A light structural audit (no axe-core dependency): one h1, named controls, labelled fields,
+    // images with alt text, aria-current on the open page, no duplicate ids, a skip link.
+    const a11y = async () => JSON.parse(await ev(`(()=>{const p=[];const vis=e=>e.getClientRects().length>0;
+      const h1=document.querySelectorAll("main h1").length; if(h1!==1)p.push("h1 count "+h1);
+      for(const el of document.querySelectorAll("button, a[href], [role=button]")){ if(!vis(el))continue;
+        const name=(el.getAttribute("aria-label")||el.textContent||el.getAttribute("title")||"").trim(); if(!name)p.push("unnamed "+el.tagName+"."+el.className);}
+      for(const el of document.querySelectorAll("input:not([type=hidden]), select, textarea")){ if(!vis(el))continue;
+        const ok=el.getAttribute("aria-label")||el.getAttribute("aria-labelledby")||el.closest("label")||(el.id&&document.querySelector('label[for="'+el.id+'"]')); if(!ok)p.push("unlabelled "+el.tagName+"#"+el.id);}
+      for(const img of document.querySelectorAll("img")) if(!img.hasAttribute("alt"))p.push("img without alt");
+      if(!document.querySelector(".sidebar .nav-link[aria-current=page]"))p.push("no aria-current");
+      const ids=[...document.querySelectorAll("[id]")].map(e=>e.id); const dup=ids.filter((x,i)=>ids.indexOf(x)!==i); if(dup.length)p.push("duplicate ids "+dup.join(","));
+      if(!document.querySelector("a.skip-link[href='#main']"))p.push("no skip link");
+      return JSON.stringify(p);})()`));
+    for (const v of ["Overview", "My records", "Requests", "Shared with others", "Activity"]) {
+      await nav(v); await sleep(700);
+      const problems = await a11y();
+      check(`a11y: '${v}' has one h1, named controls, labelled fields and the current page marked`, problems.length === 0, problems.slice(0, 3).join("; "));
+    }
+
+    // ---------------------------------------------------------------- clinician workspace (chain only)
+    await ev("document.querySelector('.account-btn').click()"); await sleep(200);
+    await ev("[...document.querySelectorAll('.account-pop .menu-item')].find(b=>b.textContent.includes('Sign out')).click()"); await sleep(500);
+    await ev(`sessionStorage.setItem("shim-account", ${JSON.stringify(CLINICIAN)})`);
+    await go(APP_URL + "/clinician/queries");
+    check("a clinician link before sign-in leads to the sign-in page", (await ev("location.pathname")) === "/login");
+    check("clinician signs in", await signIn());
+    await sleep(800);
+    check("after sign-in the clinician returns to the page they asked for", (await ev("location.pathname")) === "/clinician/queries");
+    check("the sidebar is the clinician workspace with its own pages", /Clinician workspace/.test(await text(".workspace-label")) &&
+      (await ev("[...document.querySelectorAll('.sidebar .nav-link')].map(a=>a.textContent.trim()).join('|')")) === "Patient access|Clinical queries|Request access");
+    // In-app navigation (no reload, the session stays) to a patient page and to the patient demo.
+    const pushPath = (path) => ev(`history.pushState({}, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate"));`);
+    await pushPath("/patient/records"); await sleep(600);
+    check("a signed-in clinician opening a patient page is sent to the clinician workspace", (await ev("location.pathname")) === "/clinician/access", await ev("location.pathname"));
+    check("the patient records were never rendered for the clinician", (await ev("!document.querySelector('.record-item')")) === true);
+    await waitFor("!!document.querySelector('.perm-table, .state-empty')", 10000);
+    await waitFor("document.querySelectorAll('.stat-card .skeleton').length === 0");
+
+    const filterCount = (label) => ev(`parseInt([...document.querySelectorAll('.filters button')].find(b=>b.textContent.startsWith(${JSON.stringify(label)}))?.querySelector('.count').textContent ?? '-1', 10)`);
+    const cBase = { active: await stat("Active permissions"), expired: await stat("Expired"), revoked: await stat("Revoked") };
+    console.log(`  clinician baseline active/expired/revoked: ${JSON.stringify(cBase)}`);
+    check("clinician summary cards are all labelled as chain data", (await ev("document.querySelectorAll('.stat-card .source-chain').length")) === 4);
+    check("the cards and the filter counts agree", (await filterCount("Active")) === cBase.active && (await filterCount("Expired")) === cBase.expired && (await filterCount("Revoked")) === cBase.revoked);
+    check("permissions that ended earlier in this run show as Expired", cBase.expired >= 1, `expired ${cBase.expired}`);
+
+    const now = Number(cast("block", "latest", "-f", "timestamp", "--rpc-url", RPC_URL));
+    castAs(PATIENT, CM, "grantAccess(bytes32,address,uint8,bytes32,uint64)", hex(0xc1a1), CLINICIAN, "1", hex(0x5c01), String(now + 30 * 86400 + 600));
+    castAs(PATIENT, CM, "grantAccess(bytes32,address,uint8,bytes32,uint64)", hex(0xc1a2), CLINICIAN, "1", hex(0x5c02), String(now + 30 * 86400));
+    castAs(PATIENT, CM, "revokeGrant(bytes32)", hex(0xc1a2));
+    castAs(PATIENT, CM, "grantAccess(bytes32,address,uint8,bytes32,uint64)", hex(0xc1a3), STRANGER, "1", hex(0x5c03), String(now + 30 * 86400));
+    castAs(GATEWAY, CM, "recordRelease(bytes32,bytes32,address,uint8,bytes32,bytes32)", hex(0xc1e1), hex(0xc1a1), CLINICIAN, "1", hex(0x5c01), hex(0xc1d1));
+    await click(".page-head-actions .btn", "Refresh"); await sleep(1500);
+    await waitFor("document.querySelectorAll('.stat-card .skeleton').length === 0");
+    check("a new permission appears as Active and a revoked one as Revoked", (await stat("Active permissions")) === cBase.active + 1 && (await stat("Revoked")) === cBase.revoked + 1,
+      `active ${await stat("Active permissions")}, revoked ${await stat("Revoked")}`);
+    check("a permission given to someone else is not listed", (await ev(`!document.querySelector('[title="${hex(0xc1a3)}"]')`)) === true);
+    const newRow = await ev(`(()=>{const r=document.querySelector('[title="${hex(0xc1a1)}"]')?.closest('tr');return r?{text:r.innerText,btn:!!r.querySelector('a.btn'),rel:r.querySelector('td[data-label=Releases]').textContent}:null})()`);
+    check("the active row names the patient, shows chain-time expiry, its release and an Open queries link",
+      !!newRow && /Patient P01/.test(newRow.text) && /Ends in 30 days/.test(newRow.text) && newRow.rel === "1" && newRow.btn, newRow ? newRow.text.replace(/\s+/g, " ").slice(0, 140) : "row missing");
+    const revRow = await ev(`(()=>{const r=document.querySelector('[title="${hex(0xc1a2)}"]')?.closest('tr');return r?{text:r.innerText,btn:!!r.querySelector('a.btn, button')}:null})()`);
+    check("the revoked row says when it was revoked and offers no action", !!revRow && /Revoked \d/.test(revRow.text) && /No new releases/.test(revRow.text) && !revRow.btn);
+    await click(".filters button", "Expired"); await sleep(200);
+    check("the Expired filter shows only expired permissions", (await ev("[...document.querySelectorAll('.perm-table tbody .badge')].every(b=>b.textContent==='Expired')")) === true &&
+      (await ev("document.querySelectorAll('.perm-table tbody tr').length")) === cBase.expired);
+    check("the filter state is exposed with aria-pressed", (await ev("document.querySelector('.filters button[aria-pressed=true]')?.textContent.startsWith('Expired')")) === true);
+    await click(".filters button", "All"); await sleep(200);
+    check("pending and refused requests are labelled as gateway data that is not connected", /not connected/.test(await text("section[aria-labelledby=req-heading]")));
+    const noHealth = (t) => !/Amoxicillin|Metformin|diabetes|Sulfonamide|\bmg\b/i.test(t);
+    check("the permissions page shows no health data", noHealth(await text("main")));
+    let problems = await a11y();
+    check("a11y: 'Patient access' passes the structural audit", problems.length === 0, problems.slice(0, 3).join("; "));
+    await shot("11-clinician-access");
+
+    await ev(`document.querySelector('[title="${hex(0xc1a1)}"]').closest('tr').querySelector('a.btn').click()`); await sleep(1200);
+    await waitFor("!!document.querySelector('#grant-select')");
+    check("Open queries selects that permission", (await ev("new URLSearchParams(location.search).get('grant')")) === hex(0xc1a1) && (await ev("document.querySelector('#grant-select').value")) === hex(0xc1a1));
+    check("the five reviewed questions are offered, with no free query text", (await ev("document.querySelectorAll('.template input[type=radio]').length")) === 5 && (await ev("!document.querySelector('main textarea')")) === true);
+    check("running a question is disabled and the page says the query service is not connected",
+      (await ev("[...document.querySelectorAll('main .btn')].find(b=>b.textContent.includes('Run question')).disabled")) === true && /not connected/.test(await text(".notice-warn")));
+    check("the interval comes from chain time and excludes its end", /end not included/.test(await text("section[aria-labelledby=q-run]")));
+    await click(".template", "Active allergies"); await sleep(150);
+    check("an allergy question has no interval", /Current status, no interval/.test(await text("section[aria-labelledby=q-run]")));
+    check("the queries page shows no health data", noHealth(await text("main")));
+    problems = await a11y();
+    check("a11y: 'Clinical queries' passes the structural audit", problems.length === 0, problems.slice(0, 3).join("; "));
+    await shot("12-clinician-queries");
+
+    await nav("Request access"); await sleep(600);
+    check("the request page shows the clinician's own address", (await text(".addr-full")).toLowerCase() === CLINICIAN.toLowerCase());
+    check("sending a request is disabled until the gateway is connected", (await ev("[...document.querySelectorAll('main .btn')].find(b=>b.textContent.includes('Send request')).disabled")) === true);
+    problems = await a11y();
+    check("a11y: 'Request access' passes the structural audit", problems.length === 0, problems.slice(0, 3).join("; "));
+
+    castAs(PATIENT, CM, "revokeGrant(bytes32)", hex(0xc1a1));
+    await nav("Patient access"); await sleep(400); await nav("Clinical queries"); await sleep(1500);
+    check("after the patient revokes, the question page denies access (no active treatment permission)", /No active treatment permission/.test(await text("main .state")), await text("main .state"));
+
+    for (const L of layouts.filter((x) => [390, 768, 1024, 640].includes(x.width))) {
+      await send("Emulation.setDeviceMetricsOverride", { width: L.width, height: L.height, deviceScaleFactor: L.dpr, mobile: !!L.mobile });
+      await sleep(400);
+      for (const v of ["Patient access", "Clinical queries", "Request access"]) {
+        if (L.mobile) { await ev("document.querySelector('.menu-btn').click()"); await sleep(300); }
+        await nav(v); await sleep(700);
+        const over = await ev("document.documentElement.scrollWidth - document.documentElement.clientWidth");
+        check(`${L.name}: no horizontal overflow on clinician '${v}'`, over <= 1, `overflow ${over}px`);
+      }
+    }
+    await send("Emulation.clearDeviceMetricsOverride");
+    await ev('sessionStorage.removeItem("shim-account")');
   } catch (e) {
     check("end-to-end run completed without an unexpected error", false, e.message);
   } finally {
