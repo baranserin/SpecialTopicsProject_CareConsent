@@ -71,6 +71,12 @@ export function firstPage(role: WorkspaceRole): string {
   return WORKSPACE[role].nav[0].items[0].to;
 }
 
+/** The navigation icon of the page at `path`, so a page header matches its menu entry. */
+export function pageIcon(path: string, role: WorkspaceRole = "patient"): IconName {
+  for (const g of WORKSPACE[role].nav) for (const i of g.items) if (path.endsWith(`/${i.to}`)) return i.icon;
+  return WORKSPACE[role].nav[0].items[0].icon;
+}
+
 export function pageLabel(path: string, role: WorkspaceRole = "patient"): string {
   for (const g of WORKSPACE[role].nav) for (const i of g.items) if (path.endsWith(`/${i.to}`)) return i.label;
   return WORKSPACE[role].nav[0].items[0].label;

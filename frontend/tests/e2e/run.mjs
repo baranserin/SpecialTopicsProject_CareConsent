@@ -227,6 +227,9 @@ async function main() {
     check("after sign-in the patient lands on the Overview", (await ev("document.querySelector('.sidebar .nav-link[aria-current=page]')?.textContent.trim()")) === "Overview" && /Overview/.test(await text("h1")));
     await waitFor("document.querySelectorAll('.stat-card .skeleton').length === 0");
     check("Overview has four summary cards, each labelled as chain data", (await ev("document.querySelectorAll('.stat-card .source-chain').length")) === 4);
+    await waitFor("/block [0-9]+/.test(document.querySelector('.ph-mark-ok')?.textContent || '')");
+    const headBlock = parseInt(String(await text(".ph-mark-ok")).match(/block (\d+)/)?.[1] ?? "-1", 10);
+    check("the page header shows the chain head the network chip shows, and the gateway as not connected", headBlock === (await blockNow()) && /Gateway · not connected/.test(await text(".page-head")), `header ${headBlock}, chip ${await blockNow()}`);
     const ovActive0 = await stat("Active permissions"), ovReleases0 = await stat("Releases recorded"), ovPeople0 = await stat("People with access");
     check("Overview keeps permissions and people as separate numbers (people never exceed permissions)", ovActive0 >= 0 && ovPeople0 >= 0 && ovPeople0 <= ovActive0, `permissions ${ovActive0}, people ${ovPeople0}`);
     check("Overview has a compact welcome strip", (await ev("document.querySelector('.welcome')?.getBoundingClientRect().height")) <= 90 && /Welcome back/.test(await text(".welcome")));
@@ -482,6 +485,7 @@ async function main() {
       if(!document.querySelector(".sidebar .nav-link[aria-current=page]"))p.push("no aria-current");
       const ids=[...document.querySelectorAll("[id]")].map(e=>e.id); const dup=ids.filter((x,i)=>ids.indexOf(x)!==i); if(dup.length)p.push("duplicate ids "+dup.join(","));
       if(!document.querySelector("a.skip-link[href='#main']"))p.push("no skip link");
+      if(!document.querySelector("main .page-head h1") || !document.querySelector("main .page-head .page-head-icon"))p.push("no page header band");
       return JSON.stringify(p);})()`));
     for (const v of ["Overview", "My records", "Requests", "Shared with others", "Activity"]) {
       await nav(v); await sleep(700);

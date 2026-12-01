@@ -459,3 +459,46 @@ h2 { font-size: 1rem; letter-spacing: -0.005em; }
 
 /* the permissions and requests tables keep tighter cells so seven columns fit at 900-1100 px */
 .fit-table th, .fit-table td { padding-left: 8px; padding-right: 8px; }
+
+/* ---------- page header band ----------
+   One band per page: the menu icon in the workspace colour, the title and its line, the actions,
+   and the page's real data sources. A faint wash of the role tint fades into the surface. */
+.page { padding-top: 20px; }
+.page-head {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 16px;
+  margin-bottom: 16px; padding: 16px 18px 15px; border: 1px solid var(--border); border-radius: 14px;
+  background: linear-gradient(100deg, var(--role-soft) 0%, var(--surface) 46%, var(--surface) 100%);
+  box-shadow: var(--e1); position: relative; overflow: hidden;
+}
+.page-head::after { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--role); }
+.page-head-icon {
+  display: inline-grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; align-self: start;
+  background: var(--surface); color: var(--role); border: 1px solid color-mix(in srgb, var(--role) 22%, transparent);
+  box-shadow: 0 1px 2px rgba(11, 42, 63, 0.06);
+}
+.page-head-text { gap: 3px; min-width: 0; }
+.page-head-text h1 { font-size: 1.3rem; line-height: 1.25; letter-spacing: -0.018em; }
+.page-head-text > p { color: var(--muted); font-size: 0.9rem; max-width: 72ch; }
+.page-head-actions { align-self: center; justify-content: flex-end; }
+
+.ph-marks { list-style: none; margin: 7px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.ph-mark {
+  display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 600;
+  background: rgba(255, 255, 255, 0.85); border: 1px solid var(--hair); color: var(--muted);
+}
+.ph-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.ph-mark-ok { color: #1b5e3c; border-color: #cfe6d9; }
+.ph-mark-ok .ph-dot { background: #22a06b; box-shadow: 0 0 0 3px rgba(34, 160, 107, 0.15); }
+.ph-mark-warn { color: var(--warn); border-color: #efd7a8; background: #fdf6e9; }
+.ph-mark-bad { color: var(--bad); border-color: #f0caca; background: #fdf3f3; }
+.ph-mark-off { color: var(--muted); }
+.ph-mark-off .ph-dot { background: #9db2bc; }
+.ph-mark-demo { color: #6d3b05; border-style: dashed; border-color: #d9b36f; background: #fdf6e9; }
+
+@media (max-width: 759px) {
+  .page { padding-top: 14px; }
+  .page-head { grid-template-columns: auto minmax(0, 1fr); padding: 14px 14px 13px; gap: 10px 12px; }
+  .page-head-icon { width: 40px; height: 40px; border-radius: 10px; }
+  .page-head-text h1 { font-size: 1.2rem; }
+  .page-head-actions { grid-column: 1 / -1; justify-content: flex-start; }
+}

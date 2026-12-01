@@ -94,6 +94,7 @@ export function ResearcherRequestsPage() {
 
   const header = (
     <PageHeader
+      sources={["chain", "gateway"]}
       title="Research requests"
       description="Requests you funded with test credits, read from the chain. Test credits have no monetary value."
       actions={

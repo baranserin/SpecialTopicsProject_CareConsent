@@ -7,6 +7,7 @@ export function RequestsPage() {
   return (
     <>
       <PageHeader
+        sources={["chain", "gateway"]}
         title="Requests"
         description="Clinicians and researchers ask for access here. Nothing is shared until you approve it."
       />

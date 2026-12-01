@@ -62,6 +62,7 @@ export function ClinicianQueriesPage() {
 
   const header = (
     <PageHeader
+      sources={["chain", "gateway"]}
       title="Clinical queries"
       description="Ask one of five reviewed questions about records a patient has shared with you for treatment."
     />

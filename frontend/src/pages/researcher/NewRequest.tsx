@@ -116,6 +116,7 @@ export function ResearcherNewRequestPage() {
 
   const header = (
     <PageHeader
+      sources={["chain", "gateway"]}
       title="New research request"
       description="Ask one patient for selected record versions for a study, and fund the fee with test credits."
     />

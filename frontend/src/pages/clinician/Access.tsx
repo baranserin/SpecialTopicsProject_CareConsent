@@ -71,6 +71,7 @@ export function ClinicianAccessPage() {
 
   const header = (
     <PageHeader
+      sources={["chain", "gateway"]}
       title="Patient access"
       description="Permissions patients have given you, read from the chain. No health data is shown on this page."
       actions={

@@ -26,7 +26,7 @@ export function ClinicianRequestPage() {
 
   return (
     <>
-      <PageHeader title="Request access" description="Ask a patient to share selected record versions with you for treatment." />
+      <PageHeader sources={["gateway"]} title="Request access" description="Ask a patient to share selected record versions with you for treatment." />
 
       <section className="panel" aria-labelledby="addr-heading">
         <header className="panel-head">

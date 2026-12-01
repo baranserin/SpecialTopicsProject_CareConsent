@@ -204,7 +204,7 @@ function LiveOverview() {
   if (!live) {
     return (
       <>
-        <PageHeader title="Overview" description="What you share and who received it." />
+        <PageHeader sources={["chain"]} title="Overview" description="What you share and who received it." />
         <AccessDenied title="Wrong network" detail={`Switch MetaMask to ${NETWORK_NAME}${wallet.onExpectedChain ? "" : "."} to read your summary from the chain.`} />
       </>
     );
@@ -227,6 +227,7 @@ function LiveOverview() {
   return (
     <>
       <PageHeader
+        sources={["chain", "gateway"]}
         title="Overview"
         description="What you share, who can still receive it and what the gateway released, read from the chain."
         actions={

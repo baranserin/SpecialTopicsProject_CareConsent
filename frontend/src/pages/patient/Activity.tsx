@@ -7,6 +7,7 @@ export function ActivityPage() {
   return (
     <>
       <PageHeader
+        sources={["chain", "gateway"]}
         title="Activity"
         description="Records the gateway released on a recipient's request, checked against the chain."
       />
