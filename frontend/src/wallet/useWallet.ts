@@ -8,6 +8,7 @@ import {
   describeWalletError,
   devRoleFor,
   chooseWalletAccount,
+  resetBrowserProvider,
   disconnectWallet,
   gatewayChallengeService,
   getInjectedProvider,
@@ -71,11 +72,13 @@ export function useWallet(enabled = true): UseWallet {
       .catch(() => undefined);
 
     const onAccounts = (...args: unknown[]) => {
+      resetBrowserProvider();
       const accounts = (args[0] as string[] | undefined) ?? [];
       setAddress(accounts[0] ? (getAddress(accounts[0]) as Address) : null);
       setSession(null);
     };
     const onChain = (...args: unknown[]) => {
+      resetBrowserProvider();
       setChainId(BigInt(args[0] as string));
       setSession(null);
     };
@@ -111,6 +114,7 @@ export function useWallet(enabled = true): UseWallet {
     () =>
       run("connecting", async () => {
         const s = await connectWallet();
+        resetBrowserProvider();
         setAddress(s.address);
         setChainId(s.chainId);
       }),
@@ -122,6 +126,7 @@ export function useWallet(enabled = true): UseWallet {
       run("choosing", async () => {
         setSession(null);
         const s = await chooseWalletAccount();
+        resetBrowserProvider();
         setAddress(s.address);
         setChainId(s.chainId);
       }),
@@ -132,6 +137,7 @@ export function useWallet(enabled = true): UseWallet {
     () =>
       run("switching", async () => {
         await switchToExpectedChain();
+        resetBrowserProvider();
         const s = await readWalletState();
         setChainId(s.chainId);
       }),
@@ -158,6 +164,7 @@ export function useWallet(enabled = true): UseWallet {
     setSession(null);
     setAddress(null);
     setError(null);
+    resetBrowserProvider();
     await disconnectWallet();
   }, []);
   const clearError = useCallback(() => setError(null), []);

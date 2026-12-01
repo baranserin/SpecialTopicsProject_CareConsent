@@ -117,9 +117,24 @@ export async function switchToExpectedChain(): Promise<void> {
   }
 }
 
-/** ethers provider over MetaMask's connection (reads and signing use the wallet's chain). */
+let cachedProvider: { eth: InjectedProvider; provider: BrowserProvider } | null = null;
+
+/**
+ * ethers provider over MetaMask's connection (reads and signing use the wallet's chain).
+ * One instance is shared, so the chain id is detected once instead of on every read; it is dropped
+ * whenever the wallet's account or chain changes (resetBrowserProvider).
+ */
 export function getBrowserProvider(): BrowserProvider {
-  return new BrowserProvider(requireProvider());
+  const eth = requireProvider();
+  // cacheTimeout -1: a shared provider must not hand back a 250 ms-old "latest" block after a
+  // transaction confirms; the chain id is still detected only once.
+  if (!cachedProvider || cachedProvider.eth !== eth) cachedProvider = { eth, provider: new BrowserProvider(eth, undefined, { cacheTimeout: -1 }) };
+  return cachedProvider.provider;
+}
+
+/** Forget the shared provider (after an account or chain change). */
+export function resetBrowserProvider(): void {
+  cachedProvider = null;
 }
 
 /**
