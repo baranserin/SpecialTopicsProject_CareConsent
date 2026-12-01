@@ -50,7 +50,9 @@ Researcher workspace (chain; test credits have no monetary value):
   with field-level validation; **funded through MetaMask** (`fundResearchRequest`). While patient P01
   has no version registered on chain (registration needs the gateway's import), the form offers P01's
   synthetic versions instead, labelled "Demo data" and "not registered on the chain"; funding commits
-  to them the same way. Registered versions always take precedence. The study purpose,
+  to them the same way. Registered versions always take precedence. This exists only in the synthetic
+  setup (`VITE_USE_MOCK`) on the local Anvil chain (31337); such a request can be refunded but never
+  settled, because settlement needs a gateway release of registered versions. The study purpose,
   requested fields and exports go through the gateway, so they are labelled "not connected" and are
   not asked for. The patient can refuse such a request but not approve it until the gateway exists
 

@@ -260,3 +260,33 @@ test("researcher ledger and form rules", async (t) => {
     assert.equal(roles.landingAfterSignIn("researcher", "/clinician/access"), "/researcher/requests");
   });
 });
+
+test("synthetic record versions for a research request are development-only", async (t) => {
+  // The real source, built once per environment: synthetic setup on Anvil, gateway mode, another chain.
+  const variant = async (name, env) => {
+    const out = mkdtempSync(join(tmpdir(), `careconsent-synth-${name}-`));
+    await build({
+      absWorkingDir: root,
+      entryPoints: { research: "src/chain/research.ts" },
+      bundle: true,
+      platform: "node",
+      format: "esm",
+      outdir: out,
+      outExtension: { ".js": ".mjs" },
+      define: { "import.meta.env": JSON.stringify(env) },
+      logLevel: "silent",
+    });
+    return import(pathToFileURL(join(out, "research.mjs")).href);
+  };
+  const dev = await variant("dev", { VITE_USE_MOCK: "true" });
+  const gateway = await variant("gateway", { VITE_USE_MOCK: "false" });
+  const otherChain = await variant("chain", { VITE_USE_MOCK: "true", VITE_CHAIN_ID: "11155111" });
+  await t.test("offered for P01 in the synthetic setup on the local Anvil chain, as identifiers only", () => {
+    const list = dev.syntheticVersionsFor(PATIENT);
+    assert.ok(list.length > 0);
+    for (const v of list) assert.deepEqual(Object.keys(v).sort(), ["registeredAt", "retired", "superseded", "versionId"]);
+  });
+  await t.test("never for another patient", () => assert.deepEqual(dev.syntheticVersionsFor(OTHER), []));
+  await t.test("never with the gateway connected (VITE_USE_MOCK=false)", () => assert.deepEqual(gateway.syntheticVersionsFor(PATIENT), []));
+  await t.test("never on a chain other than the local Anvil chain", () => assert.deepEqual(otherChain.syntheticVersionsFor(PATIENT), []));
+});

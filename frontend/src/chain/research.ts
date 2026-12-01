@@ -6,7 +6,7 @@ import { hexlify, randomBytes, type EventLog } from "ethers";
 import { getContract } from "./contracts";
 import { readChainTime } from "./grants";
 import { runTransaction, type TxState } from "./transactions";
-import { getBrowserProvider } from "../wallet/wallet";
+import { EXPECTED_CHAIN_ID, getBrowserProvider } from "../wallet/wallet";
 import { USE_MOCK } from "../api/records";
 import { MOCK_PATIENT, MOCK_RECORDS } from "../mocks/mockData";
 import type { Address, Bytes32, RequestStatus, UnixSeconds } from "../types/models";
@@ -161,10 +161,13 @@ export async function listRegisteredVersions(owner: Address): Promise<Registered
  * The synthetic record versions of patient P01 that the patient workspace shares (src/mocks), as opaque
  * identifiers only. Offered to a researcher when the patient has no version registered on the chain yet:
  * registration needs the gateway's import, but funding a request only needs a version list to commit to.
- * Only in the synthetic setup (VITE_USE_MOCK) and only for P01; never mixed with registered versions.
+ * Only in the synthetic setup (VITE_USE_MOCK) on the local Anvil chain, and only for P01; never mixed with
+ * registered versions. Such a request can be refunded but never settled: settlement needs a gateway release,
+ * and the gateway checks the requested versions against registered ones.
  */
 export function syntheticVersionsFor(owner: Address): RegisteredVersion[] {
-  if (!USE_MOCK || owner.toLowerCase() !== MOCK_PATIENT.address.toLowerCase()) return [];
+  // Development only: the synthetic setup (VITE_USE_MOCK), the local Anvil chain (31337) and P01, an Anvil dev account.
+  if (!USE_MOCK || EXPECTED_CHAIN_ID !== 31337n || owner.toLowerCase() !== MOCK_PATIENT.address.toLowerCase()) return [];
   const all = MOCK_RECORDS.flatMap((r) => r.versions);
   const replaced = new Set(all.map((v) => v.replacesVersionId.toLowerCase()));
   return all
