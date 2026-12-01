@@ -7,6 +7,7 @@ import {
   createMockChallengeService,
   describeWalletError,
   devRoleFor,
+  chooseWalletAccount,
   disconnectWallet,
   gatewayChallengeService,
   getInjectedProvider,
@@ -19,7 +20,7 @@ import {
   type WalletSession,
 } from "./wallet";
 
-export type WalletBusy = "connecting" | "switching" | "signing" | null;
+export type WalletBusy = "connecting" | "choosing" | "switching" | "signing" | null;
 
 export interface UseWallet {
   hasProvider: boolean;
@@ -31,6 +32,8 @@ export interface UseWallet {
   busy: WalletBusy;
   error: string | null;
   connect: () => Promise<void>;
+  /** Opens MetaMask's account picker to share a different account (ends any session). */
+  chooseAccount: () => Promise<void>;
   switchNetwork: () => Promise<void>;
   signIn: () => Promise<void>;
   signOut: () => void;
@@ -114,6 +117,17 @@ export function useWallet(enabled = true): UseWallet {
     [run],
   );
 
+  const chooseAccount = useCallback(
+    () =>
+      run("choosing", async () => {
+        setSession(null);
+        const s = await chooseWalletAccount();
+        setAddress(s.address);
+        setChainId(s.chainId);
+      }),
+    [run],
+  );
+
   const switchNetwork = useCallback(
     () =>
       run("switching", async () => {
@@ -160,6 +174,7 @@ export function useWallet(enabled = true): UseWallet {
     busy,
     error,
     connect,
+    chooseAccount,
     switchNetwork,
     signIn,
     signOut,

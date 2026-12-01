@@ -9,11 +9,12 @@
  *   window.__wallet.failSend    = true -> sending a transaction fails with a generic JSON-RPC error
  *   window.__wallet.nonceOffset = n    -> transactions use (chain nonce + n), like MetaMask after
  *                                         the chain was rolled back under it (a nonce gap)
+ *   window.__wallet.nextAccount = addr -> the next wallet_requestPermissions (account picker) picks addr
  */(() => {
   const RPC = window.__SHIM_RPC || "http://127.0.0.1:8546";
   // Account #2 (patient) by default; a test switches account with sessionStorage "shim-account".
-  const ACCT = sessionStorage.getItem("shim-account") || "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
-  const L = {}; const w = (window.__wallet = { reject: false, failSend: false, nonceOffset: 0, log: [] });
+  let ACCT = sessionStorage.getItem("shim-account") || "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
+  const L = {}; const w = (window.__wallet = { reject: false, failSend: false, nonceOffset: 0, nextAccount: null, log: [] });
   const rpc = (method, params) => fetch(RPC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method, params }) })
     .then(r => r.json()).then(j => { if (j.error) { const e = new Error(j.error.message); e.code = j.error.code; e.data = j.error.data; throw e; } return j.result; });
   const rejectErr = () => { const e = new Error("User rejected the request."); e.code = 4001; return e; };
@@ -27,6 +28,15 @@
         case "eth_accounts": return connected ? [ACCT] : [];
         case "wallet_revokePermissions": sessionStorage.removeItem("shim-connected"); (L.accountsChanged || []).forEach(f => f([])); return null;
         case "wallet_switchEthereumChain": case "wallet_addEthereumChain": return null;
+        case "wallet_requestPermissions":
+          // MetaMask's account picker: the test sets __wallet.nextAccount to the account "picked".
+          if (w.reject) throw rejectErr();
+          sessionStorage.setItem("shim-connected", "1");
+          if (w.nextAccount) {
+            ACCT = w.nextAccount; w.nextAccount = null; sessionStorage.setItem("shim-account", ACCT);
+            (L.accountsChanged || []).forEach(f => f([ACCT]));
+          }
+          return [{ parentCapability: "eth_accounts" }];
         case "personal_sign": if (w.reject) throw rejectErr(); return rpc("personal_sign", [params[0], params[1]]);
         case "eth_sendTransaction":
           if (w.reject) throw rejectErr();

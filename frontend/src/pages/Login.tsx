@@ -10,9 +10,9 @@ import { EXPECTED_CHAIN_ID, NETWORK_NAME, ROLE_LABEL, type Role } from "../walle
 type WorkspaceRole = "patient" | "clinician" | "researcher";
 
 const ROLES: { role: WorkspaceRole; icon: IconName; text: string }[] = [
-  { role: "patient", icon: "user", text: "Share chosen record versions and see who received them." },
-  { role: "clinician", icon: "clinician", text: "Review records patients shared with you for treatment." },
-  { role: "researcher", icon: "researcher", text: "Request study data and fund it with test credits." },
+  { role: "patient", icon: "user", text: "Share record versions and see who received them." },
+  { role: "clinician", icon: "clinician", text: "Review records patients shared for treatment." },
+  { role: "researcher", icon: "researcher", text: "Request study data with test credits." },
 ];
 
 const isWorkspaceRole = (r: Role): r is WorkspaceRole => r === "patient" || r === "clinician" || r === "researcher";
@@ -32,8 +32,8 @@ function StatusItem({ label, value, tone }: { label: string; value: string; tone
 /**
  * Sign-in with role selection. The selected role states what the person intends to open; it never
  * grants anything. The workspace that opens is always the one mapped from the connected wallet, and
- * only after the signed challenge. When the selected role and the wallet disagree, the page says so
- * and points to the right MetaMask account instead of signing in.
+ * only after the signed challenge. When the selected role and the wallet disagree, the primary action
+ * opens MetaMask's account picker so the person can pick the matching account; the selection stays.
  */
 export function LoginPage() {
   const { wallet, sessionEnded } = useSession();
@@ -52,7 +52,8 @@ export function LoginPage() {
   const connected = address !== null;
   const walletRole: WorkspaceRole | null = connected && isWorkspaceRole(role) ? role : null;
 
-  // Until the person picks a role, follow the wallet: a connected account preselects its own role.
+  // Only until the person picks a role does the page follow the wallet. After a choice, the
+  // selection never changes on its own, not even when another account is connected.
   useEffect(() => {
     if (!chosen && walletRole) setSelected(walletRole);
   }, [walletRole, chosen]);
@@ -60,13 +61,19 @@ export function LoginPage() {
   const label = ROLE_LABEL[selected];
   const mismatch = connected && onExpectedChain && walletRole !== selected;
 
-  let cta: { label: string; onClick?: () => void; href?: string; disabled?: boolean };
+  let cta: { label: string; onClick?: () => void; href?: string; disabled?: boolean; tone?: "switch" };
   if (!hasProvider) cta = { label: "Install MetaMask to continue", href: "https://metamask.io/download/" };
   else if (!connected)
     cta = { label: busy === "connecting" ? "Connecting…" : `Continue as ${label}`, onClick: () => void wallet.connect(), disabled: busy !== null };
   else if (!onExpectedChain)
     cta = { label: busy === "switching" ? "Switching…" : `Switch to ${NETWORK_NAME}`, onClick: () => void wallet.switchNetwork(), disabled: busy !== null };
-  else if (mismatch) cta = { label: `Continue as ${label}`, disabled: true };
+  else if (mismatch)
+    cta = {
+      label: busy === "choosing" ? "Choose the account in MetaMask…" : `Switch to a ${label.toLowerCase()} account`,
+      onClick: () => void wallet.chooseAccount(),
+      disabled: busy !== null,
+      tone: "switch",
+    };
   else cta = { label: busy === "signing" ? "Waiting for MetaMask…" : `Continue as ${label}`, onClick: () => void wallet.signIn(), disabled: busy !== null };
 
   return (
@@ -76,21 +83,19 @@ export function LoginPage() {
           <span className="login-logo">
             <img src="/logo.png" alt="CareConsent" width="168" height="35" />
           </span>
-          <span className="login-env">{NETWORK_NAME} · prototype</span>
+          <span className="login-env">{NETWORK_NAME}</span>
         </header>
 
         <main className="login-main" id="main">
           <div className="login-intro">
-            <h1>
-              Your health. <span>Your consent.</span>
-            </h1>
-            <p>Choose how you work with CareConsent. Your wallet confirms who you are; there is no password.</p>
+            <h1>Welcome to CareConsent</h1>
+            <p>Secure access to your healthcare workspace.</p>
           </div>
 
           {sessionEnded && (
             <p className="login-note login-note-warn" role="alert">
               <Icon name="alert" size={15} />
-              <span>Session ended: the wallet, account or network changed. Nothing was sent.</span>
+              <span>Your session ended because the wallet, account or network changed.</span>
             </p>
           )}
           {error && (
@@ -102,30 +107,34 @@ export function LoginPage() {
           )}
 
           <fieldset className="login-roles">
-            <legend className="sr-only">Continue as</legend>
-            {ROLES.map((r) => {
-              const isOn = selected === r.role;
-              const isWallet = walletRole === r.role;
-              return (
-                <label key={r.role} className={`role-card${isOn ? " is-on" : ""}`} data-role={r.role}>
-                  <input
-                    type="radio"
-                    name="login-role"
-                    value={r.role}
-                    checked={isOn}
-                    onChange={() => {
-                      setSelected(r.role);
-                      setChosen(true);
-                    }}
-                  />
-                  <span className="role-icon" aria-hidden="true"><Icon name={r.icon} size={20} /></span>
-                  <span className="role-name">{ROLE_LABEL[r.role]}</span>
-                  <span className="role-text">{r.text}</span>
-                  {isWallet && <span className="role-wallet"><Icon name="key" size={12} /> Your wallet</span>}
-                  <span className="role-check" aria-hidden="true"><Icon name="check" size={13} /></span>
-                </label>
-              );
-            })}
+            <legend className="login-roles-title">Choose your role</legend>
+            <div className="login-role-grid">
+              {ROLES.map((r) => {
+                const isOn = selected === r.role;
+                const isWallet = walletRole === r.role;
+                return (
+                  <label key={r.role} className={`role-card${isOn ? " is-on" : ""}`} data-role={r.role}>
+                    <input
+                      type="radio"
+                      name="login-role"
+                      value={r.role}
+                      checked={isOn}
+                      onChange={() => {
+                        setSelected(r.role);
+                        setChosen(true);
+                      }}
+                    />
+                    <span className="role-icon" aria-hidden="true"><Icon name={r.icon} size={19} /></span>
+                    <span className="role-name">
+                      {ROLE_LABEL[r.role]}
+                      {isWallet && <span className="role-wallet">Connected</span>}
+                    </span>
+                    <span className="role-text">{r.text}</span>
+                    <span className="role-check" aria-hidden="true"><Icon name="check" size={12} /></span>
+                  </label>
+                );
+              })}
+            </div>
           </fieldset>
 
           <section className="login-auth" aria-label="Wallet">
@@ -145,18 +154,13 @@ export function LoginPage() {
                 <p>
                   {walletRole ? (
                     <>
-                      The connected account is a <strong>{ROLE_LABEL[walletRole]}</strong> account. To continue as {label}, switch to
-                      your {label.toLowerCase()} account in MetaMask.
+                      This account opens the <strong>{ROLE_LABEL[walletRole]}</strong> workspace. Choose your {label.toLowerCase()} account
+                      in MetaMask to continue as {label}.
                     </>
                   ) : (
-                    <>The connected account has no CareConsent workspace. Switch to a patient, clinician or researcher account in MetaMask.</>
+                    <>This account has no CareConsent role. Choose a {label.toLowerCase()} account in MetaMask.</>
                   )}
                 </p>
-                {walletRole && (
-                  <button type="button" className="link-btn" onClick={() => { setSelected(walletRole); setChosen(true); }}>
-                    Continue as {ROLE_LABEL[walletRole]} instead
-                  </button>
-                )}
               </div>
             )}
 
@@ -165,30 +169,41 @@ export function LoginPage() {
                 {cta.label} <Icon name="external" size={16} />
               </a>
             ) : (
-              <button type="button" className="btn btn-lg login-cta" onClick={cta.onClick} disabled={cta.disabled}>
+              <button type="button" className={`btn btn-lg login-cta${cta.tone === "switch" ? " is-switch" : ""}`} onClick={cta.onClick} disabled={cta.disabled}>
+                {cta.tone === "switch" && <Icon name="shared" size={17} />}
                 {cta.label}
-                {!cta.disabled && <Icon name="arrowRight" size={17} />}
+                {!cta.disabled && cta.tone !== "switch" && <Icon name="arrowRight" size={17} />}
               </button>
             )}
 
-            {connected ? (
+            {connected && (
               <p className="login-account">
                 <span>
                   Connected as <span className="mono" title={address ?? ""}>{shortHex(address ?? "", 8, 6)}</span>
                 </span>
-                <button type="button" className="link-btn" onClick={() => void wallet.disconnect()} disabled={busy !== null}>
-                  Use another account
-                </button>
+                <span className="login-account-actions">
+                  {!mismatch && (
+                    <button type="button" className="link-btn" onClick={() => void wallet.chooseAccount()} disabled={busy !== null}>
+                      Switch account
+                    </button>
+                  )}
+                  {mismatch && walletRole && (
+                    <button type="button" className="link-btn" onClick={() => { setSelected(walletRole); setChosen(true); }}>
+                      Continue as {ROLE_LABEL[walletRole]} instead
+                    </button>
+                  )}
+                  <button type="button" className="link-btn link-quiet" onClick={() => void wallet.disconnect()} disabled={busy !== null}>
+                    Disconnect
+                  </button>
+                </span>
               </p>
-            ) : (
-              <p className="login-fine">MetaMask asks you to connect, then to sign a one-time message. Nothing is sent or paid.</p>
             )}
           </section>
 
           <div className="login-extra">
             {USE_MOCK && (
               <button type="button" className="login-demo-btn" onClick={() => navigate("/demo/patient/overview")}>
-                <Icon name="demo" size={15} /> Explore the demo <span className="muted">· synthetic data, no wallet</span>
+                <Icon name="demo" size={15} /> Explore the demo
               </button>
             )}
             <details className="login-help">
@@ -198,13 +213,13 @@ export function LoginPage() {
               <ol>
                 <li>Install the MetaMask extension from metamask.io and create a wallet.</li>
                 <li>Continue here and allow CareConsent to add <strong>{NETWORK_NAME}</strong> (chain {EXPECTED_CHAIN_ID.toString()}).</li>
-                <li>Approve the sign-in message. It sends no transaction.</li>
+                <li>Approve the sign-in message in MetaMask.</li>
               </ol>
             </details>
           </div>
         </main>
 
-        <footer className="login-foot">Synthetic records only · {NETWORK_NAME}, chain {EXPECTED_CHAIN_ID.toString()}</footer>
+        <footer className="login-foot">CareConsent prototype · synthetic records only</footer>
       </div>
     </div>
   );

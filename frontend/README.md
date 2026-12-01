@@ -161,7 +161,7 @@ Lucide. Brand colours come from the CareConsent logo.
 
 | Route | What it is |
 |---|---|
-| `/login` | Sign-in: three selectable role cards (Patient, Clinician, Researcher; real radio buttons), a compact wallet / account / network strip and a "Continue as …" button. The wallet's own role is preselected; choosing another role never overrides the wallet: the button stays disabled and the page says which MetaMask account to switch to. The demo is a secondary link |
+| `/login` | Sign-in: "Choose your role" with three selectable role cards (real radio buttons), a compact wallet / account / network strip and a "Continue as …" button. The wallet's own role is preselected until the person chooses; a choice is never changed by the page. On a wallet-role mismatch the button becomes "Switch to a … account" and opens MetaMask's account picker (`wallet_requestPermissions`); no signature is requested and nothing opens until the wallet's role matches and the challenge is signed. The demo is a secondary link |
 | `/patient/overview` | **Overview**: four summary cards, recent activity, sharing status, ending-soon list. All numbers come from the real chain |
 | `/patient/records`, `/requests`, `/shared`, `/activity` | My records, Requests, Shared with others, Activity |
 | `/demo/patient/...` | The demo: the same pages with synthetic data. See the rules below |
