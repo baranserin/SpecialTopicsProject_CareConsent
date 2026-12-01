@@ -205,6 +205,8 @@ async function main() {
     // axe-core (dev dependency) checks WCAG 2.0/2.1 A and AA rules plus axe best practices on the live DOM.
     const axeCheck = async (label) => {
       if ((await ev("typeof window.axe")) !== "object") await send("Runtime.evaluate", { expression: AXE_SOURCE });
+      // Measure the settled page: a dialog that is still fading in would report blended (lower) contrast.
+      await waitFor("document.getAnimations().filter(a => a.effect && a.effect.getTiming().iterations !== Infinity && a.playState === 'running').length === 0", 3000);
       const found = JSON.parse(await ev(`axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"] } })
         .then(r => JSON.stringify(r.violations.map(v => v.id + " (" + v.impact + ") x" + v.nodes.length + ": " + v.nodes[0].target.join(" "))))`));
       check(`axe WCAG 2.1 A/AA: ${label} has no violations`, found.length === 0, found.slice(0, 3).join("; "));
