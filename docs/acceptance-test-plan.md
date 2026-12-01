@@ -191,6 +191,8 @@ Responsibilities follow the module assignments in the proposal. Leads provide te
 
 [Contract tests](../contracts/test/) · [Frontend logic tests](../frontend/tests/logic.test.mjs) · [Frontend E2E runner](../frontend/tests/e2e/run.mjs) · [Frontend routes](../frontend/src/app/routes.tsx) · [Semantic reference runner](../semantic/tools/check.py) · [Verified storage branch revision](https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/555cb7109afadbd91daabcd87afbf878207efc91)
 
+**Upstream readiness on 2 December 2026.** The workspace notices above describe the earlier planning checkout. PR #10 added Clinician and Researcher component workspaces and updated role-based wallet sign-in. Gateway-dependent workflows and integrated acceptance remain pending. [Component walkthrough and pinned upstream sources](demo-script.md) · [Team-reported upstream results](requirements-traceability-matrix.md#evidence-and-status)
+
 ## 17. Risks, Blockers, and Unresolved Integration Decisions
 
 | Topic | Open decision or blocker and test impact |

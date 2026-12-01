@@ -116,8 +116,8 @@ The counts cover case specifications. The 27 O3 access-control scenarios and 10 
 - **Related user stories.** S1
 - **Related use cases.** UC-02
 - **Acceptance objectives.** O1
-- **Preconditions.** Pin a versioned manifest listing 50 synthetic Patient profiles and 1,000 valid clinical resources with expected owners and source IDs. Enable integrated FHIR mapping and Jena SHACL.
-- **Test data or fixtures.** Existing P01–P03 are smoke inputs. Full-scale inputs are unconfirmed. Include Condition, MedicationStatement, AllergyIntolerance and Observation.
+- **Preconditions.** Use the committed [dataset manifest](../acceptance/fixtures/manifest.json) for the expected owners and source IDs. Enable integrated FHIR mapping and Jena SHACL.
+- **Test data or fixtures.** The committed dataset has 50 synthetic Patient bundles with 1,000 clinical resources and 1,050 total FHIR entries. It covers Condition, MedicationStatement, AllergyIntolerance and Observation. Existing P01–P03 are smoke inputs.
 
 **Execution steps**
 
@@ -127,9 +127,9 @@ The counts cover case specifications. The 27 O3 access-control scenarios and 10 
 
 **Expected results.** Exactly 50 listed profiles and all 1,000 valid resources are accepted and mapped. Each accepted resource has the expected owner, traceable source and version provenance, an opaque version IRI and a conforming graph.
 
-- **Actual result.** Pending execution.
-- **Execution status.** Blocked. The pinned full-scale fixture manifest and integrated FHIR/Jena import are unavailable.
-- **Evidence reference.** Pending run record.
+- **Actual result.** The fixture audit validated 50 bundles and reference-mapped 1,000 clinical resources in Python. Integrated import and mapping await execution.
+- **Execution status.** Blocked. The committed full-scale inputs are verified. The integrated FHIR/Jena import path is unavailable.
+- **Evidence reference.** [1 December permanent dataset verification](evidence/issue-8/permanent-dataset-2026-12-01.txt) · [2 December portable verification transcript](evidence/issue-8/rtm-validation-2026-12-02.txt). Integrated run record pending.
 
 #### TC-IMP-002 — Reject all 20 malformed FHIR inputs before storage registration
 
@@ -174,9 +174,9 @@ The counts cover case specifications. The 27 O3 access-control scenarios and 10 
 | N19.json | R05 | Condition.modifierExtension |
 | N20.json | R04 | Condition.id |
 
-- **Actual result.** Pending execution.
-- **Execution status.** Blocked. Integrated import is unavailable. The separately runnable Python reference phase is Not Executed for this candidate.
-- **Evidence reference.** Pending run record.
+- **Actual result.** Python reference verification matched all 20 expected malformed rule/field pairs. The 1 December generator review recorded them in its 39-check reference run. The 2 December portable audit also checked all 20 pairs. The 2 December final cross-check at HEAD d6cab0a reported a separate successful 39-check semantic rerun. Integrated rejection before pinning and registration awaits execution.
+- **Execution status.** Blocked for integrated rejection-before-pinning-and-registration verification. The Python reference phase was executed successfully.
+- **Evidence reference.** [1 December generator review](evidence/issue-8/generator-review-2026-12-01.txt) · [2 December portable verification transcript](evidence/issue-8/rtm-validation-2026-12-02.txt). Integrated run record pending.
 
 #### TC-IMP-003 — Enforce import ownership and RDF-engine SHACL validation
 
@@ -213,7 +213,7 @@ The counts cover case specifications. The 27 O3 access-control scenarios and 10 
 - **Related user stories.** S2
 - **Related use cases.** UC-03
 - **Acceptance objectives.** O2
-- **Preconditions.** Prepare the full-scale manifest, private Kubo, key service and deployed registry. Provide sanitised tracing of encrypt, pin, verify, unwrap and decrypt.
+- **Preconditions.** Use the committed [dataset manifest](../acceptance/fixtures/manifest.json), private Kubo, the key service and a deployed registry. Provide sanitised tracing of encrypt, pin, verify, unwrap and decrypt.
 - **Test data or fixtures.** 1,000 valid manifest resources. Define a repeat pair with identical accepted payload and two distinct version IDs to isolate fresh key and nonce behaviour.
 
 **Execution steps**
@@ -225,8 +225,8 @@ The counts cover case specifications. The 27 O3 access-control scenarios and 10 
 **Expected results.** All 1,000 covered versions round-trip. Digest comparison precedes decryption. AES-256-GCM uses a fresh key and nonce per version. Ciphertext remains on private IPFS and the CID is retained in the protected off-chain manifest. Complete TC-STO-002 and TC-SEC-001 for the remaining O2 evidence.
 
 - **Actual result.** Pending execution.
-- **Execution status.** Blocked. Full-scale manifest and integrated storage, key and registry paths are unavailable.
-- **Evidence reference.** Pending run record.
+- **Execution status.** Blocked. The 1,000 source resources are available and verified. The integrated storage, key and registry paths needed for encrypted round trips are unavailable.
+- **Evidence reference.** [1 December permanent dataset verification](evidence/issue-8/permanent-dataset-2026-12-01.txt) · [2 December portable verification transcript](evidence/issue-8/rtm-validation-2026-12-02.txt). Integrated run record pending.
 
 #### TC-STO-002 — Reject the 20 O2 tampered-envelope or wrong-key inputs
 
@@ -238,7 +238,7 @@ The counts cover case specifications. The 27 O3 access-control scenarios and 10 
 - **Related use cases.** UC-03, UC-15
 - **Acceptance objectives.** O2
 - **Preconditions.** Select ten pinned valid versions with non-empty ciphertext bodies. Record digests and provide controlled retrieval and key-service fault injection.
-- **Test data or fixtures.** Required ST-X01–ST-X20 dataset in Section 5. It needs a pinned input manifest and per-scenario setup evidence. The FHIR negative set is separate.
+- **Test data or fixtures.** The committed [storage-negative manifest](../acceptance/fixtures/storage-negative-manifest.json) defines ST-X01–ST-X20. Bind each definition to the required runtime version and retain per-scenario setup evidence. The FHIR negative set is separate.
 
 **Execution steps**
 
@@ -249,8 +249,8 @@ The counts cover case specifications. The 27 O3 access-control scenarios and 10 
 **Expected results.** Reject all 20 variants. A modified envelope fails before authenticated decryption. An incorrect key with the original envelope fails authenticated decryption without partial plaintext or key. No clinical response or eligible settlement is produced.
 
 - **Actual result.** Pending execution.
-- **Execution status.** Blocked. Integrated retrieval, fault controls and the pinned O2 negative manifest are unavailable.
-- **Evidence reference.** Pending run record.
+- **Execution status.** Blocked. The 20 scenario definitions are available and verified. Live fault execution requires successful runtime registration, integrated retrieval and controlled key-service and retrieval faults.
+- **Evidence reference.** [1 December permanent dataset verification](evidence/issue-8/permanent-dataset-2026-12-01.txt) · [2 December portable verification transcript](evidence/issue-8/rtm-validation-2026-12-02.txt). Live fault run record pending.
 
 #### TC-STO-003 — Restrict manifest and key-service access
 
@@ -878,8 +878,8 @@ The counts cover case specifications. The 27 O3 access-control scenarios and 10 
 | U07 | A post-start interruption is represented in the relevant scenario | Delivery unconfirmed; no claim of zero bytes or successful delivery |
 
 - **Actual result.** Pending execution.
-- **Execution status.** Blocked. Clinician and Researcher workspaces are placeholders and their gateway workflows are unavailable.
-- **Evidence reference.** Pending run record.
+- **Execution status.** Blocked for integrated desktop validation. The earlier planning checkout had placeholder routes. PR #10 added Clinician and Researcher component workspaces and improved role-based wallet sign-in. The Clinician can inspect chain-backed permissions and select templates. The Researcher can fund requests, inspect escrow and claim eligible refunds. Clinical request submission, query execution, authenticated server sessions, receipt verification, complete research approval and exports still require the gateway.
+- **Evidence reference.** [Demo runbook and pinned upstream sources](demo-script.md). Integrated walkthrough and stakeholder evidence pending.
 
 ### Reproducibility and scope
 
@@ -935,12 +935,12 @@ The counts cover case specifications. The 27 O3 access-control scenarios and 10 
 
 | Dataset | Required count and identifiers | Preparation and readiness |
 | --- | --- | --- |
-| O1 valid imports | 50 synthetic Patient profiles and 1,000 valid clinical resources | Pin a manifest of expected identifiers, owners, resource types and mappings. The three existing profiles support smoke tests. The full-scale manifest remains to be supplied. |
+| O1 valid imports | 50 synthetic Patient bundles, 1,000 clinical resources and 1,050 total FHIR entries | Use the committed [dataset manifest](../acceptance/fixtures/manifest.json) for expected identifiers, ownership and types. P01–P03 remain smoke inputs. The [2 December portable verification transcript](evidence/issue-8/rtm-validation-2026-12-02.txt) records verification of all 52 permanent files, including both manifests. Integrated import and Jena mapping are pending. |
 | O1 malformed imports | 20 existing files N01.json–N20.json | Use the checked-in manifest and the exact rule/field table in TC-IMP-002. Preserve fixture contents. |
 | O2 nominal storage | 1,000 valid encrypted round trips | Use the 1,000 valid O1 resources, recording the version, opaque ID and registry commitment for each. Keep the separate freshness comparison outside the nominal count unless its versions belong to the manifest. |
-| O2 negative storage | 20 tampered-envelope or wrong-key variants ST-X01–ST-X20 | Pin the harness inputs, controlled mutations and evidence. No checked-in 20-case storage fixture set was identified in the planning branch. |
+| O2 negative storage | 20 tampered-envelope or wrong-key scenario definitions ST-X01–ST-X20 | Use the committed [storage-negative manifest](../acceptance/fixtures/storage-negative-manifest.json) to select eligible registered versions and apply controlled mutations. The live storage fault runs and their evidence are pending. |
 | O3 decision matrix | 27 individually identified scenarios C01–C27, exceeding the required minimum of 20 | Use the three TC-CON case tables. Preserve each grant/request, account, time and caller state independently. |
-| O4 clinical queries | 10 checked-in fixtures QF01–QF10 and 100 authorised local performance requests | Use fixture order and the fixed S6 baseline in TC-QRY-001. Record the separate request manifest and timings for TC-PERF-001. |
+| O4 clinical queries | 10 checked-in fixtures QF01–QF10 and 100 ordered performance workload definitions | Use the fixed S6 baseline in TC-QRY-001 and the workload order in the committed [dataset manifest](../acceptance/fixtures/manifest.json). Capture runtime timings in TC-PERF-001 once the integrated path is available. |
 | O5 settlement | 10 identified scenarios R01–R10 | Use TC-RES-001 and retain per-variant request, release, initial/final balances, escrow and event evidence. Other research tests support the suite and do not change its ten-case count. |
 | O6 reproducibility | One independent second-member reproduction, with scope review of every merged feature | Pin the candidate, documented local stack, synthetic demo and feature-to-area/epic evidence. |
 
@@ -988,7 +988,7 @@ These are scenario labels for future harness inputs. Select V01–V10 as the fir
 
 | Blocker or decision | Effect on these specifications |
 | --- | --- |
-| Integrated stack and environment | The planning branch has no integrated gateway. The Clinician and Researcher routes show placeholders. The separate storage branch is component work. The session lacks available Foundry, JDK and IPFS binaries on its PATH, and frontend dependencies are absent. Integrated runs require the real gateway, Jena, key service, private Kubo, local Anvil and completed role workspaces. |
+| Integrated stack and environment | The earlier planning checkout had placeholder routes. PR #10 introduced Clinician and Researcher component workspaces. The storage branch supplies storage components. Integrated runs still require authenticated gateway sessions, clinical request and query APIs, receipt verification, complete research approval and exports, plus Jena, the key service, private Kubo and local Anvil. [Demo runbook and pinned upstream sources](demo-script.md). |
 | Gateway interface and recovery | Confirm API paths, payloads, authenticated role resolution and error format. Confirm durable release identity, reconciliation and retry behaviour after uncertainty. Test semantic outcome classes with the agreed API rather than prescribing status codes. |
 | Query semantics | The fixed S6 timestamps and ten fixture results remain the baselines. Confirm general interval and status handling and the final projection with owners. QF04 is a controlled boundary fixture. |
 | Empty-result receipt | Confirm whether an authorised zero-row result requires anchoring. Continue to test correct empty status, consent enforcement and projection controls. |
@@ -996,7 +996,7 @@ These are scenario labels for future harness inputs. Select V01–V10 as the fir
 | Research request terms | Confirm durable association of approved study purpose, requested fields, version scope, funded request, grant and relevant expiry rules. The approved nominal workflow and field restrictions remain the tests' expected behaviour. |
 | Interrupted transmission and settlement | Confirm the evidence of eligibility after interruption and the recovery policy for failed or uncertain settlement. Delivery can remain unconfirmed even after bytes begin to flow. Use the specified safety invariants while the affected eligibility and recovery oracles stay blocked. |
 | Version retirement and partial registration | Confirm existing-grant behaviour after separate retirement and disposition of an already-pinned envelope when registration is unconfirmed. Preserve the original commitment and lack of automatic scope expansion for corrections. |
-| Full-scale fixtures and raw evidence | Pin the large positive and storage-negative manifests and provide the necessary controlled seams. Attach raw logs for independently reproduced and team-reported historical results before relying on them as evidence. |
+| Full-scale fixtures and runtime evidence | Both committed manifests and all permanent fixture files are verified. Use the [dataset manifest](../acceptance/fixtures/manifest.json) and [storage-negative manifest](../acceptance/fixtures/storage-negative-manifest.json) as versioned inputs. Provide controlled runtime test hooks and capture integrated run records. The portable fixture evidence is available. Raw logs for the 30 November reference report and team-reported component results remain pending. [Portable evidence index](evidence/issue-8/README.md) |
 
 [Open use case decisions](use-cases.md#source-discrepancies-and-open-decisions) · [Plan risks and blockers](acceptance-test-plan.md#17-risks-blockers-and-unresolved-integration-decisions)
 

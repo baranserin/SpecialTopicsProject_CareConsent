@@ -195,7 +195,13 @@ At execution use isolated local development accounts, private IPFS and authorise
 
 ## 14. Fixture Readiness, Limitations and Dependencies
 
-| Item | Current readiness or dependency |
+### Current readiness on 2 December 2026
+
+The committed [generator](../acceptance/tools/generate_fixtures.py) and permanent fixtures are available. The [dataset manifest](../acceptance/fixtures/manifest.json) describes 50 synthetic Patient bundles, 1,000 clinical resources, 1,050 total FHIR entries and 100 ordered performance workload definitions. The [storage-negative manifest](../acceptance/fixtures/storage-negative-manifest.json) defines 20 scenarios. The permanent dataset verification and portable audit checked all 52 fixture files, including both manifests. Integrated FHIR import and Jena mapping, encrypted round trips, live storage faults and performance measurements remain pending. [1 December permanent dataset verification](evidence/issue-8/permanent-dataset-2026-12-01.txt) · [2 December portable verification transcript](evidence/issue-8/rtm-validation-2026-12-02.txt)
+
+### Original design baseline
+
+| Item | Readiness or dependency at the design baseline |
 | --- | --- |
 | Checked-in semantic inputs | Three Patient profiles, 30 clinical entries, paired Turtle/JSON-LD assets, 20 malformed FHIR fixtures, 10 labelled query fixtures, terminology and SHACL shapes are available for reuse. The existing source assets were inventoried without regeneration or execution. |
 | Full-scale inputs and manifests | Planned. The ACC bundles, manifests and separate generator are required for full-scale fixture preparation. The deterministic allocation and workload mix in this document are design decisions. |
