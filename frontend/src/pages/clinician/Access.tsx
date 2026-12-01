@@ -141,7 +141,7 @@ export function ClinicianAccessPage() {
           <EmptyState title={`No ${filter} permissions`} detail={EMPTY_FILTER[filter]} />
         )}
         {load.kind === "ready" && view!.shown.length > 0 && (
-          <div className="table-wrap">
+          <div className="table-wrap perm-wrap">
             <table className="table table-stack perm-table">
               <caption className="sr-only">Permissions you hold, {filter === "all" ? "all statuses" : filter}</caption>
               <thead>

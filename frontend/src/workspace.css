@@ -37,11 +37,24 @@
 .addr-full { flex: 1 1 22rem; min-width: 0; overflow-wrap: anywhere; color: var(--ink-strong); }
 .btn .icon { margin-right: 2px; }
 
+/* The scroll box contains its own visually hidden header text, so it cannot widen the page. */
+.perm-wrap { position: relative; }
+
+/* Seven columns do not fit beside the icon rail: below 900px each permission becomes a labelled block. */
+@media (max-width: 899px) {
+  .perm-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+  .perm-table, .perm-table tbody, .perm-table tr, .perm-table td { display: block; width: 100%; }
+  .perm-table tr { padding: 10px 0; border-top: 1px solid #edf2f5; }
+  .perm-table tbody tr:first-child { border-top: 0; padding-top: 0; }
+  .perm-table td { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; border: 0; }
+  .perm-table td::before { content: attr(data-label); flex: none; color: var(--muted); font-size: 0.75rem; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; }
+  .perm-row td:last-child { text-align: left; }
+  .perm-table td .perm-who, .perm-table td .perm-ends { align-items: flex-end; text-align: right; }
+}
+
 @media (max-width: 1099px) {
   .query-layout { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 679px) {
-  .perm-row td:last-child { text-align: left; }
-  .table-stack td .perm-who, .table-stack td .perm-ends { align-items: flex-end; text-align: right; }
   .row-gap { flex-wrap: wrap; gap: var(--s-2) var(--s-4); }
 }
