@@ -28,9 +28,20 @@ Patient pages (all of them work in the synthetic demo; the chain-backed parts ne
   challenge sign-in (browser-side mock verification until the gateway exists)
 - Network & contracts check: chain reachable, chain time, contracts deployed, balances
 
+Clinician workspace (chain only, no health data):
+
+- **Patient access** (C1): every permission naming the clinician, read from `GrantCreated` events plus
+  `getGrantStatus`, with Active / Expired / Revoked filters, chain-time expiry ("Ends in ..."), and the
+  number of `ReleaseRecorded` events per permission
+- **Clinical queries** (C3): pick an active treatment permission and one of the five reviewed templates
+  T1 to T5 (`semantic/queries`), with the evaluation interval from chain time. **Running is disabled**
+  until the gateway query API exists; no result is ever produced in the browser
+- **Request access** (C2): the clinician's own address to give the patient, and what a request contains.
+  **Sending is disabled** until the gateway request API exists
+
 Not implemented yet (blocked on other modules): gateway API integration (real treatment requests,
-receipt details, requested research versions), approving research requests, clinician and researcher
-screens, FHIR import screen.
+receipt details, requested research versions, query results, clinician requests), approving research
+requests, researcher screens, FHIR import screen.
 ## Run locally
 
 ```bash
@@ -125,7 +136,14 @@ Lucide. Brand colours come from the CareConsent logo.
 | `/patient/overview` | **Overview**: four summary cards, recent activity, sharing status, ending-soon list. All numbers come from the real chain |
 | `/patient/records`, `/requests`, `/shared`, `/activity` | My records, Requests, Shared with others, Activity |
 | `/demo/patient/...` | The demo: the same pages with synthetic data. See the rules below |
-| `/clinician`, `/researcher` | Planned workspaces. They show an honest "not available yet" page, never invented data |
+| `/clinician/access`, `/queries`, `/request` | Clinician workspace: Patient access, Clinical queries, Request access |
+| `/researcher` | Planned workspace. It shows an honest "not available yet" page, never invented data |
+
+**Role-based routing.** After sign-in each role lands on its own workspace (patient: Overview, clinician:
+Patient access). A page asked for before sign-in is reopened only when it lies inside the person's own
+workspace; another role's page sends them to their own home. The role label comes from the Anvil
+development-account convention and is display only: the pages read only what the chain returns for the
+signed-in address.
 
 Navigation: full sidebar on desktop, icon rail on tablet (below 1100 px), off-canvas drawer on mobile
 (below 760 px; focus moves in, Tab stays inside, Escape closes).
@@ -164,10 +182,11 @@ gateway exists, these parts run on **clearly labelled synthetic data** or stay d
 | Gateway (E2) | Research request details (requested versions and fields) | Not available. Research requests are read from the chain (commitment only). **Approving a research request is disabled**, because the patient must see what they approve. Refusing works on chain |
 | Gateway (E2) | Receipt and key services for FHIR import | No import screen yet |
 | Contracts (E3/E6) | `ConsentManager`, `RecordRegistry`, `ResearchSettlement`, ABIs | Used as they are, from `contracts/abi/`. No contract or ABI is modified here |
-| Semantic module (E4) | Query templates and results | No clinician workspace yet |
+| Gateway (E2) | Clinician request API (create, pending, refused) | Not connected. "Requests you sent" says so; **Send request is disabled** |
+| Gateway (E2) + semantic module (E4) | Query execution and results for T1 to T5 | Templates are listed from `semantic/queries/README.md`; **Run question is disabled**. No result is shown |
 
 Not implemented because it depends on the above: gateway API integration, approving research
-requests, clinician and researcher screens, FHIR import screen.
+requests, clinician requests and query results, researcher screens, FHIR import screen.
 
 ## Tests
 
@@ -175,22 +194,27 @@ Two kinds of checks, both run from `frontend/`. `npm run build` also type-checks
 
 ```bash
 npm run build         # type check + production build
-npm run test:logic    # 21 logic tests, no chain or browser needed
-npm run test:e2e      # 116 end-to-end checks against a local Anvil (see prerequisites)
+npm run test:logic    # 33 logic tests, no chain or browser needed
+npm run test:e2e      # 162 end-to-end checks against a local Anvil (see prerequisites)
 ```
 
 **Logic tests** (`tests/logic.test.mjs`) bundle the real TypeScript sources with esbuild and run them
 with Node's test runner. They cover the receipt verification rule (verified only when the chain
 commitment equals the receipt digest), the scope commitment, the grant status rule and the browser
-copy of a grant's version list (shown only if it reproduces the on-chain commitment).
+copy of a grant's version list (shown only if it reproduces the on-chain commitment), role-based
+routing, grouping permissions by status with chain-time expiry, and the T1 to T5 evaluation window.
 
 **End-to-end checks** (`tests/e2e/run.mjs`) drive a headless Edge or Chrome and talk to a real Anvil
 node. A test-only wallet (`tests/e2e/wallet-shim.js`) forwards requests to Anvil's unlocked dev
-account #2, so no private key is needed. They cover: sign-in, network bar and block refresh, search
+account #2 (or another dev account the test names), so no private key is needed. They cover: sign-in, network bar and block refresh, search
 and category filter, selection and step guide, the sharing dialog, rejected signatures, send failures,
 decoded contract reverts, active / expired / revoked grants, real release events and their
 verification state, page reload, keyboard use (Enter, Escape, Tab focus trap), and layouts at
-390 px, 768 px, 820 px, 1024 px and 200 % zoom.
+390 px, 768 px, 820 px, 1024 px and 200 % zoom. For the clinician they cover deep links through
+sign-in, redirects away from patient pages, Active / Expired / Revoked permissions and their counts,
+release counts, the absence of health data, the disabled query and request actions, and revocation.
+A structural accessibility audit (one `h1`, named controls, labelled fields, `aria-current`, unique
+ids, skip link) runs on every patient and clinician page; it is not a full WCAG audit.
 
 Prerequisites for the end-to-end checks:
 
@@ -218,19 +242,22 @@ src/
   app/                     shell (sidebar, topbar, account menu, network status), routes, guards, session and workspace contexts
   pages/Login.tsx          sign-in screen
   pages/patient/           Overview, Records, Requests, Shared, Activity pages
+  pages/clinician/         Patient access, Clinical queries, Request access pages
   styles.css               styles and colour tokens
   pages/PatientRecords.tsx records with search and filter, selection, sharing dialog, demo states
   chain/overview.ts        data for the Overview page, read from the chain
-  api/                     data access: records, treatment requests, receipts (synthetic sources)
+  api/                     data access: records, treatment requests, receipts (synthetic sources),
+                           clinical query templates T1 to T5 (not connected)
   mocks/mockData.ts        synthetic patient records and versions, Anvil test accounts
   types/models.ts          contract-aligned types, grant status rule, scopeCommitment
   chain/
     contracts.ts           contract addresses (env or fresh-Anvil defaults) and ABIs
     chainStatus.ts         chain reachable, chain time, deployed contracts, balances
     transactions.ts        MetaMask transaction phases, custom-error messages, tx-confirmed event
-    grants.ts              grantAccess / revokeGrant, list the patient's grants
+    grants.ts              grantAccess / revokeGrant, grants by owner (patient) or by grantee (clinician)
+    grantView.ts           pure helpers: group by status, ending soon, time left (chain time)
     grantMemory.ts         browser copy of a grant's version list (shown only if it matches the chain)
-    releases.ts            ReleaseRecorded events for the patient's grants
+    releases.ts            ReleaseRecorded events for the patient's grants or to a grantee
     receipts.ts            receipt digest and verification rule (verified / unverified / failed)
     research.ts            research requests from ResearchSettlement, refuse on chain
   components/              record list, versions, selection bar, sharing dialog, grant list,
@@ -260,4 +287,5 @@ with the backend API.
 
 - Replace mock sign-in with the gateway challenge/verify endpoints
 - Connect the gateway request and receipt APIs, then enable research approval
-- Clinician and researcher screens
+- Connect the clinician request and query APIs (enable Send request and Run question)
+- Researcher screens: my research requests (chain), new request, export and credit receipt
