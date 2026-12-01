@@ -56,11 +56,25 @@ receipt details, requested research versions and fields, query results, clinicia
 research exports), approving research requests, FHIR import screen.
 ## Run locally
 
+**Quick start (one command, for the demo):**
+
 ```bash
 cd frontend
-npm install
+npm install          # once
+npm start            # chain + app: http://localhost:5173
+```
+
+`npm start` uses the chain already running on `127.0.0.1:8545` as it is, or, if none is running,
+starts the persistent manual chain (`npm run chain:manual`, state in `frontend/.anvil/`) and deploys
+the contracts on a brand-new chain. Then it starts the app. Ctrl+C stops only what it started; the
+chain state is kept for next time. Needs Node 22+ and Foundry (`anvil`, `forge`).
+
+Other commands:
+
+```bash
 cp .env.example .env.local   # optional
-npm run dev                  # http://localhost:5173
+npm run dev                  # the app only (http://localhost:5173)
+npm run chain:manual         # the persistent chain only
 npm run build                # type check + production build into dist/
 ```
 
@@ -79,6 +93,8 @@ closed, because the gateway endpoints are not defined yet; it never falls back t
 ## MetaMask + Anvil
 
 ### 1. Start the chain and deploy the contracts
+
+`npm start` (above) does this for you. By hand, without persistence:
 
 ```bash
 anvil                                    # terminal 1: http://127.0.0.1:8545, chain 31337
@@ -99,6 +115,14 @@ The ABIs are imported directly from `contracts/abi/`; regenerate them there, not
 
 1. Import Anvil test private keys into MetaMask (test accounts only). Account #2 shows as
    Patient, #3 as Clinician, #4 as Researcher.
+   **Tip:** use a separate Chrome profile with a fresh MetaMask for testing, and connect all three
+   accounts to the site once. Switching the active account in MetaMask then updates the page by
+   itself; otherwise the sign-in page offers "Switch to a … account", which opens MetaMask's own
+   account picker (`wallet_requestPermissions`).
+   **Anvil log noise:** while MetaMask shows a transaction to a CareConsent contract it probes the
+   address for token metadata (`symbol()` 0x95d89b41, `decimals()`, `balanceOf()`,
+   `supportsInterface()`). The contracts have no such functions, so Anvil prints reverted `eth_call`s
+   (for example "EVM Stack Underflow"). They come from MetaMask, not from the app, and are harmless.
 2. Click **Connect wallet**. On another network a warning bar appears; click
    **Switch to Anvil (local)** (the app offers to add the network if MetaMask does not know it).
 3. Click **Sign in** and sign the message. It is bound to this site, the account, chain 31337, a
@@ -180,9 +204,10 @@ Navigation: full sidebar on desktop, icon rail on tablet (below 1100 px), off-ca
 
 **Design system** (`src/theme.css`, loaded last; tokens in its `:root`):
 
-- Depth from tone, not effects: a night-navy sidebar (logo on a white plate), a cool tinted canvas,
-  white working surfaces with a hairline border and a light elevation; stronger shadows only on
-  dialogs, popovers and toasts. No gradients or glass.
+- An aqua canvas with soft turquoise light, in step with the sign-in page; on desktop and tablet the
+  sidebar (navy into dark teal, logo on a white plate), the topbar and the content float as
+  separate rounded panels. Page headers carry a faint aqua grid; summary figures are separate cards
+  with a role-coloured accent. Stronger shadows only on dialogs, popovers and toasts.
 - One accent per workspace on navigation, buttons, the summary strip and charts: patient petrol
   `#0a6285`, clinician teal `#1f7a6f`, researcher violet `#5b3fa6`. Status colours keep their meaning
   (green ok, amber warning, red failure) and badges add a dot, so colour is never the only signal.
