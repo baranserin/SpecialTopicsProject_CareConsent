@@ -161,7 +161,7 @@ Lucide. Brand colours come from the CareConsent logo.
 
 | Route | What it is |
 |---|---|
-| `/login` | Sign-in: connection steps (wallet, account, network, sign in) and the demo as a separate option |
+| `/login` | Sign-in: a compact wallet / account / network strip, the three workspaces with the one detected from the wallet highlighted (information only, not a selector), a role-specific button ("Sign in as Clinician"), account switching, and the demo as a secondary option |
 | `/patient/overview` | **Overview**: four summary cards, recent activity, sharing status, ending-soon list. All numbers come from the real chain |
 | `/patient/records`, `/requests`, `/shared`, `/activity` | My records, Requests, Shared with others, Activity |
 | `/demo/patient/...` | The demo: the same pages with synthetic data. See the rules below |

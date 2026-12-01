@@ -368,6 +368,12 @@ async function main() {
     await go(APP_URL); await sleep(800);
     const afterReload = await ev("({badge: !!document.querySelector('.login-account'), shell: !!document.querySelector('.sidebar'), signin: location.pathname === '/login'})");
     check("after a reload the wallet is restored but sign-in is required again", afterReload.badge && !afterReload.shell && afterReload.signin, JSON.stringify(afterReload));
+    // Sign-in page with a connected wallet: the role comes from the wallet, never from a click.
+    check("the sign-in button names the role detected from the wallet ('Sign in as Patient')", (await text(".login-cta")).trim() === "Sign in as Patient", await text(".login-cta"));
+    check("the detected workspace is highlighted and marked aria-current", (await ev("(()=>{const d=[...document.querySelectorAll('.login-role.is-detected')];return d.length===1 && d[0].dataset.role==='patient' && d[0].getAttribute('aria-current')==='true'})()")) === true);
+    check("the workspace list has nothing to click: a role cannot be chosen there", (await ev("document.querySelectorAll('.login-roles button, .login-roles a, .login-roles input, .login-roles [tabindex]').length")) === 0);
+    check("wallet, account and network fit in one compact status strip", (await ev("document.querySelectorAll('.login-status .ls-ok').length")) === 3 && (await ev("document.querySelector('.login-status').getBoundingClientRect().height")) <= 64);
+    await axeCheck("the sign-in page with a connected wallet");
     await signIn(); await sleep(800);
     check("after signing in again the selection is empty and the page is the Overview", (await ev("!document.querySelector('.sharebar')")) === true && (await ev("document.querySelector('.sidebar .nav-link[aria-current=page]')?.textContent.trim()")) === "Overview");
     await nav("Shared with others"); await waitFor("!!document.querySelector('.group')");
@@ -500,6 +506,8 @@ async function main() {
     await ev(`sessionStorage.setItem("shim-account", ${JSON.stringify(CLINICIAN)})`);
     await go(APP_URL + "/clinician/queries");
     check("a clinician link before sign-in leads to the sign-in page", (await ev("location.pathname")) === "/login");
+    await waitFor("/Sign in as Clinician/.test(document.querySelector('.login-cta')?.textContent || '')", 6000);
+    check("for the clinician's wallet the button reads 'Sign in as Clinician' and the clinician row is highlighted", (await text(".login-cta")).trim() === "Sign in as Clinician" && (await ev("document.querySelector('.login-role.is-detected')?.dataset.role")) === "clinician");
     check("clinician signs in", await signIn());
     await sleep(800);
     check("after sign-in the clinician returns to the page they asked for", (await ev("location.pathname")) === "/clinician/queries");

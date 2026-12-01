@@ -40,8 +40,8 @@
   --bg: var(--canvas);
   --panel: var(--surface);
 }
-.shell[data-role="clinician"] { --role: #1f7a6f; --role-strong: #175f57; --role-soft: #e2f2ee; --role-on-dark: #86d0bf; }
-.shell[data-role="researcher"] { --role: #5b3fa6; --role-strong: #47308a; --role-soft: #eee9fa; --role-on-dark: #c1b0f0; }
+.shell[data-role="clinician"], .login[data-role="clinician"] { --role: #1f7a6f; --role-strong: #175f57; --role-soft: #e2f2ee; --role-on-dark: #86d0bf; }
+.shell[data-role="researcher"], .login[data-role="researcher"] { --role: #5b3fa6; --role-strong: #47308a; --role-soft: #eee9fa; --role-on-dark: #c1b0f0; }
 
 body { background: var(--canvas); color: var(--text); }
 ::selection { background: rgba(10, 98, 133, 0.18); }
@@ -368,20 +368,6 @@ h2 { font-size: 1rem; letter-spacing: -0.005em; }
 .how-step { border-color: var(--hair); border-radius: 11px; background: var(--surface); box-shadow: var(--e1); transition: background-color var(--t-med), border-color var(--t-med); }
 .how-now { border-color: var(--role); background: var(--role-soft); }
 .how-now .how-num { background: var(--role); }
-
-/* ---------- login ---------- */
-.login { background: var(--canvas); }
-.login-brand { background: var(--night); }
-.login-main { background: var(--canvas); }
-.login-card { background: var(--surface); padding: 28px; border-radius: 18px; border: 1px solid var(--border); box-shadow: var(--e2); }
-.login-steps { border-color: var(--hair); border-radius: 12px; overflow: hidden; }
-.login-step { border-top-color: var(--hair); transition: background-color var(--t-med); }
-.login-step.is-now { background: var(--role-soft); }
-.login-demo-btn { border-width: 1px; border-color: var(--line); }
-.login-demo-btn:hover:not(:disabled) { border-color: var(--role); }
-.login-help { border-color: var(--hair); border-radius: 11px; background: var(--surface-sunk); }
-@media (max-width: 959px) { .login-card { padding: 20px; border-radius: 14px; } }
-@media (max-width: 420px) { .login-main { padding: 16px 10px 32px; } .login-card { padding: 16px; } }
 
 /* ---------- motion ---------- */
 @keyframes page-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }

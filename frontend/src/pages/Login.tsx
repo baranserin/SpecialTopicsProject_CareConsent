@@ -5,22 +5,40 @@ import { landingAfterSignIn } from "../app/guards";
 import { useSession } from "../app/session";
 import { shortHex } from "../components/format";
 import { Icon, type IconName } from "../components/icons";
-import { ConsentIllustration } from "../components/illustrations";
-import { EXPECTED_CHAIN_ID, NETWORK_NAME } from "../wallet/wallet";
+import { EXPECTED_CHAIN_ID, NETWORK_NAME, ROLE_LABEL, type Role } from "../wallet/wallet";
 
-type StepState = "done" | "now" | "todo" | "warn";
-
-const VALUE_POINTS: { icon: IconName; title: string; text: string }[] = [
-  { icon: "lock", title: "Encrypted records", text: "Record contents stay off the chain and are stored encrypted." },
-  { icon: "shield", title: "You decide who sees what", text: "Share chosen versions with a named person, for a limited time." },
-  { icon: "activity", title: "Every release is traceable", text: "Check each access against a commitment on the chain." },
+const PRINCIPLES: { icon: IconName; title: string; text: string }[] = [
+  { icon: "lock", title: "Encrypted off the chain", text: "Record contents are stored encrypted; the chain holds only commitments." },
+  { icon: "shield", title: "Shared by version, for a set time", text: "A named person, one purpose, the versions you pick, until a date you choose." },
+  { icon: "activity", title: "Every release is checkable", text: "Each gateway release is anchored on the chain and can be verified." },
 ];
+
+/** The three workspaces. Which one opens is decided by the connected wallet, never by a click here. */
+const WORKSPACES: { role: Role; icon: IconName; text: string }[] = [
+  { role: "patient", icon: "user", text: "Share record versions and see who received them." },
+  { role: "clinician", icon: "clinician", text: "Use the permissions patients gave you." },
+  { role: "researcher", icon: "researcher", text: "Fund research requests with test credits." },
+];
+
+type Tone = "ok" | "warn" | "off";
+
+function StatusCell({ label, value, tone }: { label: string; value: string; tone: Tone }) {
+  return (
+    <li className={`ls-cell ls-${tone}`}>
+      <span className="ls-label">{label}</span>
+      <span className="ls-value">
+        <span className="ls-dot" aria-hidden="true" />
+        {value}
+      </span>
+    </li>
+  );
+}
 
 export function LoginPage() {
   const { wallet, sessionEnded } = useSession();
   const navigate = useNavigate();
   const location = useLocation();
-  const { hasProvider, address, onExpectedChain, busy, error } = wallet;
+  const { hasProvider, address, onExpectedChain, busy, error, role } = wallet;
 
   useEffect(() => {
     // Back to the page asked for before sign-in, but only inside the person's own workspace.
@@ -29,61 +47,45 @@ export function LoginPage() {
   }, [wallet.session, navigate, location.state]);
 
   const connected = address !== null;
-  const steps: { title: string; text: string; state: StepState }[] = [
-    {
-      title: "Wallet",
-      text: hasProvider ? "MetaMask is installed" : "MetaMask is not installed in this browser",
-      state: hasProvider ? "done" : "now",
-    },
-    {
-      title: "Account",
-      text: connected ? shortHex(address ?? "", 8, 6) : "Connect the account you use for CareConsent",
-      state: connected ? "done" : hasProvider ? "now" : "todo",
-    },
-    {
-      title: "Network",
-      text: !connected
-        ? `${NETWORK_NAME}, chain ${EXPECTED_CHAIN_ID.toString()}`
-        : onExpectedChain
-          ? `${NETWORK_NAME} selected`
-          : `Switch to ${NETWORK_NAME}, chain ${EXPECTED_CHAIN_ID.toString()}`,
-      state: !connected ? "todo" : onExpectedChain ? "done" : "warn",
-    },
-    {
-      title: "Sign in",
-      text: "Sign a one-time message. It sends no transaction and shares no data.",
-      state: connected && onExpectedChain ? "now" : "todo",
-    },
-  ];
+  const hasWorkspace = role === "patient" || role === "clinician" || role === "researcher";
 
-  // One primary action that always matches the next thing to do.
+  // One primary action that always matches the next thing to do. Signing in is only offered when the
+  // connected account maps to a workspace; the signature is still checked before any page opens.
   let cta: { label: string; onClick?: () => void; href?: string; disabled?: boolean };
   if (!hasProvider) cta = { label: "Install MetaMask", href: "https://metamask.io/download/" };
   else if (!connected)
     cta = { label: busy === "connecting" ? "Connecting…" : "Connect MetaMask", onClick: () => void wallet.connect(), disabled: busy !== null };
   else if (!onExpectedChain)
     cta = { label: busy === "switching" ? "Switching…" : `Switch to ${NETWORK_NAME}`, onClick: () => void wallet.switchNetwork(), disabled: busy !== null };
+  else if (!hasWorkspace) cta = { label: "No workspace for this account", disabled: true };
   else
-    cta = { label: busy === "signing" ? "Waiting for MetaMask…" : "Sign in", onClick: () => void wallet.signIn(), disabled: busy !== null };
+    cta = {
+      label: busy === "signing" ? "Waiting for MetaMask…" : `Sign in as ${ROLE_LABEL[role]}`,
+      onClick: () => void wallet.signIn(),
+      disabled: busy !== null,
+    };
+
+  const hint = !connected
+    ? "The workspace that opens is set by the account you connect. It cannot be chosen here."
+    : !hasWorkspace
+      ? "This account has no CareConsent workspace. Choose a patient, clinician or researcher account in MetaMask."
+      : "Detected from your wallet. To use another workspace, switch accounts in MetaMask.";
 
   return (
-    <div className="login">
+    // The detected role only tints the page; it opens nothing. The workspace still needs the signed message.
+    <div className="login" data-role={connected && hasWorkspace ? role : undefined}>
       <aside className="login-brand" aria-label="About CareConsent">
         <div className="login-logo-chip">
           <img src="/logo.png" alt="CareConsent" width="168" height="35" />
         </div>
         <div className="login-pitch">
-          <h2>Your health data. Your decision.</h2>
-          <p>
-            CareConsent lets patients decide which record versions a clinician or researcher can receive, and for how
-            long, with an access history anyone can check.
-          </p>
+          <h2>Consent you can verify.</h2>
+          <p>Patients decide which record versions a clinician or researcher receives, and for how long.</p>
         </div>
-        <ConsentIllustration />
         <ul className="login-points">
-          {VALUE_POINTS.map((p) => (
+          {PRINCIPLES.map((p) => (
             <li key={p.title}>
-              <span className="login-point-icon"><Icon name={p.icon} size={18} /></span>
+              <span className="login-point-icon"><Icon name={p.icon} size={16} /></span>
               <span>
                 <strong>{p.title}</strong>
                 <span>{p.text}</span>
@@ -91,7 +93,7 @@ export function LoginPage() {
             </li>
           ))}
         </ul>
-        <p className="login-brand-foot">Prototype · synthetic records only · no real patient data</p>
+        <p className="login-brand-foot">Prototype · synthetic records only · local development network</p>
       </aside>
 
       <main className="login-main" id="main">
@@ -99,35 +101,52 @@ export function LoginPage() {
           <img className="login-logo-mobile" src="/logo.png" alt="CareConsent" width="168" height="35" />
           <header>
             <h1>Sign in</h1>
-            <p className="muted">Use your wallet to open your workspace. There is no password.</p>
+            <p>Your wallet identifies you. There is no password.</p>
           </header>
 
           {sessionEnded && (
-            <p className="notice notice-warn" role="alert">
-              Your session ended because the wallet was disconnected, or the account or network changed. Nothing was
-              sent. Sign in again to continue.
+            <p className="login-note login-note-warn" role="alert">
+              <Icon name="alert" size={15} />
+              <span>Session ended: the wallet, account or network changed. Nothing was sent.</span>
             </p>
           )}
           {error && (
-            <p className="notice notice-error" role="alert">
-              {error}{" "}
+            <p className="login-note login-note-error" role="alert">
+              <Icon name="alert" size={15} />
+              <span>{error}</span>
               <button type="button" className="link-btn" onClick={wallet.clearError}>Dismiss</button>
             </p>
           )}
 
-          <ol className="login-steps" aria-label="Sign-in progress">
-            {steps.map((s, i) => (
-              <li key={s.title} className={`login-step is-${s.state}`} aria-current={s.state === "now" ? "step" : undefined}>
-                <span className="login-step-mark" aria-hidden="true">
-                  {s.state === "done" ? <Icon name="check" size={14} /> : s.state === "warn" ? <Icon name="alert" size={14} /> : i + 1}
-                </span>
-                <span className="login-step-text">
-                  <strong>{s.title}</strong>
-                  <span className={s.state === "warn" ? "warn-text" : ""}>{s.text}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
+          <ul className="login-status" aria-label="Connection status">
+            <StatusCell label="Wallet" value={hasProvider ? "MetaMask" : "Not installed"} tone={hasProvider ? "ok" : "warn"} />
+            <StatusCell label="Account" value={connected ? shortHex(address ?? "", 6, 4) : "Not connected"} tone={connected ? "ok" : "off"} />
+            <StatusCell
+              label="Network"
+              value={!connected ? `Chain ${EXPECTED_CHAIN_ID.toString()}` : onExpectedChain ? NETWORK_NAME : "Wrong network"}
+              tone={!connected ? "off" : onExpectedChain ? "ok" : "warn"}
+            />
+          </ul>
+
+          <section className="login-roles" aria-labelledby="login-roles-h">
+            <h2 id="login-roles-h">Workspace</h2>
+            <ul>
+              {WORKSPACES.map((w) => {
+                const detected = connected && role === w.role;
+                return (
+                  <li key={w.role} className={`login-role${detected ? " is-detected" : ""}`} data-role={w.role} aria-current={detected ? "true" : undefined}>
+                    <span className="login-role-icon" aria-hidden="true"><Icon name={w.icon} size={17} /></span>
+                    <span className="login-role-text">
+                      <strong>{ROLE_LABEL[w.role]}</strong>
+                      <span>{w.text}</span>
+                    </span>
+                    {detected && <span className="login-role-badge"><Icon name="check" size={13} /> Your account</span>}
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="login-hint">{hint}</p>
+          </section>
 
           {cta.href ? (
             <a className="btn btn-lg login-cta" href={cta.href} target="_blank" rel="noreferrer">
@@ -139,45 +158,40 @@ export function LoginPage() {
             </button>
           )}
           {connected && (
-            <p className="login-account small">
-              Connected as <span className="mono" title={address ?? ""}>{shortHex(address ?? "", 8, 6)}</span>.{" "}
+            <p className="login-account">
+              <span>
+                Connected as <span className="mono" title={address ?? ""}>{shortHex(address ?? "", 8, 6)}</span>
+              </span>
               <button type="button" className="link-btn" onClick={() => void wallet.disconnect()} disabled={busy !== null}>
                 Use another account
               </button>
             </p>
           )}
+          {connected && onExpectedChain && hasWorkspace && (
+            <p className="login-fine">You sign a one-time message. It sends no transaction and shares no data.</p>
+          )}
 
           {USE_MOCK && (
-            <>
-              <div className="login-or" role="separator" aria-label="or"><span>or</span></div>
-              <button type="button" className="btn btn-outline btn-lg login-demo-btn" onClick={() => navigate("/demo/patient/overview")}>
-                <Icon name="demo" size={18} /> Explore the demo <span className="badge badge-demo">Demo</span>
+            <div className="login-demo">
+              <button type="button" className="btn btn-outline login-demo-btn" onClick={() => navigate("/demo/patient/overview")}>
+                <Icon name="demo" size={16} /> Explore the demo
               </button>
-              <p className="login-demo-note small muted">
-                Synthetic data. No wallet needed. Nothing can be signed, sent or saved, and it gives no access to real records.
-              </p>
-            </>
+              <span>Synthetic data, no wallet. Nothing is signed or saved.</span>
+            </div>
           )}
 
           <details className="login-help">
             <summary>
-              <Icon name="help" size={16} /> New to MetaMask?
+              <Icon name="help" size={15} /> New to MetaMask?
             </summary>
-            <ol className="small">
-              <li>Install the MetaMask browser extension from metamask.io and create a wallet.</li>
-              <li>Come back here and choose “Connect MetaMask”.</li>
-              <li>
-                If asked, allow CareConsent to add the <strong>{NETWORK_NAME}</strong> network (chain {EXPECTED_CHAIN_ID.toString()}).
-              </li>
+            <ol>
+              <li>Install the MetaMask extension from metamask.io and create a wallet.</li>
+              <li>Choose “Connect MetaMask” and allow CareConsent to add the <strong>{NETWORK_NAME}</strong> network (chain {EXPECTED_CHAIN_ID.toString()}).</li>
               <li>Choose “Sign in” and approve the message. Nothing is sent or paid.</li>
             </ol>
           </details>
-
-
         </div>
-        <p className="login-foot small muted">
-          Development network: {NETWORK_NAME} (chain {EXPECTED_CHAIN_ID.toString()}) · CareConsent prototype
-        </p>
+        <p className="login-foot">{NETWORK_NAME} · chain {EXPECTED_CHAIN_ID.toString()} · CareConsent prototype</p>
       </main>
     </div>
   );
