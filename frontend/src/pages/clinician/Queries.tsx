@@ -6,6 +6,7 @@ import { listGrantsReceived, type GrantRow } from "../../chain/grants";
 import { groupByStatus, timeLeft } from "../../chain/grantView";
 import { SourceChip } from "../../components/DataCards";
 import { RESOURCE_LABEL, formatEpoch, shortHex } from "../../components/format";
+import { InfoTip } from "../../components/InfoTip";
 import { PageHeader } from "../../components/PageHeader";
 import { recipientName } from "../../components/Recipient";
 import { AccessDenied, Loading, ServiceUnavailable } from "../../components/StatusMessage";
@@ -105,10 +106,16 @@ export function ClinicianQueriesPage() {
   return (
     <>
       {header}
-      <p className="notice notice-warn" role="status">
-        <strong>The query service is not connected yet.</strong> You can choose a permission and a question, but running it
-        needs the gateway. Nothing has been requested, decrypted or released.
-      </p>
+      <div className="notice notice-warn notice-row" role="status">
+        <p>
+          <strong>The query service is not connected yet.</strong> Choosing works; running a question needs the gateway.
+          Nothing has been requested, decrypted or released.
+        </p>
+        <InfoTip label="How a question runs">
+          <p>The gateway checks the permission on the chain, decrypts only the record versions in it and runs the reviewed template.</p>
+          <p>It re-checks the permission and records a release receipt on the chain before any answer is shown.</p>
+        </InfoTip>
+      </div>
       {wantedMissing && (
         <p className="notice notice-info" role="status">
           The permission in the link is no longer active, so the first active one is selected instead.

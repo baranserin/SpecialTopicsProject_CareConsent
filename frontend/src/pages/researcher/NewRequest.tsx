@@ -6,6 +6,7 @@ import { RESEARCH_DURATIONS, parseFee, parsePatient } from "../../chain/research
 import type { TxState } from "../../chain/transactions";
 import { SourceChip } from "../../components/DataCards";
 import { formatEpoch, shortHex } from "../../components/format";
+import { InfoTip } from "../../components/InfoTip";
 import { PageHeader } from "../../components/PageHeader";
 import { recipientName } from "../../components/Recipient";
 import { AccessDenied, EmptyState, Loading, ServiceUnavailable } from "../../components/StatusMessage";
@@ -147,12 +148,16 @@ export function ResearcherNewRequestPage() {
         </div>
       )}
 
-      <p className="notice notice-info">
-        <strong>What the patient sees today:</strong> your address, the fee, the expiry and a commitment to the chosen
-        record versions. The study purpose and the requested fields are sent through the gateway, which is not connected
-        yet, so the patient cannot approve the request until it is. They can refuse it, and you can refund it after it
-        expires.
-      </p>
+      <div className="notice notice-info notice-row">
+        <p>
+          <strong>The patient can refuse this request but cannot approve it yet:</strong> the study purpose and fields
+          travel through the gateway, which is not connected.
+        </p>
+        <InfoTip label="What the patient sees">
+          <p>Today the patient sees your address, the fee, the expiry and a commitment to the chosen record versions.</p>
+          <p>If they refuse, or the request expires unanswered, the fee comes back to you.</p>
+        </InfoTip>
+      </div>
 
       <form
         className="rq-form"
