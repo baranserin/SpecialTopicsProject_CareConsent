@@ -5,6 +5,13 @@
 import {
   Activity,
   ArrowRight,
+  Ban,
+  CircleCheck,
+  CloudOff,
+  Info,
+  PenLine,
+  Send,
+  Timer,
   Building2,
   CalendarClock,
   Check,
@@ -71,6 +78,13 @@ const ICONS = {
   condition: HeartPulse,
   medication: Pill,
   allergy: TriangleAlert,
+  info: Info,
+  done: CircleCheck,
+  denied: Ban,
+  offline: CloudOff,
+  sign: PenLine,
+  send: Send,
+  timer: Timer,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

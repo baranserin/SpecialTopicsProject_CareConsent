@@ -1,10 +1,10 @@
 /* Clinician and researcher workspaces: data tables, pickers and forms.
    Same tokens, borders and radii as the patient pages; no new colours. */
-.page-clinician > .panel,
-.page-clinician > .notice,
-.page-clinician > .query-layout,
-.page-researcher > .panel,
-.page-researcher > .notice,
+.page-enter > .panel,
+.page-enter > .notice,
+.page-enter > .notice-row,
+.page-enter > .query-layout,
+.page-enter > .stat-grid,
 .rq-form > .panel { margin-bottom: var(--s-4); }
 
 .nowrap { white-space: nowrap; }

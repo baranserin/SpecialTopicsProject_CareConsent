@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
+import { Toasts } from "../components/Toasts";
 import { WalletNotices } from "../components/WalletControls";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
@@ -62,7 +63,7 @@ function Frame() {
   }, [navOpen]);
 
   return (
-    <div className="shell">
+    <div className="shell" data-role={role}>
       <a className="skip-link" href="#main" onClick={() => mainRef.current?.focus()}>
         Skip to content
       </a>
@@ -79,8 +80,12 @@ function Frame() {
           <WalletNotices wallet={wallet} />
         )}
         <main id="main" ref={mainRef} tabIndex={-1} className={`page page-${role}`}>
-          <Outlet />
+          {/* Keyed by path: each page enters with one short fade (none under reduced motion). */}
+          <div key={pathname} className="page-enter">
+            <Outlet />
+          </div>
         </main>
+        {mode === "live" && <Toasts />}
       </div>
     </div>
   );

@@ -142,7 +142,7 @@ export async function runTransaction(
       return finish({ phase: "reverted", label, hash: tx.hash, message: "The transaction was reverted by the contract." });
     }
     // Tell the page the chain changed, so the displayed block number and balances refresh.
-    window.dispatchEvent(new CustomEvent(TX_CONFIRMED_EVENT, { detail: { blockNumber: receipt.blockNumber } }));
+    window.dispatchEvent(new CustomEvent(TX_CONFIRMED_EVENT, { detail: { blockNumber: receipt.blockNumber, label } }));
     return finish({ phase: "confirmed", label, hash: tx.hash, blockNumber: receipt.blockNumber });
   } catch (e) {
     if (isError(e, "TRANSACTION_REPLACED")) {
