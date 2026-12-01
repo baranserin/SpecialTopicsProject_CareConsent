@@ -5,6 +5,7 @@ import { landingAfterSignIn } from "../app/guards";
 import { useSession } from "../app/session";
 import { shortHex } from "../components/format";
 import { Icon, type IconName } from "../components/icons";
+import { ConsentRibbon, GlassShield } from "../components/LoginArt";
 import { EXPECTED_CHAIN_ID, NETWORK_NAME, ROLE_LABEL, type Role } from "../wallet/wallet";
 
 type WorkspaceRole = "patient" | "clinician" | "researcher";
@@ -13,6 +14,13 @@ const ROLES: { role: WorkspaceRole; icon: IconName; text: string }[] = [
   { role: "patient", icon: "user", text: "Share record versions and see who received them." },
   { role: "clinician", icon: "clinician", text: "Review records patients shared for treatment." },
   { role: "researcher", icon: "researcher", text: "Request study data with test credits." },
+];
+
+/** What CareConsent does, shown around the shield. Product facts, not figures. */
+const FACTS: { icon: IconName; title: string; text: string; place: string }[] = [
+  { icon: "key", title: "Patient-signed consent", text: "Every permission is signed in the patient's wallet.", place: "a" },
+  { icon: "lock", title: "Encrypted off the chain", text: "Records stay encrypted; the chain keeps commitments.", place: "b" },
+  { icon: "activity", title: "Verifiable releases", text: "Each release is anchored and can be checked.", place: "c" },
 ];
 
 const isWorkspaceRole = (r: Role): r is WorkspaceRole => r === "patient" || r === "clinician" || r === "researcher";
@@ -78,20 +86,39 @@ export function LoginPage() {
 
   return (
     <div className="login" data-role={selected}>
-      <div className="login-wrap">
-        <header className="login-top">
+      <div className="login-frame">
+        {/* left: brand, headline and the decorative scene */}
+        <section className="login-hero" aria-labelledby="login-title">
           <span className="login-logo">
             <img src="/logo.png" alt="CareConsent" width="168" height="35" />
           </span>
-          <span className="login-env">{NETWORK_NAME}</span>
-        </header>
-
-        <main className="login-main" id="main">
           <div className="login-intro">
-            <h1>Welcome to CareConsent</h1>
+            <h1 id="login-title">Welcome to CareConsent</h1>
             <p>Secure access to your healthcare workspace.</p>
           </div>
+          <div className="login-scene" aria-hidden="true">
+            <ConsentRibbon />
+            <GlassShield />
+            {FACTS.map((f) => (
+              <span key={f.title} className={`scene-chip scene-chip-${f.place}`}>
+                <span className="scene-chip-icon"><Icon name={f.icon} size={15} /></span>
+                <span>
+                  <strong>{f.title}</strong>
+                  <span>{f.text}</span>
+                </span>
+              </span>
+            ))}
+          </div>
+          {/* the same facts as plain text for assistive technology */}
+          <ul className="sr-only">
+            {FACTS.map((f) => (
+              <li key={f.title}>{f.title}: {f.text}</li>
+            ))}
+          </ul>
+        </section>
 
+        {/* right: role selection and wallet */}
+        <main className="login-panel" id="main">
           {sessionEnded && (
             <p className="login-note login-note-warn" role="alert">
               <Icon name="alert" size={15} />
@@ -217,9 +244,8 @@ export function LoginPage() {
               </ol>
             </details>
           </div>
+          <p className="login-foot">{NETWORK_NAME} · synthetic records only</p>
         </main>
-
-        <footer className="login-foot">CareConsent prototype · synthetic records only</footer>
       </div>
     </div>
   );

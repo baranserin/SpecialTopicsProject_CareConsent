@@ -390,7 +390,7 @@ async function main() {
     const signs0 = await ev("window.__wallet.log.filter(m => m === 'personal_sign').length");
     await ev(`window.__wallet.nextAccount = ${JSON.stringify(CLINICIAN)}`);
     await click(".login-cta", "Switch to a clinician account");
-    await waitFor("/Continue as Clinician/.test(document.querySelector('.login-cta')?.textContent || '')", 6000);
+    await waitFor("/Continue as Clinician/.test(document.querySelector('.login-cta')?.textContent || '') && !document.querySelector('.login-cta').disabled", 6000);
     rs = await roleState();
     check("switching opens MetaMask's account picker, asks for no signature and opens nothing", (await ev("window.__wallet.log.includes('wallet_requestPermissions')")) === true && (await ev("window.__wallet.log.filter(m => m === 'personal_sign').length")) === signs0 && (await ev("location.pathname")) === "/login");
     check("after picking the clinician account the chosen role is kept and the button reads 'Continue as Clinician'", rs.sel === "clinician" && rs.cta === "Continue as Clinician" && !rs.disabled && rs.mismatch === "" && /Connected/.test(await text(".role-card[data-role=clinician]")), JSON.stringify(rs));
@@ -404,7 +404,7 @@ async function main() {
     await click(".role-card", "Patient"); await sleep(250);
     await ev(`window.__wallet.nextAccount = ${JSON.stringify(PATIENT)}`);
     await click(".login-cta", "Switch to a patient account");
-    await waitFor("/Continue as Patient/.test(document.querySelector('.login-cta')?.textContent || '')", 6000);
+    await waitFor("/Continue as Patient/.test(document.querySelector('.login-cta')?.textContent || '') && !document.querySelector('.login-cta').disabled", 6000);
     rs = await roleState();
     check("switching back to the patient account keeps Patient selected and enables 'Continue as Patient'", rs.sel === "patient" && rs.cta === "Continue as Patient" && !rs.disabled, JSON.stringify(rs));
     await axeCheck("the sign-in page with a connected wallet");
