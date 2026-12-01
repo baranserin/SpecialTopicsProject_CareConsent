@@ -2,7 +2,7 @@
  * Gateway release events as anchored on chain (ConsentManager.ReleaseRecorded). These are real
  * chain data. The private receipt details (versions, outcome) come from the gateway, not the chain.
  */
-import type { EventLog } from "ethers";
+import type { EventLog, Log } from "ethers";
 import { getContract } from "./contracts";
 import { getBrowserProvider } from "../wallet/wallet";
 import type { Address, Bytes32, Purpose, UnixSeconds } from "../types/models";
@@ -25,8 +25,17 @@ export async function listReleasesForGrants(grantIds: Bytes32[]): Promise<OnChai
   const perGrant = await Promise.all(
     grantIds.map((id) => consent.queryFilter(consent.filters.ReleaseRecorded(null, id))),
   );
-  return perGrant
-    .flat()
+  return toReleases(perGrant.flat());
+}
+
+/** Every release the gateway recorded to `grantee` (what a clinician has been sent). */
+export async function listReleasesTo(grantee: Address): Promise<OnChainRelease[]> {
+  const consent = getContract("ConsentManager", getBrowserProvider());
+  return toReleases(await consent.queryFilter(consent.filters.ReleaseRecorded(null, null, grantee)));
+}
+
+function toReleases(events: (EventLog | Log)[]): OnChainRelease[] {
+  return events
     .map((e) => {
       const a = (e as EventLog).args;
       return {

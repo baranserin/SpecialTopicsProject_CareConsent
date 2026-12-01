@@ -1,0 +1,47 @@
+/* Clinician workspace: permissions table, question picker and request summary.
+   Same tokens, borders and radii as the patient pages; no new colours. */
+.page-clinician > .panel,
+.page-clinician > .notice,
+.page-clinician > .query-layout { margin-bottom: var(--s-4); }
+
+.nowrap { white-space: nowrap; }
+
+/* permissions table */
+.perm-who { display: inline-flex; flex-direction: column; gap: 2px; min-width: 0; }
+.perm-ends { display: inline-flex; flex-direction: column; gap: 1px; }
+.perm-row td:last-child { text-align: right; white-space: nowrap; }
+.perm-expired td, .perm-revoked td { color: var(--muted); }
+.perm-expired .recipient-name, .perm-revoked .recipient-name { color: var(--text); }
+.perm-foot { display: flex; align-items: flex-start; gap: 6px; max-width: 90ch; }
+.perm-foot .icon { flex: none; margin-top: 3px; }
+
+/* question picker */
+.query-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--s-4); align-items: start; }
+.field select { max-width: 100%; }
+.template-list { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.template {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 var(--s-3); align-items: start;
+  padding: var(--s-3); border: 1px solid transparent; border-top-color: #edf2f5; cursor: pointer;
+}
+.template:first-of-type { border-top-color: transparent; }
+.template:hover { background: #f8fafb; }
+.template.is-on { border-color: var(--accent); border-radius: var(--r-sm); background: var(--accent-soft); }
+.template.is-on + .template { border-top-color: transparent; }
+.template input { margin-top: 4px; width: 1rem; height: 1rem; accent-color: var(--accent); }
+.template-body { display: flex; flex-direction: column; gap: 2px; }
+.template-title { font-weight: 600; color: var(--ink-strong); }
+.template .chip { align-self: center; }
+
+/* request page */
+.addr-box { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); padding: var(--s-3); border: 1px solid var(--border); border-radius: var(--r-md); background: #f8fafb; }
+.addr-full { flex: 1 1 22rem; min-width: 0; overflow-wrap: anywhere; color: var(--ink-strong); }
+.btn .icon { margin-right: 2px; }
+
+@media (max-width: 1099px) {
+  .query-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 679px) {
+  .perm-row td:last-child { text-align: left; }
+  .table-stack td .perm-who, .table-stack td .perm-ends { align-items: flex-end; text-align: right; }
+  .row-gap { flex-wrap: wrap; gap: var(--s-2) var(--s-4); }
+}

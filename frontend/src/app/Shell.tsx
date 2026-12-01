@@ -12,7 +12,7 @@ const isMobile = () => window.matchMedia("(max-width: 759px)").matches;
 
 function Frame() {
   const { wallet } = useSession();
-  const { mode } = useWorkspace();
+  const { mode, role } = useWorkspace();
   const { pathname } = useLocation();
   const [navOpen, setNavOpen] = useState(false);
   const menuRef = useRef<HTMLButtonElement>(null);
@@ -78,7 +78,7 @@ function Frame() {
         ) : (
           <WalletNotices wallet={wallet} />
         )}
-        <main id="main" ref={mainRef} tabIndex={-1} className="page">
+        <main id="main" ref={mainRef} tabIndex={-1} className={`page page-${role}`}>
           <Outlet />
         </main>
       </div>

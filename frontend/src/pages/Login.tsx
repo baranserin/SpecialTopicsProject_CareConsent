@@ -1,7 +1,7 @@
 import { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { USE_MOCK } from "../api/records";
-import { roleHome } from "../app/guards";
+import { landingAfterSignIn } from "../app/guards";
 import { useSession } from "../app/session";
 import { shortHex } from "../components/format";
 import { Icon, type IconName } from "../components/icons";
@@ -19,11 +19,14 @@ const VALUE_POINTS: { icon: IconName; title: string; text: string }[] = [
 export function LoginPage() {
   const { wallet, sessionEnded } = useSession();
   const navigate = useNavigate();
+  const location = useLocation();
   const { hasProvider, address, onExpectedChain, busy, error } = wallet;
 
   useEffect(() => {
-    if (wallet.session) navigate(roleHome(wallet.session.role), { replace: true });
-  }, [wallet.session, navigate]);
+    // Back to the page asked for before sign-in, but only inside the person's own workspace.
+    const from = (location.state as { from?: unknown } | null)?.from;
+    if (wallet.session) navigate(landingAfterSignIn(wallet.session.role, from), { replace: true });
+  }, [wallet.session, navigate, location.state]);
 
   const connected = address !== null;
   const steps: { title: string; text: string; state: StepState }[] = [
