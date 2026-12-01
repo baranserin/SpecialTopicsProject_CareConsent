@@ -5,15 +5,17 @@
  */
 import { isError, type ContractTransactionResponse } from "ethers";
 import { CONTRACT_INTERFACES, CONTRACT_NAMES } from "./contracts";
+import { judgePending, stuckMessage } from "./txHealth";
 
 export type TxState =
   | { phase: "idle" }
   | { phase: "awaiting-signature"; label: string }
-  | { phase: "pending"; label: string; hash: string }
+  /** `notice` is set while waiting takes unusually long ("slow") or the chain does not answer ("unreachable"). */
+  | { phase: "pending"; label: string; hash: string; notice?: "slow" | "unreachable" }
   | { phase: "confirmed"; label: string; hash: string; blockNumber: number }
   | { phase: "rejected"; label: string; message: string }
   | { phase: "reverted"; label: string; message: string; errorName?: string; hash?: string }
-  | { phase: "failed"; label: string; message: string };
+  | { phase: "failed"; label: string; message: string; hash?: string };
 
 /** Plain-language text for the custom errors a frontend-signed transaction can hit. */
 const ERROR_TEXT: Record<string, string> = {
@@ -131,8 +133,11 @@ export async function runTransaction(
     return finish({ phase: "failed", label, message: "The transaction could not be sent. Check MetaMask and the local chain." });
   }
   onState({ phase: "pending", label, hash: tx.hash });
+  const watch = watchPending(tx, (notice) => onState({ phase: "pending", label, hash: tx.hash, notice }));
   try {
-    const receipt = await tx.wait();
+    const outcome = await Promise.race([tx.wait().then((receipt) => ({ receipt })), watch.stuck]);
+    if ("message" in outcome) return finish({ phase: "failed", label, hash: tx.hash, message: outcome.message });
+    const { receipt } = outcome;
     if (!receipt || receipt.status !== 1) {
       return finish({ phase: "reverted", label, hash: tx.hash, message: "The transaction was reverted by the contract." });
     }
@@ -140,6 +145,9 @@ export async function runTransaction(
     window.dispatchEvent(new CustomEvent(TX_CONFIRMED_EVENT, { detail: { blockNumber: receipt.blockNumber } }));
     return finish({ phase: "confirmed", label, hash: tx.hash, blockNumber: receipt.blockNumber });
   } catch (e) {
+    if (isError(e, "TRANSACTION_REPLACED")) {
+      return finish({ phase: "failed", label, hash: tx.hash, message: stuckMessage({ kind: "replaced" }, tx.nonce) });
+    }
     const decoded = decodeContractError(e);
     return finish({
       phase: "reverted",
@@ -148,5 +156,60 @@ export async function runTransaction(
       message: decoded?.message ?? "The transaction was reverted by the contract.",
       errorName: decoded?.name,
     });
+  } finally {
+    watch.stop();
   }
+}
+
+const POLL_MS = 2_000;
+
+/**
+ * While a sent transaction waits for its receipt, asks the chain every two seconds why it might not
+ * be confirmed (txHealth.ts). Reports "slow" / "unreachable" through `onNotice` and resolves `stuck`
+ * when waiting cannot succeed (nonce gap, replaced) or took too long. A nonce gap must be seen twice
+ * in a row, so a single stale answer never ends a valid transaction.
+ */
+function watchPending(
+  tx: ContractTransactionResponse,
+  onNotice: (notice: "slow" | "unreachable" | undefined) => void,
+): { stuck: Promise<{ message: string }>; stop: () => void } {
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const started = Date.now();
+  let gapSeen = 0;
+  let lastNotice: "slow" | "unreachable" | undefined;
+
+  const stuck = new Promise<{ message: string }>((resolve) => {
+    const tick = async () => {
+      if (stopped) return;
+      const provider = tx.provider;
+      const [latestNonce, pendingNonce, receipt] = await Promise.all([
+        provider.getTransactionCount(tx.from, "latest").catch(() => null),
+        provider.getTransactionCount(tx.from, "pending").catch(() => null),
+        provider.getTransactionReceipt(tx.hash).catch(() => null),
+      ]);
+      if (stopped) return;
+      const verdict = judgePending({ txNonce: tx.nonce, latestNonce, pendingNonce, mined: receipt !== null, elapsedMs: Date.now() - started });
+      gapSeen = verdict.kind === "nonce-gap" ? gapSeen + 1 : 0;
+      if ((verdict.kind === "nonce-gap" && gapSeen >= 2) || verdict.kind === "replaced" || verdict.kind === "timeout") {
+        resolve({ message: stuckMessage(verdict, tx.nonce) });
+        return;
+      }
+      const notice = verdict.kind === "slow" || verdict.kind === "unreachable" ? verdict.kind : undefined;
+      if (notice !== lastNotice) {
+        lastNotice = notice;
+        onNotice(notice);
+      }
+      timer = setTimeout(() => void tick(), POLL_MS);
+    };
+    timer = setTimeout(() => void tick(), POLL_MS);
+  });
+
+  return {
+    stuck,
+    stop: () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+    },
+  };
 }

@@ -25,7 +25,7 @@ globalThis.localStorage = {
   removeItem: (k) => void store.delete(k),
 };
 
-let receipts, models, memory, roles, view, queries, dir;
+let receipts, models, memory, roles, view, queries, health, dir;
 before(async () => {
   dir = mkdtempSync(join(tmpdir(), "careconsent-logic-"));
   await build({
@@ -37,6 +37,7 @@ before(async () => {
       roles: "src/app/roleRoutes.ts",
       view: "src/chain/grantView.ts",
       queries: "src/api/clinicalQueries.ts",
+      health: "src/chain/txHealth.ts",
     },
     bundle: true,
     platform: "node",
@@ -46,8 +47,8 @@ before(async () => {
     logLevel: "silent",
   });
   const load = (name) => import(pathToFileURL(join(dir, `${name}.mjs`)).href);
-  [receipts, models, memory, roles, view, queries] = await Promise.all(
-    ["receipts", "models", "memory", "roles", "view", "queries"].map(load),
+  [receipts, models, memory, roles, view, queries, health] = await Promise.all(
+    ["receipts", "models", "memory", "roles", "view", "queries", "health"].map(load),
   );
 });
 after(() => dir && rmSync(dir, { recursive: true, force: true }));
@@ -181,5 +182,37 @@ test("clinical query templates", async (t) => {
     const w = queries.evaluationWindow(at);
     assert.equal(new Date(w.start * 1000).toISOString(), "2025-12-01T00:00:00.000Z");
     assert.equal(new Date(w.end * 1000).toISOString(), "2026-12-01T00:00:00.000Z");
+  });
+});
+
+test("why a sent transaction is not confirmed", async (t) => {
+  const base = { txNonce: 0, latestNonce: 0, pendingNonce: 1, mined: false, elapsedMs: 2000 };
+  await t.test("a normal pending transaction is just waiting", () => assert.deepEqual(health.judgePending(base), { kind: "waiting" }));
+  await t.test("a mined transaction is left to the receipt", () => assert.deepEqual(health.judgePending({ ...base, mined: true, elapsedMs: 999999 }), { kind: "waiting" }));
+  await t.test("nonce 7 on a chain expecting 0 is a nonce gap (the case seen after a chain rollback)", () => {
+    assert.deepEqual(health.judgePending({ ...base, txNonce: 7, latestNonce: 0, pendingNonce: 0 }), { kind: "nonce-gap", expected: 0 });
+  });
+  await t.test("a higher nonce that the node can still execute next is not a gap", () => {
+    assert.deepEqual(health.judgePending({ ...base, txNonce: 1, latestNonce: 0, pendingNonce: 2 }), { kind: "waiting" });
+  });
+  await t.test("a nonce already used on chain without a receipt means it was replaced", () => {
+    assert.deepEqual(health.judgePending({ ...base, txNonce: 2, latestNonce: 3, pendingNonce: 3 }), { kind: "replaced" });
+  });
+  await t.test("long waits become slow, then time out", () => {
+    assert.equal(health.judgePending({ ...base, elapsedMs: health.SLOW_AFTER_MS }).kind, "slow");
+    assert.equal(health.judgePending({ ...base, elapsedMs: health.GIVE_UP_AFTER_MS }).kind, "timeout");
+  });
+  await t.test("an unreachable chain is reported, and times out after the limit", () => {
+    assert.equal(health.judgePending({ ...base, latestNonce: null, pendingNonce: null }).kind, "unreachable");
+    assert.equal(health.judgePending({ ...base, latestNonce: null, pendingNonce: null, elapsedMs: health.GIVE_UP_AFTER_MS }).kind, "timeout");
+  });
+  await t.test("the nonce-gap message names both numbers, says nothing changed and how to fix it", () => {
+    const m = health.stuckMessage({ kind: "nonce-gap", expected: 0 }, 7);
+    assert.match(m, /numbered this transaction 7, but the chain expects number 0/);
+    assert.match(m, /Nothing was changed/);
+    assert.match(m, /Clear activity tab data/);
+  });
+  await t.test("the timeout message warns that it may still be confirmed", () => {
+    assert.match(health.stuckMessage({ kind: "timeout" }, 0), /may still be confirmed later/);
   });
 });

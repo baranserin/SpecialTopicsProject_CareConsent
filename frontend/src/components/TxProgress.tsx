@@ -17,10 +17,23 @@ export function TxProgress({ state }: { state: TxState }) {
       );
     case "pending":
       return (
-        <p className="notice notice-info" role="status">
-          Sent. Waiting for the chain to confirm. Keep this window open.{" "}
-          <span className="mono" title={state.hash}>{shortHex(state.hash, 10, 8)}</span>
-        </p>
+        <div className={`notice ${state.notice ? "notice-warn" : "notice-info"}`} role="status">
+          <p>
+            Sent. Waiting for the chain to confirm. Keep this window open.{" "}
+            <span className="mono" title={state.hash}>{shortHex(state.hash, 10, 8)}</span>
+          </p>
+          {state.notice === "slow" && (
+            <p className="tx-hint">
+              This is taking longer than usual; the local chain normally confirms at once. Nothing is shown as changed
+              until it is confirmed. CareConsent keeps checking and will tell you if it cannot be confirmed.
+            </p>
+          )}
+          {state.notice === "unreachable" && (
+            <p className="tx-hint">
+              The local chain is not answering. Check that Anvil is running. CareConsent keeps checking.
+            </p>
+          )}
+        </div>
       );
     case "confirmed":
       return (
@@ -44,6 +57,12 @@ export function TxProgress({ state }: { state: TxState }) {
       return (
         <p className="notice notice-error" role="alert">
           {state.message}
+          {state.hash && (
+            <>
+              {" "}
+              <span className="mono" title={state.hash}>{shortHex(state.hash, 10, 8)}</span>
+            </>
+          )}
         </p>
       );
   }

@@ -117,6 +117,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .notice-info { background: var(--info-soft); color: var(--info); border-color: #c5dde8; }
 .notice-ok { background: var(--ok-soft); color: var(--ok); border-color: #bfe3cd; }
 .notice-warn { background: var(--warn-soft); color: var(--warn); border-color: #ecd3a2; }
+.tx-hint { margin-top: var(--s-2); }
 .notice-error { background: var(--bad-soft); color: var(--bad); border-color: #efc2c2; }
 .notice-bar { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; justify-content: space-between; align-items: center; margin-bottom: 0.9rem; }
 .banner {
