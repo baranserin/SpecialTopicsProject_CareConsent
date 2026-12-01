@@ -43,7 +43,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 
 ### Work log
 
-20 entries; chain intact; head fingerprint 40df98903738d0ea3c9b99bb4207cc143ffd31f4b705728b63e4d08719708a4c.
+24 entries; chain intact; head fingerprint 07d68c4153696a8b494d124e7c2bb785e47c22bfcc891a017b53eff4e1644229.
 
 | No. | Time (UTC) | Member | Process | Hours | What | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -67,6 +67,10 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 | 18 | 2026-12-01 18:01 | Elif Naz Akdora | Verification | 1 | Built a repeatable verification suite for the patient workspace, covering 21 logic tests and 101 end-to-end checks on a local Anvil chain. Verified consent creation, revocation, expiry, transaction handling, release verification states, demo isolation and mobile navigation. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/6c76473 |
 | 19 | 2026-12-01 18:02 | Elif Naz Akdora | Implementation | 1.25 | Implemented the clinician and researcher workspaces with role-based navigation, blockchain-backed permission states, clinical query templates, test-credit funding and refunds. Refined the shared interface and MetaMask account-switching flow while clearly identifying gateway-dependent features. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/10 |
 | 20 | 2026-12-01 18:03 | Elif Naz Akdora | Verification | 1 | Extended frontend verification to 54 logic tests and 262 end-to-end checks, covering research funding, refunds, clinician permission states and role switching. Completed 17 accessibility audits, 50 responsive layout checks and 8 chain persistence tests. Verified account switching with real MetaMask and resolved nonce and account-ordering issues. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/10 |
+| 21 | 2026-12-01 22:33 | Enes Malik Çolak | Verification | 2 | Implemented and reviewed a deterministic synthetic acceptance fixture generator using pinned Git source revisions. Generated 50 synthetic patient bundles containing 1,000 clinical resources and verified all 52 permanent fixture files. Prepared reproducible consent, research, storage-negative and performance workload definitions. Retrospective entry for work completed on 1 December 2026; hours estimated from active work. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/ccaf8ce2faa9a9a69fb49c5825f78ab869a84e49 |
+| 22 | 2026-12-01 22:34 | Enes Malik Çolak | System/software requirements definition | 1.25 | Created the Requirements Traceability Matrix covering all 27 functional and 20 non-functional requirements, 12 user stories, 15 use cases and 29 acceptance test cases. Established 221 requirement-to-test-case relationships and 685 primary traceability relationships, including objective, scope, epic and acceptance coverage. Retrospective entry for work completed on 1–2 December 2026; hours estimated from active work. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/5a09921518fa477038368b67498f028b1e373f9c |
+| 23 | 2026-12-01 22:34 | Enes Malik Çolak | Validation | 1.25 | Prepared and refined a reproducible demonstration runbook containing 33 steps across reference verification, component demonstrations and planned integrated workflows. Defined clinical consent, antibiotic queries, research settlement, expiry, revocation and privacy scenarios with expected outcomes, evidence requirements and explicit integration limitations. Integrated validation remains pending. Retrospective entry for work completed on 1–2 December 2026; hours estimated from active work. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/d6cab0a926f3fb7feff6544e6e4a81c4e801ac12 |
+| 24 | 2026-12-01 22:35 | Enes Malik Çolak | Verification | 2 | Prepared reproducible verification tools and integrity-checked evidence, reconciled acceptance documentation with upstream implementation, and completed PR #11 using a regular merge commit. Executed all five post-merge verification commands and the A6 evidence check successfully, confirming 39 semantic checks, 52 fixture files, 47 requirements and seven evidence entries. Documented outstanding integration limitations and requested human peer review, which remains pending. Retrospective entry for work completed on 1–2 December 2026; hours estimated from active work. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/issues/8#issuecomment-7327884678 |
 
 ## 1. Mission
 
@@ -365,7 +369,7 @@ Project grade 92.7 (60%), team grade 86 (20%), individual contribution (20%).
 
 | Member | Student number | Individual | Member grade |
 | --- | --- | --- | --- |
-| Bahattin Baran Serin | 2300006459 | 100 | 92.8 |
+| Bahattin Baran Serin | 2300006459 | 67 | 86.2 |
 | Elif Naz Akdora | 2300003761 | 100 | 92.8 |
 | Ayset Mammadova | 2300003102 | 22 | 77.2 |
 | Enes Malik Çolak | 2200005577 | 100 | 92.8 |
