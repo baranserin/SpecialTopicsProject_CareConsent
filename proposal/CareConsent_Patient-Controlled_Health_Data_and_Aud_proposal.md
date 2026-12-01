@@ -43,7 +43,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 
 ### Work log
 
-24 entries; chain intact; head fingerprint 07d68c4153696a8b494d124e7c2bb785e47c22bfcc891a017b53eff4e1644229.
+25 entries; chain intact; head fingerprint 2f523cd873f4dec30bc80413cb2feaf96d4b223900c0d2aebfdc17df2c710473.
 
 | No. | Time (UTC) | Member | Process | Hours | What | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -71,6 +71,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 | 22 | 2026-12-01 22:34 | Enes Malik Çolak | System/software requirements definition | 1.25 | Created the Requirements Traceability Matrix covering all 27 functional and 20 non-functional requirements, 12 user stories, 15 use cases and 29 acceptance test cases. Established 221 requirement-to-test-case relationships and 685 primary traceability relationships, including objective, scope, epic and acceptance coverage. Retrospective entry for work completed on 1–2 December 2026; hours estimated from active work. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/5a09921518fa477038368b67498f028b1e373f9c |
 | 23 | 2026-12-01 22:34 | Enes Malik Çolak | Validation | 1.25 | Prepared and refined a reproducible demonstration runbook containing 33 steps across reference verification, component demonstrations and planned integrated workflows. Defined clinical consent, antibiotic queries, research settlement, expiry, revocation and privacy scenarios with expected outcomes, evidence requirements and explicit integration limitations. Integrated validation remains pending. Retrospective entry for work completed on 1–2 December 2026; hours estimated from active work. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/d6cab0a926f3fb7feff6544e6e4a81c4e801ac12 |
 | 24 | 2026-12-01 22:35 | Enes Malik Çolak | Verification | 2 | Prepared reproducible verification tools and integrity-checked evidence, reconciled acceptance documentation with upstream implementation, and completed PR #11 using a regular merge commit. Executed all five post-merge verification commands and the A6 evidence check successfully, confirming 39 semantic checks, 52 fixture files, 47 requirements and seven evidence entries. Documented outstanding integration limitations and requested human peer review, which remains pending. Retrospective entry for work completed on 1–2 December 2026; hours estimated from active work. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/issues/8#issuecomment-7327884678 |
+| 25 | 2026-12-01 22:48 | Enes Malik Çolak | System/software requirements definition | 0.25 | Corrected the invalid evidence URL in work log entry #14 by providing the verified commit SHA for the detailed system use cases. The original work description, process and recorded working hours remain unchanged. This correction does not claim additional project work hours. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/98dba7198c19372f941d709a7f9cd09c18945a1d |
 
 ## 1. Mission
 

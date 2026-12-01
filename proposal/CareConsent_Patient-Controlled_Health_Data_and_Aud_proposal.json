@@ -4,7 +4,7 @@
  "stage": "proposal",
  "stageLabel": "Proposal",
  "stageFills": "The plan: who the system is for, what it will do, how it will be built and checked, and who does what. Nothing is implemented yet: the Delivery and evidence part stays empty.",
- "saved": "2026-12-01T22:37:26.021Z",
+ "saved": "2026-12-01T22:48:45.540Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -495,6 +495,20 @@
     "ref": "",
     "prev": "dd22305528e2d233bc36ce4c55b77ebde77e5e74a79b505f6b2ce46db0ada29f",
     "hash": "07d68c4153696a8b494d124e7c2bb785e47c22bfcc891a017b53eff4e1644229"
+   },
+   {
+    "seq": 25,
+    "ts": "2026-12-01T22:48:06.472Z",
+    "member": "Enes Malik Çolak",
+    "process": "P03",
+    "story": "",
+    "hours": 0.25,
+    "description": "Corrected the invalid evidence URL in work log entry #14 by providing the verified commit SHA for the detailed system use cases. The original work description, process and recorded working hours remain unchanged. This correction does not claim additional project work hours.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/98dba7198c19372f941d709a7f9cd09c18945a1d",
+    "kind": "work",
+    "ref": "",
+    "prev": "07d68c4153696a8b494d124e7c2bb785e47c22bfcc891a017b53eff4e1644229",
+    "hash": "2f523cd873f4dec30bc80413cb2feaf96d4b223900c0d2aebfdc17df2c710473"
    }
   ],
   "customers": [],
