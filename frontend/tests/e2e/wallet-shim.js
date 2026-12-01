@@ -10,6 +10,9 @@
  *   window.__wallet.nonceOffset = n    -> transactions use (chain nonce + n), like MetaMask after
  *                                         the chain was rolled back under it (a nonce gap)
  *   window.__wallet.nextAccount = addr -> the next wallet_requestPermissions (account picker) picks addr
+ * sessionStorage "shim-permitted" (JSON list) adds accounts the site may also use, like MetaMask after
+ * several accounts were connected once: eth_accounts lists the selected account first, then the others,
+ * and a signature or transaction from a permitted account is made with that account.
  */(() => {
   const RPC = window.__SHIM_RPC || "http://127.0.0.1:8546";
   // Account #2 (patient) by default; a test switches account with sessionStorage "shim-account".
@@ -18,14 +21,17 @@
   const rpc = (method, params) => fetch(RPC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method, params }) })
     .then(r => r.json()).then(j => { if (j.error) { const e = new Error(j.error.message); e.code = j.error.code; e.data = j.error.data; throw e; } return j.result; });
   const rejectErr = () => { const e = new Error("User rejected the request."); e.code = 4001; return e; };
+  const permitted = () => { const extra = JSON.parse(sessionStorage.getItem("shim-permitted") || "[]"); return [ACCT, ...extra.filter(a => a.toLowerCase() !== ACCT.toLowerCase())]; };
+  // MetaMask refuses a request from an account the site is not permitted to use (EIP-1193 4100).
+  const fromOf = (addr) => { if (!addr) return ACCT; if (!permitted().some(a => a.toLowerCase() === String(addr).toLowerCase())) { const e = new Error("The requested account has not been authorized."); e.code = 4100; throw e; } return addr; };
   window.ethereum = {
     isMetaMask: true,
     request: async ({ method, params = [] }) => {
       w.log.push(method);
       const connected = sessionStorage.getItem("shim-connected") === "1";
       switch (method) {
-        case "eth_requestAccounts": sessionStorage.setItem("shim-connected", "1"); return [ACCT];
-        case "eth_accounts": return connected ? [ACCT] : [];
+        case "eth_requestAccounts": sessionStorage.setItem("shim-connected", "1"); return permitted();
+        case "eth_accounts": return connected ? permitted() : [];
         case "wallet_revokePermissions": sessionStorage.removeItem("shim-connected"); (L.accountsChanged || []).forEach(f => f([])); return null;
         case "wallet_switchEthereumChain": case "wallet_addEthereumChain": return null;
         case "wallet_requestPermissions":
@@ -37,7 +43,7 @@
             (L.accountsChanged || []).forEach(f => f([ACCT]));
           }
           return [{ parentCapability: "eth_accounts" }];
-        case "personal_sign": if (w.reject) throw rejectErr(); return rpc("personal_sign", [params[0], params[1]]);
+        case "personal_sign": if (w.reject) throw rejectErr(); return rpc("personal_sign", [params[0], fromOf(params[1])]);
         case "eth_sendTransaction":
           if (w.reject) throw rejectErr();
           if (w.failSend) { const e = new Error("Internal JSON-RPC error."); e.code = -32603; throw e; }
@@ -45,7 +51,7 @@
             const next = parseInt(await rpc("eth_getTransactionCount", [ACCT, "latest"]), 16);
             return rpc(method, [{ ...params[0], from: ACCT, nonce: "0x" + (next + w.nonceOffset).toString(16) }]);
           }
-          return rpc(method, [{ ...params[0], from: ACCT }]);
+          return rpc(method, [{ ...params[0], from: fromOf(params[0]?.from) }]);
         default: return rpc(method, params);
       }
     },

@@ -6,7 +6,7 @@ import { useSession } from "../app/session";
 import { shortHex } from "../components/format";
 import { Icon, type IconName } from "../components/icons";
 import { ConsentRibbon, GlassShield } from "../components/LoginArt";
-import { EXPECTED_CHAIN_ID, NETWORK_NAME, ROLE_LABEL, type Role } from "../wallet/wallet";
+import { devRoleFor, EXPECTED_CHAIN_ID, NETWORK_NAME, ROLE_LABEL, type Role } from "../wallet/wallet";
 
 type WorkspaceRole = "patient" | "clinician" | "researcher";
 
@@ -68,6 +68,9 @@ export function LoginPage() {
 
   const label = ROLE_LABEL[selected];
   const mismatch = connected && onExpectedChain && walletRole !== selected;
+  // An account for the chosen role that MetaMask already lets this site use: switching to it needs no
+  // MetaMask prompt. The person still signs the challenge with it, so nothing is bypassed.
+  const permittedForRole = mismatch ? wallet.accounts.find((a) => a !== address && devRoleFor(a) === selected) ?? null : null;
 
   let cta: { label: string; onClick?: () => void; href?: string; disabled?: boolean; tone?: "switch" };
   if (!hasProvider) cta = { label: "Install MetaMask to continue", href: "https://metamask.io/download/" };
@@ -75,6 +78,13 @@ export function LoginPage() {
     cta = { label: busy === "connecting" ? "Connecting…" : `Continue as ${label}`, onClick: () => void wallet.connect(), disabled: busy !== null };
   else if (!onExpectedChain)
     cta = { label: busy === "switching" ? "Switching…" : `Switch to ${NETWORK_NAME}`, onClick: () => void wallet.switchNetwork(), disabled: busy !== null };
+  else if (mismatch && permittedForRole)
+    cta = {
+      label: `Use your ${label.toLowerCase()} account (${shortHex(permittedForRole)})`,
+      onClick: () => wallet.selectAccount(permittedForRole),
+      disabled: busy !== null,
+      tone: "switch",
+    };
   else if (mismatch)
     cta = {
       label: busy === "choosing" ? "Choose the account in MetaMask…" : `Switch to a ${label.toLowerCase()} account`,
@@ -181,8 +191,10 @@ export function LoginPage() {
                 <p>
                   {walletRole ? (
                     <>
-                      This account opens the <strong>{ROLE_LABEL[walletRole]}</strong> workspace. Choose your {label.toLowerCase()} account
-                      in MetaMask to continue as {label}.
+                      This account opens the <strong>{ROLE_LABEL[walletRole]}</strong> workspace.{" "}
+                      {permittedForRole
+                        ? `Your ${label.toLowerCase()} account is already connected to this site; use it to continue as ${label}.`
+                        : `Choose your ${label.toLowerCase()} account in MetaMask to continue as ${label}.`}
                     </>
                   ) : (
                     <>This account has no CareConsent role. Choose a {label.toLowerCase()} account in MetaMask.</>
