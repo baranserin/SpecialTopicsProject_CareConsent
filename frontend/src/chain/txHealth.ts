@@ -53,9 +53,11 @@ export function stuckMessage(v: PendingVerdict, txNonce: number): string {
     case "nonce-gap":
       return (
         `MetaMask numbered this transaction ${txNonce}, but the chain expects number ${v.expected}, so it cannot be confirmed. ` +
-        "This happens when the local chain was reset or rolled back while MetaMask kept its own count. Nothing was changed. " +
-        "In MetaMask open Settings, Advanced, Clear activity tab data, then try again. " +
-        "The old transaction stays queued in the local node; whoever runs Anvil should drop it so it is not confirmed later."
+        "Nothing was changed. MetaMask still counts earlier transactions that this local chain no longer has " +
+        "(it was restarted or rolled back). To fix it once: in MetaMask first select this account and the local network, " +
+        "then open Settings › Advanced › Delete activity and nonce data (older versions: Clear activity tab data), " +
+        "close and reopen the browser, and try again. " +
+        "The queued transaction stays in the local node until whoever runs Anvil drops it, so it is not confirmed later."
       );
     case "replaced":
       return (
