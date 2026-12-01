@@ -24,10 +24,11 @@ P means a planned test with an expected result. ST means static inspection of do
 
 The generator review recorded an uncommitted Design 1.1 generator at candidate HEAD `d0dc690de38b7445f4922d64e9ab730006052e66`. The permanent run used the same generator source bytes after generator commit `c44eb96a5abb415cbc94d7411217e9981a09ae79`. Dataset commit `ccaf8ce2faa9a9a69fb49c5825f78ab869a84e49` contains the permanent output. Both executions use historical input revision `d0dc690de38b7445f4922d64e9ab730006052e66`. [Generator](../acceptance/tools/generate_fixtures.py) · [Dataset manifest](../acceptance/fixtures/manifest.json) · [Storage-negative manifest](../acceptance/fixtures/storage-negative-manifest.json)
 
-The records below are retained on the execution workstation. Portable repository evidence is pending the next evidence-documentation task. Integrated run attachments are pending.
+Portable fixture and reference evidence is indexed below. Integrated run attachments are pending. [Issue #8 evidence](evidence/issue-8/README.md)
 
-- Generator review, 1 December 2026, 16:53:47–16:54:06 UTC+03:00. Execution identifier `careconsent-issue8-review-a69babaa8b9d437ca2deb7cf4ef11b79`, file `execution.txt`.
-- Permanent generation and audit, 1 December 2026, 17:22:56–17:23:02 UTC+03:00. Execution identifier `careconsent-issue8-permanent-5ed359ef1859465b8fbe62426a5c255c`, file `execution.txt`.
+- Generator review, 1 December 2026, 16:53:47–16:54:06 UTC+03:00. [Sanitised generator review log](evidence/issue-8/generator-review-2026-12-01.txt)
+- Permanent generation and audit, 1 December 2026, 17:22:56–17:23:02 UTC+03:00. [Sanitised permanent dataset log](evidence/issue-8/permanent-dataset-2026-12-01.txt)
+- Portable verification, 2 December 2026. [Fresh validation transcript](evidence/issue-8/rtm-validation-2026-12-02.txt)
 
 | Object | SHA-256 |
 | --- | --- |
@@ -237,7 +238,7 @@ O6 and the release-wide requirements apply across all areas and epics. The area-
 | Corrections and partial state | A correction creates a new version and leaves existing grant scope intact. The effect of separate retirement on a grant and cleanup after unconfirmed registration remain decisions under TC-VER-001 and the failure cases. |
 | Runtime coverage | Every requirement has at least one planned case and all 29 cases name valid requirements. The source inventory has no orphan requirement or unsupported test ID. Runtime assertions still need evidence, including private IPFS and encryption, key handling, gateway sessions, scoped disclosures, final release/transport, settlement and p95. |
 | Manual release review | NFR-15 through NFR-20 and DoD4–DoD6 require human review alongside automated observations. Confirm owners and peer review per feature, inspect scope and sanitised evidence, walk through role screens, and retain a second-member reproduction. |
-| Evidence portability | The December 1 logs are workstation-local. Repository evidence copies, raw component logs and IA records are pending. Fixture reruns and permanent reproduction took place on the same workstation. |
+| Evidence portability | Sanitised December 1 logs are available in the [Issue #8 evidence index](evidence/issue-8/README.md). Raw component logs and IA records are pending. Fixture reruns and permanent reproduction took place on the same workstation. |
 
 ## Verification boundary
 

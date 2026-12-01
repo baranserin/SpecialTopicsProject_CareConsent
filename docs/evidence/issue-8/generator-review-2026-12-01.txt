@@ -1,0 +1,415 @@
+SANITISED HISTORICAL EXECUTION RECORD | DEC-01-GENERATOR-REVIEW
+Retained from 1 December 2026. Paths and local identifiers use placeholders.
+Original execution results follow. See README.md and evidence-manifest.json for provenance.
+
+Started: 2026-12-01T16:53:47+03:00 | Local timezone: ('Türkiye Standart Saati', 'Türkiye Yaz Saati')
+Executor: local development session (personal attribution omitted).
+OS: Windows-10-10.0.19045-SP0 | Architecture: AMD64
+Python: <ANACONDA-PYTHON> | 3.14.6 | packaged by Anaconda, Inc. | (main, Jul  9 2026, 14:29:05) [MSC v.1942 64 bit (AMD64)]
+Working directory: <REPO>
+Evidence directory: <HISTORICAL-REVIEW-DIR>
+Historical evidence directory: <HISTORICAL-ORIGINAL-DIR>
+
+[2026-12-01T16:53:47+03:00] git --no-lazy-fetch --no-replace-objects rev-parse HEAD
+d0dc690de38b7445f4922d64e9ab730006052e66
+Exit code 0 (expected 0)
+
+[2026-12-01T16:53:47+03:00] git --no-lazy-fetch --no-replace-objects rev-parse --abbrev-ref HEAD
+docs/acceptance-planning
+Exit code 0 (expected 0)
+Candidate HEAD: d0dc690de38b7445f4922d64e9ab730006052e66 (uncommitted generator)
+Pinned input commit: d0dc690de38b7445f4922d64e9ab730006052e66
+
+[2026-12-01T16:53:48+03:00] git --no-lazy-fetch --no-replace-objects show-ref
+[Internal Codex ref omitted]
+[Internal Codex ref omitted]
+d0dc690de38b7445f4922d64e9ab730006052e66 refs/heads/docs/acceptance-planning
+5fa53051b24702fde6bab41c43701f04560e5b8a refs/heads/docs/requirements
+36f65be8ea49f937344515d055e1b4ebcb52ddcf refs/heads/main
+36f65be8ea49f937344515d055e1b4ebcb52ddcf refs/remotes/origin/HEAD
+d0dc690de38b7445f4922d64e9ab730006052e66 refs/remotes/origin/docs/acceptance-planning
+3ac6d45b36e64860511a0d18abd2cc83d61e0872 refs/remotes/origin/feat/consent-contracts-core
+6c764736e58bf8ac9d4889ecae17f600cd2f0770 refs/remotes/origin/feat/frontend
+36f65be8ea49f937344515d055e1b4ebcb52ddcf refs/remotes/origin/main
+2cc891475b1142f9f803a4f34a9f877a18e55b10 refs/remotes/origin/senamic
+555cb7109afadbd91daabcd87afbf878207efc91 refs/remotes/origin/storage_pipeline
+Exit code 0 (expected 0)
+
+[2026-12-01T16:53:48+03:00] git --no-optional-locks status --branch --porcelain=v1 -uall
+## docs/acceptance-planning...origin/docs/acceptance-planning
+?? .vscode/settings.json
+?? acceptance/.gitattributes
+?? acceptance/tools/generate_fixtures.py
+Exit code 0 (expected 0)
+
+[2026-12-01T16:53:48+03:00] git --version
+git version 2.56.1.windows.1
+Exit code 0 (expected 0)
+Source SHA-256 bbebc3588176d3e784c88e1617172094212eeb15b6e7bcd6cdde61ea70f83507  <REPO>\acceptance\tools\generate_fixtures.py
+Source SHA-256 eb38c0fd388221086c4505c26a05735efa83ede550de2413387ec04c1be2291e  <HISTORICAL-REVIEW-DIR>\audit.py
+Source SHA-256 8669eff1f0a252733949375a92774028a257de91e35569b03d4cd427eea4177e  <HISTORICAL-REVIEW-DIR>\negative.py
+Source SHA-256 256c01d438b6a503c4ae9ad7494e51c27f5b796e5abe981c7a14721ed71eb22a  <HISTORICAL-REVIEW-DIR>\run_evidence.py
+
+[2026-12-01T16:53:48+03:00] git check-attr text eol -- acceptance/fixtures/valid/acc001.fhir.json acceptance/tools/generate_fixtures.py
+acceptance/fixtures/valid/acc001.fhir.json: text: set
+acceptance/fixtures/valid/acc001.fhir.json: eol: lf
+acceptance/tools/generate_fixtures.py: text: set
+acceptance/tools/generate_fixtures.py: eol: lf
+Exit code 0 (expected 0)
+
+[2026-12-01T16:53:48+03:00] <ANACONDA-PYTHON> -B -X utf8 <REPO>\acceptance\tools\generate_fixtures.py --output-dir <HISTORICAL-REVIEW-DIR>\run-a
+Verified 52 files. Detached manifest.json SHA-256: d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46
+Exit code 0 (expected 0)
+
+[2026-12-01T16:53:48+03:00] <ANACONDA-PYTHON> -B -X utf8 <REPO>\acceptance\tools\generate_fixtures.py --output-dir <HISTORICAL-REVIEW-DIR>\run-a --verify
+Verified 52 files. Detached manifest.json SHA-256: d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46
+Exit code 0 (expected 0)
+
+[2026-12-01T16:53:49+03:00] <ANACONDA-PYTHON> -B -X utf8 <REPO>\acceptance\tools\generate_fixtures.py --output-dir <HISTORICAL-REVIEW-DIR>\run-b
+Verified 52 files. Detached manifest.json SHA-256: d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46
+Exit code 0 (expected 0)
+
+[2026-12-01T16:53:50+03:00] <ANACONDA-PYTHON> -B -X utf8 <REPO>\acceptance\tools\generate_fixtures.py --output-dir <HISTORICAL-REVIEW-DIR>\run-b --verify
+Verified 52 files. Detached manifest.json SHA-256: d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46
+Exit code 0 (expected 0)
+
+[2026-12-01T16:53:50+03:00] <ANACONDA-PYTHON> -B -X utf8 <HISTORICAL-REVIEW-DIR>\audit.py
+run-a 52 parsed canonical files, 49 source blobs verified, 50 validated bundles, 1000 mapped clinical nodes, 1050 unique entries, 24 months, {'symptom': 125, 'exercise': 125}
+Verified per-slot generation rules, resource keys, file hashes, N20/Q10, C27+2/R10+4 links, research baseline, ST20 recipes, two integration notes and PERF100 order.
+run-b 52 parsed canonical files, 49 source blobs verified, 50 validated bundles, 1000 mapped clinical nodes, 1050 unique entries, 24 months, {'symptom': 125, 'exercise': 125}
+Verified per-slot generation rules, resource keys, file hashes, N20/Q10, C27+2/R10+4 links, research baseline, ST20 recipes, two integration notes and PERF100 order.
+Two independent trees identical: relative names, exact bytes and SHA-256 for all 52 files.
+Detached manifest SHA-256: d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46
+Exit code 0 (expected 0)
+
+[2026-12-01T16:53:54+03:00] <ANACONDA-PYTHON> -B -X utf8 <HISTORICAL-REVIEW-DIR>\negative.py
+<ANACONDA-PYTHON> -B -X utf8 <REPO>\acceptance\tools\generate_fixtures.py --output-dir <HISTORICAL-REVIEW-DIR>\modified --verify
+exit 1 Fixture error: File differs from pinned design: valid/acc027.fhir.json
+<ANACONDA-PYTHON> -B -X utf8 <REPO>\acceptance\tools\generate_fixtures.py --output-dir <HISTORICAL-REVIEW-DIR>\missing --verify
+exit 1 Fixture error: Inventory mismatch in <HISTORICAL-REVIEW-DIR>\missing\valid: missing ['acc027.fhir.json'], extra []
+<ANACONDA-PYTHON> -B -X utf8 <REPO>\acceptance\tools\generate_fixtures.py --output-dir <HISTORICAL-REVIEW-DIR>\extra --verify
+exit 1 Fixture error: Inventory mismatch in <HISTORICAL-REVIEW-DIR>\extra\valid: missing [], extra ['user-note.txt']
+<ANACONDA-PYTHON> -B -X utf8 <REPO>\acceptance\tools\generate_fixtures.py --output-dir <HISTORICAL-REVIEW-DIR>\overwrite
+exit 1 Fixture error: Generation requires an empty output directory: <HISTORICAL-REVIEW-DIR>\overwrite
+<ANACONDA-PYTHON> -B -X utf8 <REPO>\acceptance\tools\generate_fixtures.py --output-dir <HISTORICAL-REVIEW-DIR>\self-consistent-tamper --verify
+exit 1 Fixture error: File differs from pinned design: valid/acc027.fhir.json
+<ANACONDA-PYTHON> -B -X utf8 <REPO>\acceptance\tools\generate_fixtures.py --output-dir <HISTORICAL-REVIEW-DIR>\run-a\..\scratch
+exit 1 Fixture error: Use a direct output path without traversal or reserved names
+<ANACONDA-PYTHON> -B -X utf8 <REPO>\acceptance\tools\generate_fixtures.py --output-dir <HISTORICAL-REVIEW-DIR>\tampered-manifest.json --verify
+exit 1 Fixture error: File differs from pinned design: manifest.json
+<ANACONDA-PYTHON> -B -X utf8 <REPO>\acceptance\tools\generate_fixtures.py --output-dir <HISTORICAL-REVIEW-DIR>\tampered-storage-negative-manifest.json --verify
+exit 1 Fixture error: File differs from pinned design: storage-negative-manifest.json
+BLOCKED: symlink creation: [WinError 1314] Gereken ayrıcalık istemci tarafından sağlanmıyor: '<HISTORICAL-REVIEW-DIR>\\symlink-target' -> '<HISTORICAL-REVIEW-DIR>\\symlink'
+<ANACONDA-PYTHON> -B -X utf8 <REPO>\acceptance\tools\generate_fixtures.py --output-dir <HISTORICAL-REVIEW-DIR>\junction\new-dataset
+exit 1 Fixture error: Linked output paths are unsafe: <HISTORICAL-REVIEW-DIR>\junction
+<ANACONDA-PYTHON> -B -X utf8 <REPO>\acceptance\tools\generate_fixtures.py --output-dir <HISTORICAL-REVIEW-DIR>\junction --verify
+exit 1 Fixture error: Linked output paths are unsafe: <HISTORICAL-REVIEW-DIR>\junction
+In-process simulation: main-worklog <REPO>\acceptance\tools\generate_fixtures.py --output-dir <HISTORICAL-REVIEW-DIR>\simulation-main-worklog
+Verified 52 files. Detached manifest.json SHA-256: d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46
+exit 0
+In-process simulation: main-worklog <REPO>\acceptance\tools\generate_fixtures.py --output-dir <HISTORICAL-REVIEW-DIR>\simulation-main-worklog --verify
+Verified 52 files. Detached manifest.json SHA-256: d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46
+exit 0
+main-worklog simulation: generation and verification succeeded, 52 identical files.
+In-process simulation: unrelated-doc <REPO>\acceptance\tools\generate_fixtures.py --output-dir <HISTORICAL-REVIEW-DIR>\simulation-unrelated-doc
+Verified 52 files. Detached manifest.json SHA-256: d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46
+exit 0
+In-process simulation: unrelated-doc <REPO>\acceptance\tools\generate_fixtures.py --output-dir <HISTORICAL-REVIEW-DIR>\simulation-unrelated-doc --verify
+Verified 52 files. Detached manifest.json SHA-256: d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46
+exit 0
+unrelated-doc simulation: generation and verification succeeded, 52 identical files.
+In-process simulation: head-only <REPO>\acceptance\tools\generate_fixtures.py --output-dir <HISTORICAL-REVIEW-DIR>\simulation-head-only
+Verified 52 files. Detached manifest.json SHA-256: d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46
+exit 0
+In-process simulation: head-only <REPO>\acceptance\tools\generate_fixtures.py --output-dir <HISTORICAL-REVIEW-DIR>\simulation-head-only --verify
+Verified 52 files. Detached manifest.json SHA-256: d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46
+exit 0
+head-only simulation: generation and verification succeeded, 52 identical files.
+In-process simulation: semantic-checkout <REPO>\acceptance\tools\generate_fixtures.py --output-dir <HISTORICAL-REVIEW-DIR>\simulation-semantic-checkout
+Verified 52 files. Detached manifest.json SHA-256: d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46
+exit 0
+In-process simulation: semantic-checkout <REPO>\acceptance\tools\generate_fixtures.py --output-dir <HISTORICAL-REVIEW-DIR>\simulation-semantic-checkout --verify
+Verified 52 files. Detached manifest.json SHA-256: d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46
+exit 0
+semantic-checkout simulation: generation and verification succeeded, 52 identical files.
+Pinned input unchanged for working-tree variation: LF
+Pinned input unchanged for working-tree variation: CRLF
+Pinned input unchanged for working-tree variation: mixed
+Pinned input unchanged for working-tree variation: edited CRLF
+Expected input failure: Cannot read pinned inputs at d0dc690de38b7445f4922d64e9ab730006052e66. Use a Git checkout containing the baseline commit, trees and blobs. Git: fatal: not a git repository (or any of the parent directories): .git
+Expected input failure: Cannot read pinned inputs at 0000000000000000000000000000000000000000. Use a Git checkout containing the baseline commit, trees and blobs. Git: fatal: not a tree object
+Expected input failure: Missing pinned blob for docs/acceptance-test-fixtures.md at d0dc690de38b7445f4922d64e9ab730006052e66. Use a checkout with the complete baseline objects.
+Expected input failure: Invalid pinned Git blob for docs/acceptance-test-fixtures.md
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:03+03:00] <ANACONDA-PYTHON> -B -X utf8 -O <HISTORICAL-REVIEW-DIR>\audit.py
+
+stderr:
+Audit requires enabled Python assertions
+Exit code 1 (expected 1)
+
+[2026-12-01T16:54:04+03:00] <ANACONDA-PYTHON> -B -X utf8 -O <HISTORICAL-REVIEW-DIR>\negative.py
+
+stderr:
+Negative harness requires enabled Python assertions
+Exit code 1 (expected 1)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/invalid/N01.json
+Binary stdout: 1001 bytes, SHA-256 91d9ebdede73e6d0aaea7be47ef14628168e197080b95f585ee32ab94f277524
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/invalid/N02.json
+Binary stdout: 855 bytes, SHA-256 6cbf4fc37f1e83129efdeba286c7415a7ec143dc65d0851403cd3da87878a88c
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/invalid/N03.json
+Binary stdout: 979 bytes, SHA-256 e42f147ec2131a5ed83da312d6930feb1b61fe8a84e9340ebd1df958e8505fbd
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/invalid/N04.json
+Binary stdout: 1098 bytes, SHA-256 fd620d00d322d2f94497b77032f1db9a7cc31232ab12bdebf7e421c042841112
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/invalid/N05.json
+Binary stdout: 1071 bytes, SHA-256 66511c4319b0013781a73f38df5274a3a5fdf6857965dbe549c7dfecd12fcca5
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/invalid/N06.json
+Binary stdout: 409 bytes, SHA-256 c415078b649b171061bec9dde2b5d0c87e9b024c2570cbac1a348abe420ff9bb
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/invalid/N07.json
+Binary stdout: 494 bytes, SHA-256 1d93801b1cc5e706e971c66275dc8ecd9127bd86148fa1441dfe922adb795f23
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/invalid/N08.json
+Binary stdout: 1172 bytes, SHA-256 3f892a66b2ece4a9d8b674b9aeb30451a787fc4bf4dc19da34897ed89bb33b6b
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/invalid/N09.json
+Binary stdout: 924 bytes, SHA-256 1b235491b476dee92a741c92ad989e5559078cd5822af4d4d87c4c5fc541c0f7
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/invalid/N10.json
+Binary stdout: 881 bytes, SHA-256 70ff2b1a183d0d35489c56a13ad46198755b5f6f676e833087bbf6a52b94d80a
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/invalid/N11.json
+Binary stdout: 1070 bytes, SHA-256 262756a212b48a9a60c9002db73ec24a17190b828255fa7a20643cbb306abb66
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/invalid/N12.json
+Binary stdout: 1069 bytes, SHA-256 e045dfa70929dd91fa49ddd4f71d5a3525fe93f54ac89bf9149d77619964b0f7
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/invalid/N13.json
+Binary stdout: 925 bytes, SHA-256 1369be1ca26186e703358ff4853667ff9643f7466250d82312060c6b74a30425
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/invalid/N14.json
+Binary stdout: 920 bytes, SHA-256 394d245e2da373de9d937cda9d96f07bcb607077eaf3643342cd37dae2fbde10
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/invalid/N15.json
+Binary stdout: 1114 bytes, SHA-256 5e38b64b33effe4887f57eb85bfc1c08ea82dde92014efd564286a0580050b2f
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/invalid/N16.json
+Binary stdout: 1140 bytes, SHA-256 0dec1e1c479fe3dbcd0166140fe20747c86e766351867797deb5a744b1f1ae85
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/invalid/N17.json
+Binary stdout: 916 bytes, SHA-256 bdbfb4d4895f2e03336ba0d3a46006a8a1b4b13f06a715e8f4ff3ad3322a3c33
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/invalid/N18.json
+Binary stdout: 267 bytes, SHA-256 f9add932fe7d3de837f575e0c225a953c93d0910f9eadec5e5ea63142e1fc98a
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/invalid/N19.json
+Binary stdout: 1197 bytes, SHA-256 5955db377181b7885e8d541be65733532daf91a186cd0c670e1c792e33d20d63
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/invalid/N20.json
+Binary stdout: 1873 bytes, SHA-256 5f741b93db0d39def3b212111a6746c8e828e24de7ef7e15901b9b505ac7e40c
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/invalid/manifest.json
+Binary stdout: 3475 bytes, SHA-256 8392f661cb451c8d8b085e79cab7d138106bda9a5f030c6e4317f3072f54bf87
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/valid/p01.fhir.json
+Binary stdout: 19427 bytes, SHA-256 c27c917351763276acd80a8102326d14115b80b1ada89600274017f24bee8f9b
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/valid/p01.jsonld
+Binary stdout: 20843 bytes, SHA-256 2c325ef719281ad3cd0f6aea00e73693aab2c027316d7c22b0c89581b6b5a8e7
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/valid/p01.ttl
+Binary stdout: 14130 bytes, SHA-256 8679819b2b1f5001852e6d51fad9ba05afd14b5915f76e75abda26d835c14c76
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/valid/p02.fhir.json
+Binary stdout: 3425 bytes, SHA-256 dbb14808e05a90cf527350d394a7317dae8408d452b9b00aa7fe0e9bb69cfe04
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/valid/p02.jsonld
+Binary stdout: 3621 bytes, SHA-256 d50a57ae6b534d59e4f592ef253404979a0af9ec607b582100dc12390b89cdf1
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/valid/p02.ttl
+Binary stdout: 2527 bytes, SHA-256 323178538562f2d1ceda9b7a3479a1355d4bef8b42894d8ccf0cdfbb7a3eb113
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/valid/p03.fhir.json
+Binary stdout: 1079 bytes, SHA-256 f02aeb6e1955a7d54b14b9db48c2ac7eabae7a314721242d87422234e4566bbf
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:05+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/valid/p03.jsonld
+Binary stdout: 1168 bytes, SHA-256 72d9f88fa1172ee6d0dc51b827524bb6d711725b80bdfbffa9fd33673429cdd1
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:06+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/fixtures/valid/p03.ttl
+Binary stdout: 869 bytes, SHA-256 4af254f54100b7213e7aa7cd0b62e4c86fc7ec3e38858482f7fdba2fc7dcc825
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:06+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/mappings/fhir-to-rdf.md
+Binary stdout: 4546 bytes, SHA-256 c85488d652ff2077e31782d06116008614ace13b3f2f53f5d44fad50c16777dd
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:06+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/ontology/careconsent.ttl
+Binary stdout: 5089 bytes, SHA-256 e32a5e2f23a736a59705b9f57cfe67854a82cdee8e1a47697d9188c78b93fcf4
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:06+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/ontology/terminology-catalogue.ttl
+Binary stdout: 7250 bytes, SHA-256 fbac70378982a2762c4bde807b61ce588498aa1750329c59b6ce48f794bfa5a3
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:06+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/queries/README.md
+Binary stdout: 3549 bytes, SHA-256 456be16d16bfb402c2f4c70239f4a207a236314614836b82fd499523c5659e53
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:06+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/queries/fixtures/query-fixtures.json
+Binary stdout: 3624 bytes, SHA-256 e6dfc575c197ffbef0d65319a780aae7724eeff2d715106e1972b62cd49de2e4
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:06+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/queries/t1-antibiotic-use.rq
+Binary stdout: 1308 bytes, SHA-256 ce022492f8c4985d3f3941e7bdc2d74b9a17f10053fd0264f174daf4fbc792f2
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:06+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/queries/t2-active-conditions.rq
+Binary stdout: 822 bytes, SHA-256 4ef296afbdd4bc34bbc92710414a35e77fb4991a53e637ed2eaa5eb89bc6d152
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:06+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/queries/t3-active-allergies.rq
+Binary stdout: 636 bytes, SHA-256 75b869c9d4cbde84437a6ad44b49dadc5fcc6fa7ab66bf1b0fc530da5f55f3b7
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:06+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/queries/t4-symptom-observations.rq
+Binary stdout: 1094 bytes, SHA-256 6a02b757186239e58e9d18f481a4f40287569cad2ac49783e22b807564580199
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:06+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/queries/t5-exercise-observations.rq
+Binary stdout: 1096 bytes, SHA-256 d56f261ee7cae0d0ab1aa060994968b5a4733b04485cab4993ec506a04d7982c
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:06+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/shapes/careconsent-shapes.ttl
+Binary stdout: 4245 bytes, SHA-256 105d73ba8fb361e41d992cd08d86d067e9ea981d2420d6dc9cc728cadaf0d6c0
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:06+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/tools/build_fixtures.py
+Binary stdout: 14217 bytes, SHA-256 a26ff5d31401483f2f70723dfdbd1719c900258c7c54837783b9e7b8f7bfffa5
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:06+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/tools/check.py
+Binary stdout: 2988 bytes, SHA-256 b6559bd85a280e7d0b511195a9d3891d65c15f7c45ff3c53742f653f34229a8e
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:06+03:00] git --no-lazy-fetch --no-replace-objects cat-file blob d0dc690de38b7445f4922d64e9ab730006052e66:semantic/tools/semref.py
+Binary stdout: 17756 bytes, SHA-256 4f885305183675fcabfcd97e942c77cf339c21ff03c56c68324760dc2b3cea3c
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:06+03:00] <ANACONDA-PYTHON> -B -X utf8 -X pycache_prefix=<HISTORICAL-REVIEW-DIR>\unused-bytecode-cache semantic/tools/check.py
+PASS valid fixture P01 has no validation errors
+PASS valid fixture P02 has no validation errors
+PASS valid fixture P03 has no validation errors
+PASS 20 negative fixtures
+PASS N01.json -> R02 Condition.subject (got [('R02', 'Condition.subject')])
+PASS N02.json -> R02 MedicationStatement.subject (got [('R02', 'MedicationStatement.subject')])
+PASS N03.json -> R02 AllergyIntolerance.patient (got [('R02', 'AllergyIntolerance.patient')])
+PASS N04.json -> R02 Observation.subject (got [('R02', 'Observation.subject')])
+PASS N05.json -> R03 Condition.subject (got [('R03', 'Condition.subject')])
+PASS N06.json -> R01 Encounter (got [('R01', 'Encounter')])
+PASS N07.json -> R01 MedicationRequest (got [('R01', 'MedicationRequest')])
+PASS N08.json -> R10 Observation.valueQuantity.value (got [('R10', 'Observation.valueQuantity.value')])
+PASS N09.json -> R08 MedicationStatement.effectivePeriod (got [('R08', 'MedicationStatement.effectivePeriod')])
+PASS N10.json -> R09 MedicationStatement.effectivePeriod.start (got [('R09', 'MedicationStatement.effectivePeriod.start')])
+PASS N11.json -> R06 Condition.onsetDateTime (got [('R06', 'Condition.onsetDateTime')])
+PASS N12.json -> R07 Condition.clinicalStatus.coding.code (got [('R07', 'Condition.clinicalStatus.coding.code')])
+PASS N13.json -> R07 MedicationStatement.status (got [('R07', 'MedicationStatement.status')])
+PASS N14.json -> R11 MedicationStatement.medicationCodeableConcept.coding.code (got [('R11', 'MedicationStatement.medicationCodeableConcept.coding.code')])
+PASS N15.json -> R09 Observation.effectiveDateTime (got [('R09', 'Observation.effectiveDateTime')])
+PASS N16.json -> R13 Observation.valueQuantity.unit (got [('R13', 'Observation.valueQuantity.unit')])
+PASS N17.json -> R09 AllergyIntolerance.clinicalStatus.coding.code (got [('R09', 'AllergyIntolerance.clinicalStatus.coding.code')])
+PASS N18.json -> R12 Patient.birthDate (got [('R12', 'Patient.birthDate')])
+PASS N19.json -> R05 Condition.modifierExtension (got [('R05', 'Condition.modifierExtension')])
+PASS N20.json -> R04 Condition.id (got [('R04', 'Condition.id')])
+PASS RDF fixtures for P01 match mapper output
+PASS RDF fixtures for P02 match mapper output
+PASS RDF fixtures for P03 match mapper output
+PASS 10 query fixtures
+PASS QF01 T1 P01 -> ['P01/ms08', 'P01/ms05', 'P01/ms09', 'P01/ms04', 'P01/ms02']
+PASS QF02 T1 P01 -> ['P01/ms05', 'P01/ms04']
+PASS QF03 T1 P03 -> []
+PASS QF04 T1 P01 -> ['P01/ms09', 'P01/ms04']
+PASS QF05 T2 P01 -> ['P01/c01', 'P01/c02']
+PASS QF06 T2 P03 -> []
+PASS QF07 T3 P01 -> ['P01/a01']
+PASS QF08 T3 P01 -> []
+PASS QF09 T4 P01 -> ['P01/sym2', 'P01/sym1']
+PASS QF10 T5 P01 -> ['P01/ex3', 'P01/ex2', 'P01/ex1']
+PASS all version IRIs are opaque 64-hex identifiers
+
+RESULT: ALL CHECKS PASSED
+Exit code 0 (expected 0)
+manifest.json historical SHA-256 b088bc3f48f686f2067181890995733c206c5028db0920cc31deb612360f355d
+manifest.json detached SHA-256 d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46
+Changed fields: ['generatorDesignVersion', 'sourceBytes', 'storageNegatives']
+storage-negative-manifest.json historical SHA-256 eb619f72109eca89e2de963c364e2d1c694a1f1bc68d3cfb03fdbc5632677751
+storage-negative-manifest.json detached SHA-256 960e3b56ac7bb9ad8b201d091a8e5c16f97e65f0af1746206ef41f53a105f41a
+Changed fields: ['generatorDesignVersion']
+All 50 FHIR files byte-identical to historical run. Schema still 1.0. Design 1.1 describes immutable-blob selection; the main manifest binds the revised storage manifest.
+Drift and HEAD tests use in-memory overlays, with the actual proposal blob from the recorded main revision. No merge, checkout change or later commit was performed. Simulation commands and outcomes are in negative.py stdout.
+Checks cover local Python rules and mapping. Gateway handling of relative references, Jena SHACL quantity typing, actual SPARQL, private storage, settlement and integrated O1-O6 remain pending. Link checks assume stable caller-controlled directories.
+
+[2026-12-01T16:54:06+03:00] git --no-optional-locks status --branch --porcelain=v1 -uall
+## docs/acceptance-planning...origin/docs/acceptance-planning
+?? .vscode/settings.json
+?? acceptance/.gitattributes
+?? acceptance/tools/generate_fixtures.py
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:06+03:00] git --no-lazy-fetch --no-replace-objects show-ref
+[Internal Codex ref omitted]
+[Internal Codex ref omitted]
+d0dc690de38b7445f4922d64e9ab730006052e66 refs/heads/docs/acceptance-planning
+5fa53051b24702fde6bab41c43701f04560e5b8a refs/heads/docs/requirements
+36f65be8ea49f937344515d055e1b4ebcb52ddcf refs/heads/main
+36f65be8ea49f937344515d055e1b4ebcb52ddcf refs/remotes/origin/HEAD
+d0dc690de38b7445f4922d64e9ab730006052e66 refs/remotes/origin/docs/acceptance-planning
+3ac6d45b36e64860511a0d18abd2cc83d61e0872 refs/remotes/origin/feat/consent-contracts-core
+6c764736e58bf8ac9d4889ecae17f600cd2f0770 refs/remotes/origin/feat/frontend
+36f65be8ea49f937344515d055e1b4ebcb52ddcf refs/remotes/origin/main
+2cc891475b1142f9f803a4f34a9f877a18e55b10 refs/remotes/origin/senamic
+555cb7109afadbd91daabcd87afbf878207efc91 refs/remotes/origin/storage_pipeline
+Exit code 0 (expected 0)
+
+[2026-12-01T16:54:06+03:00] git --no-optional-locks diff --exit-code HEAD --
+
+Exit code 0 (expected 0)
+Finished: 2026-12-01T16:54:06+03:00
+
+Outer verification command (PowerShell, from <REPO>)
+& '<ANACONDA-PYTHON>' -B -X utf8 '<HISTORICAL-REVIEW-DIR>\run_evidence.py' '<HISTORICAL-ORIGINAL-DIR>'; exit $LASTEXITCODE
+Observed outer process exit code: 0. Windows symbolic-link creation was blocked by WinError 1314. The Windows junction checks executed.

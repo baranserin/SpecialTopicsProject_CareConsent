@@ -1,0 +1,114 @@
+SANITISED HISTORICAL EXECUTION RECORD | DEC-01-PERMANENT
+Retained from 1 December 2026. Paths and local identifiers use placeholders.
+Original execution results follow. See README.md and evidence-manifest.json for provenance.
+
+Candidate c44eb96a5abb415cbc94d7411217e9981a09ae79 on docs/acceptance-planning; pinned inputs d0dc690de38b7445f4922d64e9ab730006052e66; design 1.1
+Execution driver: <ANACONDA-PYTHON> -B -X utf8 <HISTORICAL-PERMANENT-DIR>\run_permanent.py <HISTORICAL-REVIEW-DIR>
+2026-12-01T17:22:56.138+03:00  git rev-parse --abbrev-ref HEAD
+docs/acceptance-planning
+2026-12-01T17:22:56.172+03:00  exit 0
+2026-12-01T17:22:56.172+03:00  git rev-parse HEAD
+c44eb96a5abb415cbc94d7411217e9981a09ae79
+2026-12-01T17:22:56.204+03:00  exit 0
+2026-12-01T17:22:56.204+03:00  git --no-optional-locks status --porcelain=v1 -uall
+?? .vscode/settings.json
+2026-12-01T17:22:56.266+03:00  exit 0
+2026-12-01T17:22:56.266+03:00  git show-ref --heads
+c44eb96a5abb415cbc94d7411217e9981a09ae79 refs/heads/docs/acceptance-planning
+5fa53051b24702fde6bab41c43701f04560e5b8a refs/heads/docs/requirements
+36f65be8ea49f937344515d055e1b4ebcb52ddcf refs/heads/main
+2026-12-01T17:22:56.299+03:00  exit 0
+2026-12-01T17:22:56.299+03:00  git --no-optional-locks diff --exit-code HEAD -- acceptance/tools/generate_fixtures.py acceptance/.gitattributes
+2026-12-01T17:22:56.333+03:00  exit 0
+2026-12-01T17:22:56.333+03:00  git ls-files -- acceptance
+acceptance/.gitattributes
+acceptance/tools/generate_fixtures.py
+2026-12-01T17:22:56.370+03:00  exit 0
+Preflight: target absent or empty, generator and scoped attributes match candidate
+generate_fixtures.py: expected bbebc3588176d3e784c88e1617172094212eeb15b6e7bcd6cdde61ea70f83507, actual bbebc3588176d3e784c88e1617172094212eeb15b6e7bcd6cdde61ea70f83507
+2026-12-01T17:22:56.370+03:00  <ANACONDA-PYTHON> -B -X utf8 acceptance/tools/generate_fixtures.py --output-dir acceptance/fixtures
+Verified 52 files. Detached manifest.json SHA-256: d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46
+2026-12-01T17:22:57.194+03:00  exit 0
+2026-12-01T17:22:57.194+03:00  <ANACONDA-PYTHON> -B -X utf8 acceptance/tools/generate_fixtures.py --output-dir acceptance/fixtures --verify
+Verified 52 files. Detached manifest.json SHA-256: d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46
+2026-12-01T17:22:57.635+03:00  exit 0
+manifest.json: expected d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46, actual d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46
+storage-negative-manifest.json: expected 960e3b56ac7bb9ad8b201d091a8e5c16f97e65f0af1746206ef41f53a105f41a, actual 960e3b56ac7bb9ad8b201d091a8e5c16f97e65f0af1746206ef41f53a105f41a
+All 52 relative paths and file bytes match reviewed run-a
+2026-12-01T17:22:57.664+03:00  <ANACONDA-PYTHON> -B -X utf8 <HISTORICAL-PERMANENT-DIR>\audit_permanent.py <HISTORICAL-REVIEW-DIR>\run-a
+permanent 52 parsed canonical files, 49 source blobs verified, 50 validated bundles, 1000 mapped clinical nodes, 1050 unique entries, 24 months, {'symptom': 125, 'exercise': 125}
+Verified per-slot generation rules, resource keys, file hashes, N20/Q10, C27+2/R10+4 links, research baseline, ST20 recipes, two integration notes and PERF100 order.
+reviewed run-a 52 parsed canonical files, 49 source blobs verified, 50 validated bundles, 1000 mapped clinical nodes, 1050 unique entries, 24 months, {'symptom': 125, 'exercise': 125}
+Verified per-slot generation rules, resource keys, file hashes, N20/Q10, C27+2/R10+4 links, research baseline, ST20 recipes, two integration notes and PERF100 order.
+Two independent trees identical: relative names, exact bytes and SHA-256 for all 52 files.
+Detached manifest SHA-256: d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46
+2026-12-01T17:23:02.623+03:00  exit 0
+Total size: 1083113 bytes
+Untracked IDE settings preserved: SHA-256 b48be4a0808834c155006634c1f3e4c32f577ce9e52b30ee608372c4d89850cb
+2026-12-01T17:23:02.627+03:00  git rev-parse HEAD
+c44eb96a5abb415cbc94d7411217e9981a09ae79
+2026-12-01T17:23:02.658+03:00  exit 0
+2026-12-01T17:23:02.658+03:00  git show-ref --heads
+c44eb96a5abb415cbc94d7411217e9981a09ae79 refs/heads/docs/acceptance-planning
+5fa53051b24702fde6bab41c43701f04560e5b8a refs/heads/docs/requirements
+36f65be8ea49f937344515d055e1b4ebcb52ddcf refs/heads/main
+2026-12-01T17:23:02.690+03:00  exit 0
+2026-12-01T17:23:02.690+03:00  git --no-optional-locks diff --exit-code HEAD --
+2026-12-01T17:23:02.753+03:00  exit 0
+2026-12-01T17:23:02.753+03:00  git --no-optional-locks status --porcelain=v1 -uall
+?? .vscode/settings.json
+?? acceptance/fixtures/manifest.json
+?? acceptance/fixtures/storage-negative-manifest.json
+?? acceptance/fixtures/valid/acc001.fhir.json
+?? acceptance/fixtures/valid/acc002.fhir.json
+?? acceptance/fixtures/valid/acc003.fhir.json
+?? acceptance/fixtures/valid/acc004.fhir.json
+?? acceptance/fixtures/valid/acc005.fhir.json
+?? acceptance/fixtures/valid/acc006.fhir.json
+?? acceptance/fixtures/valid/acc007.fhir.json
+?? acceptance/fixtures/valid/acc008.fhir.json
+?? acceptance/fixtures/valid/acc009.fhir.json
+?? acceptance/fixtures/valid/acc010.fhir.json
+?? acceptance/fixtures/valid/acc011.fhir.json
+?? acceptance/fixtures/valid/acc012.fhir.json
+?? acceptance/fixtures/valid/acc013.fhir.json
+?? acceptance/fixtures/valid/acc014.fhir.json
+?? acceptance/fixtures/valid/acc015.fhir.json
+?? acceptance/fixtures/valid/acc016.fhir.json
+?? acceptance/fixtures/valid/acc017.fhir.json
+?? acceptance/fixtures/valid/acc018.fhir.json
+?? acceptance/fixtures/valid/acc019.fhir.json
+?? acceptance/fixtures/valid/acc020.fhir.json
+?? acceptance/fixtures/valid/acc021.fhir.json
+?? acceptance/fixtures/valid/acc022.fhir.json
+?? acceptance/fixtures/valid/acc023.fhir.json
+?? acceptance/fixtures/valid/acc024.fhir.json
+?? acceptance/fixtures/valid/acc025.fhir.json
+?? acceptance/fixtures/valid/acc026.fhir.json
+?? acceptance/fixtures/valid/acc027.fhir.json
+?? acceptance/fixtures/valid/acc028.fhir.json
+?? acceptance/fixtures/valid/acc029.fhir.json
+?? acceptance/fixtures/valid/acc030.fhir.json
+?? acceptance/fixtures/valid/acc031.fhir.json
+?? acceptance/fixtures/valid/acc032.fhir.json
+?? acceptance/fixtures/valid/acc033.fhir.json
+?? acceptance/fixtures/valid/acc034.fhir.json
+?? acceptance/fixtures/valid/acc035.fhir.json
+?? acceptance/fixtures/valid/acc036.fhir.json
+?? acceptance/fixtures/valid/acc037.fhir.json
+?? acceptance/fixtures/valid/acc038.fhir.json
+?? acceptance/fixtures/valid/acc039.fhir.json
+?? acceptance/fixtures/valid/acc040.fhir.json
+?? acceptance/fixtures/valid/acc041.fhir.json
+?? acceptance/fixtures/valid/acc042.fhir.json
+?? acceptance/fixtures/valid/acc043.fhir.json
+?? acceptance/fixtures/valid/acc044.fhir.json
+?? acceptance/fixtures/valid/acc045.fhir.json
+?? acceptance/fixtures/valid/acc046.fhir.json
+?? acceptance/fixtures/valid/acc047.fhir.json
+?? acceptance/fixtures/valid/acc048.fhir.json
+?? acceptance/fixtures/valid/acc049.fhir.json
+?? acceptance/fixtures/valid/acc050.fhir.json
+2026-12-01T17:23:02.813+03:00  exit 0
+Final Git status: 52 untracked fixture files plus the original untracked .vscode/settings.json
+Completed successfully at 2026-12-01T17:23:02.813+03:00

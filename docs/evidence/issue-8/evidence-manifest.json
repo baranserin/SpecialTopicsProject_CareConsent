@@ -1,0 +1,155 @@
+{
+  "schemaVersion": "1.0",
+  "scope": "CareConsent Issue #8 Python semantic reference, fixture and traceability evidence",
+  "candidateHead": "5a09921518fa477038368b67498f028b1e373f9c",
+  "pinnedInputRevision": "d0dc690de38b7445f4922d64e9ab730006052e66",
+  "generatorCommit": "c44eb96a5abb415cbc94d7411217e9981a09ae79",
+  "datasetCommit": "ccaf8ce2faa9a9a69fb49c5825f78ab869a84e49",
+  "historicalBackupInventorySha256": "44754506a69c16a482ed67a8ff477dcf7bbf00b84045eecfa08e76e15040e716",
+  "byteRepresentation": "Canonical Git text bytes (UTF-8 without BOM, LF). Manifest self-hash omitted.",
+  "published": [
+    {
+      "path": "docs/evidence/issue-8/README.md",
+      "classification": "evidence-index",
+      "bytes": 9103,
+      "sha256": "1a299507c2308992c6ee60b10cc3271af85a7dd0f47b3a18f117c0f8150d3461"
+    },
+    {
+      "path": "docs/evidence/issue-8/generator-review-2026-12-01.txt",
+      "classification": "sanitised-historical-execution",
+      "bytes": 30017,
+      "sha256": "f105cbe829860fdd40a4742ef3048ac27475cd524ef832f656dd1230e4b599b2",
+      "source": {
+        "retainedRun": "design-1.1",
+        "file": "execution.txt",
+        "bytes": 34529,
+        "sha256": "e966f11e3a6f34fe5918854fa301d061e5ba34b8acaf25d216374b67587bd978"
+      },
+      "sanitisation": [
+        "Verified retained originals by SHA-256 before editing.",
+        "Replaced workstation-specific paths and transient directory names with aliases.",
+        "Omitted internal Codex refs and unnecessary personal attribution.",
+        "Preserved execution commands, timestamps, exit codes and technical results.",
+        "Published as BOM-free UTF-8 with LF line endings."
+      ]
+    },
+    {
+      "path": "docs/evidence/issue-8/permanent-dataset-2026-12-01.txt",
+      "classification": "sanitised-historical-execution",
+      "bytes": 7170,
+      "sha256": "47dbb09ed585d08cb09524d418ebd78bb0b79176fc3052d9bd64dbf03f0b33fc",
+      "source": {
+        "retainedRun": "permanent",
+        "file": "execution.txt",
+        "bytes": 7409,
+        "sha256": "4ae12c24ef69e21bbee87ffa9b26fdf30149d6bdef885fa0eeebdc46aeb4e463"
+      },
+      "sanitisation": [
+        "Verified retained originals by SHA-256 before editing.",
+        "Replaced workstation-specific paths and transient directory names with aliases.",
+        "Omitted internal Codex refs and unnecessary personal attribution.",
+        "Preserved execution commands, timestamps, exit codes and technical results.",
+        "Published as BOM-free UTF-8 with LF line endings."
+      ]
+    },
+    {
+      "path": "docs/evidence/issue-8/rtm-validation-2026-12-02.txt",
+      "classification": "fresh-local-execution",
+      "bytes": 6412,
+      "sha256": "a80856a5cde88340af1906b627098d3d1452d6ea57eee62bc500f246b66b1397",
+      "scope": [
+        "fixture-audit",
+        "generator-and-negative-verification",
+        "rtm-validation"
+      ],
+      "executionDate": "2026-12-02",
+      "timezone": "UTC+03:00"
+    },
+    {
+      "path": "acceptance/tools/audit_fixtures.py",
+      "classification": "portable-verification-tool",
+      "bytes": 24156,
+      "sha256": "8c5ba075687617f5525ae3fb949bbf7b7d3cd6555ebb050d4d9ae1d4642f5368",
+      "adaptedFrom": [
+        {
+          "retainedRun": "design-1.1",
+          "file": "audit.py",
+          "bytes": 13961,
+          "sha256": "eb38c0fd388221086c4505c26a05735efa83ede550de2413387ec04c1be2291e"
+        },
+        {
+          "retainedRun": "permanent",
+          "file": "audit_permanent.py",
+          "bytes": 14034,
+          "sha256": "6adec39b08e1669ee56c0f309b643dd2354d3c044582c8909d9b5ee23c2f9eeb"
+        }
+      ]
+    },
+    {
+      "path": "acceptance/tools/verify_negative_cases.py",
+      "classification": "portable-verification-tool",
+      "bytes": 10356,
+      "sha256": "4b636059b59a829d979b8a2cac7e0cfc5ce69835cfd49f237f1633a758364db0",
+      "adaptedFrom": [
+        {
+          "retainedRun": "design-1.1",
+          "file": "negative.py",
+          "bytes": 8372,
+          "sha256": "8669eff1f0a252733949375a92774028a257de91e35569b03d4cd427eea4177e"
+        }
+      ]
+    },
+    {
+      "path": "acceptance/tools/validate_rtm.py",
+      "classification": "portable-verification-tool",
+      "bytes": 13514,
+      "sha256": "6916ba46fb047920cacb5ec24b2fa1dcb369ad873493ae60c3baec2d1a8456cb",
+      "adaptedFrom": [
+        {
+          "retainedRun": "rtm",
+          "file": "validate_rtm.py",
+          "bytes": 7397,
+          "sha256": "b654c22b759176cd0f91b123e5bb711f5430f33441c4baaa0a6fe668e1016d61"
+        }
+      ]
+    }
+  ],
+  "otherRetainedProvenance": [
+    {
+      "retainedRun": "original",
+      "file": "audit.py",
+      "bytes": 11885,
+      "sha256": "80d8e433ec436cda5f2a6039bf2edceb521f3f0330c27b33491d79ccdd41e2c0"
+    },
+    {
+      "retainedRun": "original",
+      "file": "negative.py",
+      "bytes": 3449,
+      "sha256": "ad6c369bf416da80dc56d550c209a0c6b414b1882a3b2b9b09231613f7014811"
+    },
+    {
+      "retainedRun": "original",
+      "file": "execution.txt",
+      "bytes": 13463,
+      "sha256": "ae06ff4ae585f184ac3c93e9f5127374e51be2c345190d634dfa64d2c1ebb099"
+    },
+    {
+      "retainedRun": "design-1.1",
+      "file": "run_evidence.py",
+      "bytes": 6426,
+      "sha256": "256c01d438b6a503c4ae9ad7494e51c27f5b796e5abe981c7a14721ed71eb22a"
+    },
+    {
+      "retainedRun": "permanent",
+      "file": "run_permanent.py",
+      "bytes": 5271,
+      "sha256": "edcb85af4813f9cace78094d9c284bd724fe41b960a9be613bc88cee2dd1e70c"
+    },
+    {
+      "retainedRun": "rtm",
+      "file": "build_rtm.py",
+      "bytes": 40910,
+      "sha256": "cbea8a0f27fea6f2f1791ee20a54756ad66cb97189ec898ab04ded657122f65f"
+    }
+  ]
+}

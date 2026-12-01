@@ -1,0 +1,79 @@
+FRESH LOCAL EXECUTION | Issue #8 portable verification, 2 December 2026
+Execution attribution: local Codex-assisted verification in the CareConsent checkout.
+Time zone: UTC+03:00. Path aliases: python is the invoked interpreter; <REPO> is this checkout;
+<TEMP>/GENERATED-NEGATIVE-RUN is a disposable test directory.
+Started 2026-12-02T00:23:23.822+03:00
+OS: Windows-10-10.0.19045-SP0 (AMD64)
+Interpreter: Python 3.14.6 | packaged by Anaconda, Inc. | (main, Jul  9 2026, 14:29:05) [MSC v.1942 64 bit (AMD64)]
+Git: git version 2.56.1.windows.1
+Candidate HEAD: 5a09921518fa477038368b67498f028b1e373f9c on docs/acceptance-planning
+Candidate working tree contains the new verification tools, evidence and RTM link edits.
+Pinned input revision: d0dc690de38b7445f4922d64e9ab730006052e66
+Generator commit: c44eb96a5abb415cbc94d7411217e9981a09ae79
+Dataset commit: ccaf8ce2faa9a9a69fb49c5825f78ab869a84e49
+Tested source and artifact SHA-256:
+  8c5ba075687617f5525ae3fb949bbf7b7d3cd6555ebb050d4d9ae1d4642f5368  acceptance/tools/audit_fixtures.py
+  4b636059b59a829d979b8a2cac7e0cfc5ce69835cfd49f237f1633a758364db0  acceptance/tools/verify_negative_cases.py
+  6916ba46fb047920cacb5ec24b2fa1dcb369ad873493ae60c3baec2d1a8456cb  acceptance/tools/validate_rtm.py
+  bbebc3588176d3e784c88e1617172094212eeb15b6e7bcd6cdde61ea70f83507  acceptance/tools/generate_fixtures.py
+  d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46  acceptance/fixtures/manifest.json
+  960e3b56ac7bb9ad8b201d091a8e5c16f97e65f0af1746206ef41f53a105f41a  acceptance/fixtures/storage-negative-manifest.json
+  364a9d5f0fb7963bf709fd05e6352801b8eec1c0d5bdc0c650556faa897e180f  docs/requirements-traceability-matrix.md
+
+=== Fixture audit ===
+2026-12-02T00:23:23.966+03:00  python -B -O -X utf8 acceptance/tools/audit_fixtures.py --fixtures acceptance/fixtures
+PASS 52 canonical files match dataset commit by path, bytes and SHA-256
+PASS 49 pinned blobs, 50 bundles validated, 1000 clinical records mapped, 1050 FHIR entries with unique resource IDs, 24 months
+PASS distribution {'Condition': 250, 'MedicationStatement': 250, 'AllergyIntolerance': 250, 'Observation': 250}, observations {'symptom': 125, 'exercise': 125}
+PASS resource references, 20 malformed rule/field pairs, 10 pinned query oracles, 43 consent/research scenarios, 20 storage-negative definitions and 100 ordered requests
+Detached manifest SHA-256: d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46
+2026-12-02T00:23:28.873+03:00  Exit code 0
+
+=== Generator verification and negative cases ===
+2026-12-02T00:23:28.873+03:00  python -B -O -X utf8 acceptance/tools/verify_negative_cases.py --fixtures acceptance/fixtures
+  generator --verify exit 0: Verified 52 files. Detached manifest.json SHA-256: d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46
+  generator generation exit 0: Verified 52 files. Detached manifest.json SHA-256: d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46
+  generator --verify exit 0: Verified 52 files. Detached manifest.json SHA-256: d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46
+  generator generation exit 0: Verified 52 files. Detached manifest.json SHA-256: d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46
+  generator --verify exit 0: Verified 52 files. Detached manifest.json SHA-256: d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46
+PASS two actual fresh runs match the permanent 52-file tree byte for byte
+  generator --verify exit 1: Fixture error: File differs from pinned design: valid/acc027.fhir.json
+PASS actual modified rejection
+  generator --verify exit 1: Fixture error: Inventory mismatch in <TEMP>/GENERATED-NEGATIVE-RUN\missing\valid: missing ['acc027.fhir.json'], extra []
+PASS actual missing rejection
+  generator --verify exit 1: Fixture error: Inventory mismatch in <TEMP>/GENERATED-NEGATIVE-RUN\extra\valid: missing [], extra ['user-note.txt']
+PASS actual extra rejection
+  generator generation exit 1: Fixture error: Generation requires an empty output directory: <TEMP>/GENERATED-NEGATIVE-RUN\overwrite
+PASS actual overwrite rejection
+  generator --verify exit 1: Fixture error: File differs from pinned design: valid/acc027.fhir.json
+PASS actual consistent-tamper rejection
+  generator --verify exit 1: Fixture error: File differs from pinned design: manifest.json
+PASS actual main-manifest rejection
+  generator --verify exit 1: Fixture error: File differs from pinned design: storage-negative-manifest.json
+PASS actual storage-manifest rejection
+  generator generation exit 1: Fixture error: Use a direct output path without traversal or reserved names
+PASS actual traversal rejection
+BLOCKED actual symbolic link creation (errno=22, WinError=1314)
+  generator generation exit 1: Fixture error: Linked output paths are unsafe: <TEMP>/GENERATED-NEGATIVE-RUN\junction
+  generator --verify exit 1: Fixture error: Linked output paths are unsafe: <TEMP>/GENERATED-NEGATIVE-RUN\junction
+PASS actual junction rejection for generation and verification
+PASS simulated edited semantic source leaves all 52 expected files unchanged
+PASS simulated CRLF semantic checkout leaves all 52 expected files unchanged
+PASS simulated mixed semantic checkout leaves all 52 expected files unchanged
+PASS simulated Use a Git checkout
+PASS simulated Use a Git checkout
+PASS simulated Missing pinned blob
+PASS simulated Invalid pinned Git blob
+PASS input fixture tree remained identical; platform limitations are listed above
+2026-12-02T00:23:38.424+03:00  Exit code 0
+
+=== RTM validation ===
+2026-12-02T00:23:38.424+03:00  python -B -O -X utf8 acceptance/tools/validate_rtm.py --matrix docs/requirements-traceability-matrix.md --evidence-dir docs/evidence/issue-8
+PASS 47 requirements (27 FR + 20 NFR), 12 stories, 15 use cases, 29 test cases, 6 objectives, 5 scope areas, 6 epics and 6 Definition of Done criteria
+PASS 221 bidirectional requirement-to-test-case links; 685 explicit requirement relationships across six columns
+PASS 30 portable local links, all three execution record links and 2 pinned upstream paths checked using local Git
+PASS unchanged mapping rows and acceptance statuses, historical evidence digests, and no integrated acceptance pass claims
+2026-12-02T00:23:39.124+03:00  Exit code 0
+
+Finished 2026-12-02T00:23:39.124+03:00
+Scope: local fixture, Python reference and structural verification. Integrated acceptance remains open.
