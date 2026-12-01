@@ -4,7 +4,7 @@
  "stage": "proposal",
  "stageLabel": "Proposal",
  "stageFills": "The plan: who the system is for, what it will do, how it will be built and checked, and who does what. Nothing is implemented yet: the Delivery and evidence part stays empty.",
- "saved": "2026-11-30T21:14:32.201Z",
+ "saved": "2026-12-01T18:07:20.049Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -397,6 +397,48 @@
     "ref": "",
     "prev": "1f95d03d9da65f249e191a9468c3bd26adc5ecff2a545d267344054359bbff54",
     "hash": "de27cf2e2a76b337d0dcdb7245ad518cb5c03e6e693c03d92216de99ecb20d57"
+   },
+   {
+    "seq": 18,
+    "ts": "2026-12-01T18:01:03.047Z",
+    "member": "Elif Naz Akdora",
+    "process": "P09",
+    "story": "S4",
+    "hours": 1,
+    "description": "Built a repeatable verification suite for the patient workspace, covering 21 logic tests and 101 end-to-end checks on a local Anvil chain. Verified consent creation, revocation, expiry, transaction handling, release verification states, demo isolation and mobile navigation.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/6c76473",
+    "kind": "work",
+    "ref": "",
+    "prev": "de27cf2e2a76b337d0dcdb7245ad518cb5c03e6e693c03d92216de99ecb20d57",
+    "hash": "a93a32408f1298eaa37708841c95dd02737af93c43bc12eb536576817ef01cf9"
+   },
+   {
+    "seq": 19,
+    "ts": "2026-12-01T18:02:17.075Z",
+    "member": "Elif Naz Akdora",
+    "process": "P07",
+    "story": "S5",
+    "hours": 1.25,
+    "description": "Implemented the clinician and researcher workspaces with role-based navigation, blockchain-backed permission states, clinical query templates, test-credit funding and refunds. Refined the shared interface and MetaMask account-switching flow while clearly identifying gateway-dependent features.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/10",
+    "kind": "work",
+    "ref": "",
+    "prev": "a93a32408f1298eaa37708841c95dd02737af93c43bc12eb536576817ef01cf9",
+    "hash": "b8830570d79c799c63294fb32fdfd0872b1cab079ff43f5446272c3995ecba18"
+   },
+   {
+    "seq": 20,
+    "ts": "2026-12-01T18:03:28.405Z",
+    "member": "Elif Naz Akdora",
+    "process": "P09",
+    "story": "S9",
+    "hours": 1,
+    "description": "Extended frontend verification to 54 logic tests and 262 end-to-end checks, covering research funding, refunds, clinician permission states and role switching. Completed 17 accessibility audits, 50 responsive layout checks and 8 chain persistence tests. Verified account switching with real MetaMask and resolved nonce and account-ordering issues.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/10",
+    "kind": "work",
+    "ref": "",
+    "prev": "b8830570d79c799c63294fb32fdfd0872b1cab079ff43f5446272c3995ecba18",
+    "hash": "40df98903738d0ea3c9b99bb4207cc143ffd31f4b705728b63e4d08719708a4c"
    }
   ],
   "customers": [],

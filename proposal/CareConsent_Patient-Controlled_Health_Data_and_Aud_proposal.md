@@ -43,7 +43,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 
 ### Work log
 
-17 entries; chain intact; head fingerprint de27cf2e2a76b337d0dcdb7245ad518cb5c03e6e693c03d92216de99ecb20d57.
+20 entries; chain intact; head fingerprint 40df98903738d0ea3c9b99bb4207cc143ffd31f4b705728b63e4d08719708a4c.
 
 | No. | Time (UTC) | Member | Process | Hours | What | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -64,6 +64,9 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 | 15 | 2026-11-30 18:02 | Enes Malik Çolak | Verification | 3 | Prepared the acceptance test plan, 29 detailed test cases across 13 testing categories, and synthetic acceptance fixture specifications. Defined 27 access-control scenarios, 10 research settlement scenarios, and the planned full-scale evaluation dataset. Executed 39 successful Python semantic reference checks and reviewed test coverage, evidence requirements, security constraints and integration blockers. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/d0dc690de38b7445f4922d64e9ab730006052e66 |
 | 16 | 2026-11-30 21:13 | Hasan Samet Yurtbilir | Verification | 1.5 | Verified frontend-to-Anvil integration across build, 21 logic tests, and 101 passing E2E checks, and implemented CareConsentE2E.t.sol validating P01 64-hex versionIds, 30-day clinician flow, revocation, and research settlement. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/dfcfe7d3cd80243e983ed60b7eeb0e96cf103b03 |
 | 17 | 2026-11-30 21:14 | Hasan Samet Yurtbilir | Verification | 0.75 | Compiled the permanent smart-contract verification and proposal traceability report in docs/contracts-test-report.md covering all 76 passing Foundry tests, live Anvil deployment checks, and privacy audit results. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/01425a46d1bb9986b7c455faa935770d06c24872 |
+| 18 | 2026-12-01 18:01 | Elif Naz Akdora | Verification | 1 | Built a repeatable verification suite for the patient workspace, covering 21 logic tests and 101 end-to-end checks on a local Anvil chain. Verified consent creation, revocation, expiry, transaction handling, release verification states, demo isolation and mobile navigation. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/6c76473 |
+| 19 | 2026-12-01 18:02 | Elif Naz Akdora | Implementation | 1.25 | Implemented the clinician and researcher workspaces with role-based navigation, blockchain-backed permission states, clinical query templates, test-credit funding and refunds. Refined the shared interface and MetaMask account-switching flow while clearly identifying gateway-dependent features. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/10 |
+| 20 | 2026-12-01 18:03 | Elif Naz Akdora | Verification | 1 | Extended frontend verification to 54 logic tests and 262 end-to-end checks, covering research funding, refunds, clinician permission states and role switching. Completed 17 accessibility audits, 50 responsive layout checks and 8 chain persistence tests. Verified account switching with real MetaMask and resolved nonce and account-ordering issues. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/10 |
 
 ## 1. Mission
 
