@@ -7,7 +7,8 @@ import { canRefund, summarizeLedger } from "../../chain/researchView";
 import { TX_CONFIRMED_EVENT, type TxState } from "../../chain/transactions";
 import { SourceChip, StatCard } from "../../components/DataCards";
 import { formatEpoch, shortHex } from "../../components/format";
-import { Icon } from "../../components/icons";
+import { CreditBar } from "../../components/Charts";
+import { InfoTip } from "../../components/InfoTip";
 import { Modal } from "../../components/Modal";
 import { PageHeader } from "../../components/PageHeader";
 import { Recipient } from "../../components/Recipient";
@@ -137,6 +138,16 @@ export function ResearcherRequestsPage() {
         <StatCard icon="activity" label="Returned to you" value={L ? L.returned.credits.toString() : 0} hint={L ? `${L.returned.count} refused or refunded` : "Refused or refunded."} source="chain" loading={loading} />
       </div>
 
+      {load.kind === "ready" && L && (
+        <section className="panel" aria-labelledby="cr-heading">
+          <header className="viz-head">
+            <h2 id="cr-heading">Where your test credits are</h2>
+            <span className="small muted">Read from the chain. Test credits have no monetary value.</span>
+          </header>
+          <CreditBar available={load.balance} escrow={L.waiting.credits + L.refundable.credits} paid={L.settled.credits} />
+        </section>
+      )}
+
       {notice && <p className="notice notice-ok" role="status">{notice}</p>}
       {L && L.refundable.count > 0 && (
         <p className="notice notice-warn" role="status">
@@ -149,7 +160,13 @@ export function ResearcherRequestsPage() {
         <header className="panel-head">
           <div className="row">
             <h2 id="rr-heading">Requests</h2>
-            <SourceChip source="chain" />
+            <span className="row-tools">
+              <InfoTip align="end">
+                <p>The chain stores the patient, the fee, the expiry and a commitment to the requested record versions.</p>
+                <p>The study purpose, the requested fields and the export itself are handled by the gateway, which is not connected yet.</p>
+              </InfoTip>
+              <SourceChip source="chain" />
+            </span>
           </div>
           {load.kind === "ready" && load.rows.length > 0 && (
             <div className="filters" role="group" aria-label="Show requests">
@@ -233,10 +250,6 @@ export function ResearcherRequestsPage() {
             </table>
           </div>
         )}
-        <p className="small muted perm-foot">
-          <Icon name="help" size={14} /> The chain stores the patient, fee, expiry and a commitment to the requested record
-          versions. The study purpose, the requested fields and the export itself are handled by the gateway.
-        </p>
       </section>
 
       <section className="panel" aria-labelledby="exp-heading">

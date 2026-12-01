@@ -13,11 +13,12 @@ import { formatEpoch, shortHex } from "../../components/format";
 import { Icon } from "../../components/icons";
 import { NoActivityIllustration, NothingSharedIllustration } from "../../components/illustrations";
 import { PageHeader } from "../../components/PageHeader";
-import { Recipient } from "../../components/Recipient";
+import { Recipient, recipientName } from "../../components/Recipient";
 import { RecordIcon } from "../../components/RecordIcon";
 import { AccessDenied, ServiceUnavailable } from "../../components/StatusMessage";
 import { MOCK_RECORDS } from "../../mocks/mockData";
-import { PURPOSE_LABEL, type AccessReceipt } from "../../types/models";
+import { GrantStatus, PURPOSE_LABEL, type AccessReceipt } from "../../types/models";
+import { ExpiryTimeline } from "../../components/Charts";
 import { NETWORK_NAME } from "../../wallet/wallet";
 
 function Card({ title, action, children, className = "" }: { title: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
@@ -59,14 +60,6 @@ function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-function timeLeft(seconds: number): string {
-  if (seconds <= 0) return "now";
-  const hours = Math.floor(seconds / 3600);
-  if (hours < 1) return "less than an hour";
-  if (hours < 24) return `${hours} ${hours === 1 ? "hour" : "hours"}`;
-  const days = Math.floor(hours / 24);
-  return `${days} ${days === 1 ? "day" : "days"}`;
-}
 
 const CHECK: Record<string, { label: string; className: string }> = {
   verified: { label: "Verified", className: "badge-ok" },
@@ -220,6 +213,7 @@ function LiveOverview() {
   const loading = state.kind === "loading";
   const data = state.kind === "ready" ? state.data : null;
 
+  const activeGrants = (data?.grants ?? []).filter((g) => g.status === GrantStatus.Active);
   const activity: ActivityRow[] = (data?.releases ?? []).slice(0, 5).map((r) => ({
     id: r.releaseId,
     recipient: r.grantee,
@@ -291,26 +285,33 @@ function LiveOverview() {
               <Link to={`${base}/shared`} className="card-link">Manage permissions <Icon name="arrowRight" size={14} /></Link>
             </Card>
 
-            <Card title="Ending soon" className="ov-expiring">
+            <Card title="Time left on active permissions" action={<SourceChip source="chain" />} className="ov-expiring">
               {loading ? (
                 <div className="skeleton skeleton-block" />
-              ) : (data?.expiringSoon.length ?? 0) === 0 ? (
-                <CardEmpty illustration="shared" title="Nothing ends soon" text="Permissions that end within 7 days are listed here." />
+              ) : activeGrants.length === 0 ? (
+                <CardEmpty illustration="shared" title="Nothing to count down" text="Each active permission appears here with the share of its period that is left." />
               ) : (
-                <ul className="expiring">
-                  {data!.expiringSoon.slice(0, 5).map(({ grant }) => {
-                    const memory = recallGrant(grant.grantId, patient, grant.scopeCommitment);
-                    return (
-                      <li key={grant.grantId}>
-                        <Recipient address={grant.grantee} />
-                        <span className="small muted">
-                          {memory ? `${memory.labels.length} ${memory.labels.length === 1 ? "version" : "versions"}` : "Versions not stored in this browser"}
-                        </span>
-                        <span className="expiring-when num">Ends in {timeLeft(grant.expiresAt - data!.chainTime)}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
+                <div>
+                  <ExpiryTimeline
+                    chainTime={data!.chainTime}
+                    max={5}
+                    rows={activeGrants.map(({ grant }) => {
+                      const memory = recallGrant(grant.grantId, patient, grant.scopeCommitment);
+                      return {
+                        key: grant.grantId,
+                        whoText: recipientName(grant.grantee) ?? "Unknown wallet",
+                        who: (
+                          <>
+                            <Recipient address={grant.grantee} />
+                            {memory && <span className="small muted">{memory.labels.length} {memory.labels.length === 1 ? "record version" : "record versions"}</span>}
+                          </>
+                        ),
+                        grantedAt: grant.grantedAt,
+                        expiresAt: grant.expiresAt,
+                      };
+                    })}
+                  />
+                </div>
               )}
             </Card>
 

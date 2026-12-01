@@ -7,9 +7,10 @@ import { listReleasesTo } from "../../chain/releases";
 import { TX_CONFIRMED_EVENT } from "../../chain/transactions";
 import { SourceChip, StatCard } from "../../components/DataCards";
 import { formatEpoch, shortHex } from "../../components/format";
-import { Icon } from "../../components/icons";
 import { PageHeader } from "../../components/PageHeader";
-import { Recipient } from "../../components/Recipient";
+import { ExpiryTimeline } from "../../components/Charts";
+import { InfoTip } from "../../components/InfoTip";
+import { Recipient, recipientName } from "../../components/Recipient";
 import { AccessDenied, EmptyState, Loading, ServiceUnavailable } from "../../components/StatusMessage";
 import { GRANT_STATUS_LABEL, GrantStatus, PURPOSE_LABEL, type Address, type UnixSeconds } from "../../types/models";
 import { NETWORK_NAME } from "../../wallet/wallet";
@@ -104,11 +105,37 @@ export function ClinicianAccessPage() {
         <StatCard icon="lock" label="Revoked" value={counts?.revoked.length ?? 0} hint="The patient ended these early." source="chain" loading={loading} />
       </div>
 
+      {view && view.groups.active.length > 0 && load.kind === "ready" && (
+        <section className="panel" aria-labelledby="tl-heading">
+          <header className="viz-head">
+            <h2 id="tl-heading">Time left on active permissions</h2>
+            <span className="small muted">{view.soon.length} end{view.soon.length === 1 ? "s" : ""} within 7 days</span>
+          </header>
+          <ExpiryTimeline
+            chainTime={load.chainTime}
+            rows={view.groups.active.map(({ grant }) => ({
+              key: grant.grantId,
+              whoText: recipientName(grant.owner) ?? "Unknown wallet",
+              who: <Recipient address={grant.owner} />,
+              grantedAt: grant.grantedAt,
+              expiresAt: grant.expiresAt,
+            }))}
+          />
+        </section>
+      )}
+
       <section className="panel" aria-labelledby="perm-heading">
         <header className="panel-head">
           <div className="row">
             <h2 id="perm-heading">Permissions</h2>
-            <SourceChip source="chain" />
+            <span className="row-tools">
+              <InfoTip align="end">
+                <p>The chain stores who may receive what, for which purpose and until when.</p>
+                <p>The list of record versions in each permission is kept by the gateway, so it is not shown here.</p>
+                <p>Releases counts what the gateway recorded on the chain. It is not a list of what you opened.</p>
+              </InfoTip>
+              <SourceChip source="chain" />
+            </span>
           </div>
           {load.kind === "ready" && (
             <div className="filters" role="group" aria-label="Show permissions">
@@ -198,11 +225,6 @@ export function ClinicianAccessPage() {
             </table>
           </div>
         )}
-        <p className="small muted perm-foot">
-          <Icon name="help" size={14} /> The chain stores who may receive what and until when. The list of record versions in
-          each permission is kept by the gateway, so it is not shown here. Releases counts what the gateway recorded on the
-          chain; it is not a list of what you opened.
-        </p>
       </section>
 
       <section className="panel" aria-labelledby="req-heading">

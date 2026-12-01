@@ -177,10 +177,17 @@ export function AccessHistory({ patient, live }: { patient: Address; live: boole
         />
       ) : (
         <>
-          <p className="small muted" aria-live="polite">
-            {load.rows.length} {load.rows.length === 1 ? "entry" : "entries"} · {counts.verified} verified ·{" "}
-            {counts.unverified} not verified · {counts.failed} failed
-          </p>
+          <div className="verify-summary">
+            <div className="credit-bar" role="img" aria-label={`${counts.verified} verified, ${counts.unverified} not verified, ${counts.failed} failed`}>
+              {(["verified", "unverified", "failed"] as const).map((k) =>
+                counts[k] > 0 ? <span key={k} className={`credit-seg vseg-${k}`} style={{ width: `${(counts[k] / load.rows.length) * 100}%` }} /> : null,
+              )}
+            </div>
+            <p className="small muted" aria-live="polite">
+              {load.rows.length} {load.rows.length === 1 ? "entry" : "entries"} · {counts.verified} verified ·{" "}
+              {counts.unverified} not verified · {counts.failed} failed
+            </p>
+          </div>
           <ul className="item-list">
             {load.rows.map((r) => {
               const info = VERIFICATION_TEXT[verificationKey(r.verification)];
