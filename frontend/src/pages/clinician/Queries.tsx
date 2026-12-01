@@ -123,20 +123,30 @@ export function ClinicianQueriesPage() {
               <SourceChip source="chain" />
             </div>
           </header>
-          <div className="field">
-            <label htmlFor="grant-select">Patient and permission</label>
-            <select
-              id="grant-select"
-              value={selected.grant.grantId}
-              onChange={(e) => setParams({ grant: e.target.value }, { replace: true })}
-            >
-              {load.active.map(({ grant }) => (
-                <option key={grant.grantId} value={grant.grantId}>
-                  {patientLabel(grant.owner)} · {PURPOSE_LABEL[grant.purpose]} · until {day(grant.expiresAt)}
-                </option>
-              ))}
-            </select>
-          </div>
+          {/* A radio list instead of a select: every option shows in full at any width or zoom. */}
+          <fieldset className="pick-list" id="grant-picker">
+            <legend className="field-label">Patient and permission</legend>
+            {load.active.map(({ grant }) => {
+              const on = grant.grantId === selected.grant.grantId;
+              return (
+                <label key={grant.grantId} className={`pick${on ? " is-on" : ""}`}>
+                  <input
+                    type="radio"
+                    name="grant"
+                    value={grant.grantId}
+                    checked={on}
+                    onChange={() => setParams({ grant: grant.grantId }, { replace: true })}
+                  />
+                  <span className="pick-body">
+                    <span className="pick-title">{patientLabel(grant.owner)}</span>
+                    <span className="small muted">
+                      {PURPOSE_LABEL[grant.purpose]} · until {day(grant.expiresAt)} · {timeLeft(grant.expiresAt, load.chainTime)}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </fieldset>
           <dl className="kv small">
             <dt>Patient</dt>
             <dd>{patientLabel(selected.grant.owner)} <span className="mono muted">{shortHex(selected.grant.owner, 6, 4)}</span></dd>

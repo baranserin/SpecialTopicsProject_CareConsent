@@ -141,8 +141,8 @@ export function ClinicianAccessPage() {
           <EmptyState title={`No ${filter} permissions`} detail={EMPTY_FILTER[filter]} />
         )}
         {load.kind === "ready" && view!.shown.length > 0 && (
-          <div className="table-wrap perm-wrap">
-            <table className="table table-stack perm-table">
+          <div className="table-wrap fit-wrap">
+            <table className="table table-stack fit-table perm-table">
               <caption className="sr-only">Permissions you hold, {filter === "all" ? "all statuses" : filter}</caption>
               <thead>
                 <tr>
@@ -161,19 +161,19 @@ export function ClinicianAccessPage() {
                   return (
                     <tr key={grant.grantId} className={`perm-row perm-${label.toLowerCase()}`}>
                       <td data-label="Patient">
-                        <span className="perm-who">
+                        <span className="cell-stack">
                           <Recipient address={grant.owner} />
                           <span className="mono small muted" title={grant.grantId}>Permission {shortHex(grant.grantId, 8, 6)}</span>
                         </span>
                       </td>
                       <td data-label="Purpose">{PURPOSE_LABEL[grant.purpose]}</td>
-                      <td data-label="Shared on" className="nowrap">{formatEpoch(grant.grantedAt)}</td>
+                      <td data-label="Shared on">{formatEpoch(grant.grantedAt)}</td>
                       <td data-label="Ends">
                         {status === GrantStatus.Revoked ? (
                           <span>Revoked {formatEpoch(grant.revokedAt)}</span>
                         ) : (
-                          <span className="perm-ends">
-                            <span className="nowrap">{formatEpoch(grant.expiresAt)}</span>
+                          <span className="cell-stack">
+                            <span>{formatEpoch(grant.expiresAt)}</span>
                             {status === GrantStatus.Active && <span className="small muted">{timeLeft(grant.expiresAt, load.chainTime)}</span>}
                           </span>
                         )}
