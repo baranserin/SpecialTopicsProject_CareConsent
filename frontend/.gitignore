@@ -3,3 +3,6 @@ dist/
 .vite/
 .env.local
 *.log
+
+# persistent state of the manual MetaMask chain (npm run chain:manual)
+.anvil/

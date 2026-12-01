@@ -10,6 +10,9 @@
     "typecheck": "tsc --noEmit",
     "test:logic": "node --test tests/logic.test.mjs",
     "test:e2e": "node tests/e2e/run.mjs",
+    "chain:manual": "node scripts/manual-chain.mjs start",
+    "chain:save": "node scripts/manual-chain.mjs save",
+    "test:chain": "node tests/manual-chain.test.mjs",
     "test": "npm run test:logic"
   },
   "dependencies": {
