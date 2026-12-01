@@ -5,18 +5,20 @@
  * test-only wallet in ./wallet-shim.js and talks to a running Anvil node, so grants, revocations and
  * reverts are real transactions. No test framework or extra dependency is needed (Node 22+).
  *
+ * Its OWN chain: by default the run starts a separate Anvil on 127.0.0.1:8546, deploys the contracts
+ * there with Foundry, and stops it at the end. The chain you use by hand with MetaMask
+ * (127.0.0.1:8545) is never touched, so its nonces and grants stay as they are. If an Anvil is
+ * already listening on 8546 it is reused (and rolled back with evm_snapshot / evm_revert).
+ *
  * Prerequisites (see frontend/README.md, "Tests"):
- *   1. anvil running on 127.0.0.1:8545 with the contracts deployed (fresh-Anvil addresses)
+ *   1. Foundry (`anvil`, `forge`, `cast`) installed
  *   2. the dev server running:  npm run dev   (http://localhost:5173)
- *   3. Foundry's `cast` available (only used to act as other accounts and to move chain time)
  *
  *   npm run test:e2e
  *
- * The run changes chain state (grants, revocations, +40 days of chain time) and restores it with
- * evm_snapshot / evm_revert when it finishes. Use it only against a LOCAL Anvil, never a shared chain.
- *
  * Optional environment variables:
- *   APP_URL, RPC_URL, BROWSER_PATH, CAST_PATH, DEBUG_PORT, E2E_SHOTS (folder for screenshots),
+ *   APP_URL, RPC_URL (an Anvil to reuse; 8545 is refused unless E2E_ALLOW_MANUAL_CHAIN=1),
+ *   BROWSER_PATH, CAST_PATH, ANVIL_PATH, FORGE_PATH, DEBUG_PORT, E2E_SHOTS (folder for screenshots),
  *   CONSENT_MANAGER_ADDRESS
  */
 import { spawn, execFileSync } from "node:child_process";
@@ -27,10 +29,17 @@ import { fileURLToPath } from "node:url";
 
 const env = process.env;
 const APP_URL = env.APP_URL ?? "http://localhost:5173";
-const RPC_URL = env.RPC_URL ?? "http://127.0.0.1:8545";
+const RPC_URL = env.RPC_URL ?? "http://127.0.0.1:8546";
+const RPC_PORT = new URL(RPC_URL).port;
 const PORT = Number(env.DEBUG_PORT ?? 9336);
 const SHOTS = env.E2E_SHOTS;
-const CAST = env.CAST_PATH ?? join(homedir(), ".foundry", "bin", process.platform === "win32" ? "cast.exe" : "cast");
+const foundryBin = (name) => join(homedir(), ".foundry", "bin", process.platform === "win32" ? `${name}.exe` : name);
+const CAST = env.CAST_PATH ?? foundryBin("cast");
+const ANVIL = env.ANVIL_PATH ?? foundryBin("anvil");
+const FORGE = env.FORGE_PATH ?? foundryBin("forge");
+const CONTRACTS_DIR = fileURLToPath(new URL("../../../contracts/", import.meta.url));
+// Anvil dev account #0 (public, well-known test key): deploys the contracts on the test chain only.
+const DEPLOYER_KEY = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
 // Default = ConsentManager address of the first deployment on a fresh Anvil (same default the app uses).
 const CM = env.CONSENT_MANAGER_ADDRESS ?? "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512";
 // Public Anvil dev-account addresses (docs/contract-interface.md section 6). No keys are used.
@@ -66,6 +75,24 @@ async function rpc(method, params = []) {
 const cast = (...args) => execFileSync(CAST, args, { encoding: "utf8" }).trim();
 const castAs = (from, ...args) => cast("send", ...args, "--rpc-url", RPC_URL, "--unlocked", "--from", from);
 
+const reachable = () => rpc("eth_chainId").then(() => true, () => false);
+
+/** Starts a throwaway Anvil on the test port and deploys the contracts, unless one already runs there. */
+async function startTestChain() {
+  if (RPC_PORT === "8545" && env.E2E_ALLOW_MANUAL_CHAIN !== "1") {
+    throw new Error("refusing to run on 127.0.0.1:8545, the chain MetaMask uses by hand (its nonces would no longer match). Use the default test chain, or set E2E_ALLOW_MANUAL_CHAIN=1");
+  }
+  if (await reachable()) return null; // reuse it; the run rolls its own changes back
+  if (env.RPC_URL) throw new Error(`no Anvil at ${RPC_URL}`);
+  if (!existsSync(ANVIL) || !existsSync(FORGE)) throw new Error(`anvil/forge not found (${ANVIL}, ${FORGE}): install Foundry or set ANVIL_PATH / FORGE_PATH`);
+  const node = spawn(ANVIL, ["--port", RPC_PORT, "--silent"], { stdio: "ignore" });
+  for (let i = 0; i < 40 && !(await reachable()); i++) await sleep(250);
+  if (!(await reachable())) { node.kill(); throw new Error(`the test Anvil did not start on port ${RPC_PORT}`); }
+  execFileSync(FORGE, ["script", "script/DeployCareConsent.s.sol:DeployCareConsent", "--rpc-url", RPC_URL, "--private-key", DEPLOYER_KEY, "--broadcast"], { cwd: CONTRACTS_DIR, stdio: "ignore" });
+  console.log(`  started a separate test chain on ${RPC_URL} and deployed the contracts`);
+  return node;
+}
+
 async function preflight() {
   const problems = [];
   try {
@@ -83,13 +110,22 @@ async function preflight() {
 }
 
 async function main() {
+  let testChain = null;
+  try {
+    testChain = await startTestChain();
+  } catch (e) {
+    console.error(`Cannot run the end-to-end checks:\n - ${e.message}`);
+    process.exit(2);
+  }
   const { problems, browser } = await preflight();
   if (problems.length) {
+    testChain?.kill();
     console.error("Cannot run the end-to-end checks:\n - " + problems.join("\n - "));
     process.exit(2);
   }
   if (SHOTS) mkdirSync(SHOTS, { recursive: true });
-  const shim = readFileSync(fileURLToPath(new URL("./wallet-shim.js", import.meta.url)), "utf8");
+  // The test wallet talks to the test chain, never to the manual one.
+  const shim = `window.__SHIM_RPC = ${JSON.stringify(RPC_URL)};\n` + readFileSync(fileURLToPath(new URL("./wallet-shim.js", import.meta.url)), "utf8");
   const profile = mkdtempSync(join(tmpdir(), "careconsent-e2e-"));
   const snapshot = await rpc("evm_snapshot");
   const proc = spawn(browser, ["--headless=new", "--disable-gpu", `--remote-debugging-port=${PORT}`, "--window-size=1300,900", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
@@ -216,6 +252,19 @@ async function main() {
     check("generic send failure says the transaction could not be sent", /could not be sent/.test(await text(".modal")));
     await ev("window.__wallet.failSend = false");
 
+    // ---------------------------------------------------------------- nonce gap (chain rolled back under MetaMask)
+    const gapPool0 = await rpc("txpool_status");
+    await ev("window.__wallet.nonceOffset = 7");
+    await click(".wizard-actions .btn", "Try again");
+    const gapShown = await waitFor("/numbered this transaction/.test(document.querySelector('.modal')?.innerText||'')", 15000);
+    const gapText = await text(".modal");
+    check("a nonce gap ends the wait with a clear message instead of waiting forever", gapShown && /chain expects number \d+/.test(gapText) && /Nothing was changed/.test(gapText) && /Clear activity tab data/.test(gapText), gapText.match(/MetaMask numbered[^.]*\./)?.[0] ?? "no message");
+    check("after a nonce gap the dialog is not stuck: it offers 'Try again' and shows no success", /Try again/.test(await text(".wizard-actions")) && !/Permission created/.test(gapText));
+    check("the gapped transaction really was queued on the node (not mined)", parseInt((await rpc("txpool_status")).queued, 16) === parseInt(gapPool0.queued, 16) + 1);
+    await shot("03b-nonce-gap");
+    await ev("window.__wallet.nonceOffset = 0");
+    await rpc("anvil_dropAllTransactions");
+
     // ---------------------------------------------------------------- success, refresh, clearing
     check("grant is confirmed on chain ('Permission created')", await (async () => { await click(".wizard-actions .btn", "Try again"); return waitFor("/Permission created/.test(document.querySelector('.modal')?.innerText||'')", 30000); })());
     await sleep(1500);
@@ -268,8 +317,17 @@ async function main() {
     check("revoked grant shows 'Revoked on'", /Revoked on/.test(await text(".item-grant-revoked")));
     await shot("08-revoked");
 
+    // A slow confirmation: the node stops mining, the page says it is taking long, then it confirms.
     await nav("My records"); await sleep(600); await pickTwo(); await openDialogToReview();
-    await confirmShare(); await click(".wizard-actions .btn", "Done");
+    await rpc("evm_setAutomine", [false]);
+    await click(".wizard-actions .btn", "Confirm in MetaMask");
+    const slowShown = await waitFor("/taking longer than usual/.test(document.querySelector('.modal')?.innerText||'')", 25000);
+    check("a slow confirmation says it is taking longer and shows nothing as changed", slowShown && !/Permission created/.test(await text(".modal")));
+    check("a valid slow transaction is not reported as a nonce gap", !/numbered this transaction/.test(await text(".modal")));
+    await shot("08b-slow");
+    await rpc("evm_setAutomine", [true]); await rpc("evm_mine");
+    check("the slow transaction is confirmed once the node mines it", await waitFor("/Permission created/.test(document.querySelector('.modal')?.innerText||'')", 20000));
+    await click(".wizard-actions .btn", "Done");
     await nav("Shared with others"); await waitFor("!!document.querySelector('.item-grant-active')");
     await ev("window.__wallet.reject = true");
     await click(".item-grant-active .btn", "Stop sharing"); await waitFor("!!document.querySelector('.modal')");
@@ -309,7 +367,7 @@ async function main() {
     check("the demo notice is a labelled landmark", (await ev("document.querySelector('section.demo-ribbon[aria-label]') !== null")) === true);
     await nav("My records"); await sleep(600);
     const walletCalls = await ev("window.__wallet.log.length");
-    const chainCalls = await ev("performance.getEntriesByType('resource').filter(e=>e.name.includes('8545')).length");
+    const chainCalls = await ev(`performance.getEntriesByType('resource').filter(e=>e.name.includes(':${RPC_PORT}')).length`);
     check("the demo makes no wallet request and no chain call", walletCalls === 0 && chainCalls === 0, `wallet calls ${walletCalls}, chain calls ${chainCalls}`);
     await pickTwo(); await openDialogToReview();
     check("in the demo the sharing dialog cannot send (explains why)", /demo/i.test(await text(".modal")) && (await ev("[...document.querySelectorAll('.wizard-actions .btn')].find(b=>b.textContent.includes('Confirm')).disabled")) === true);
@@ -506,9 +564,13 @@ async function main() {
   } catch (e) {
     check("end-to-end run completed without an unexpected error", false, e.message);
   } finally {
+    // Queued transactions survive evm_revert, so the pool is emptied first.
+    await rpc("evm_setAutomine", [true]).catch(() => undefined);
+    await rpc("anvil_dropAllTransactions").catch(() => undefined);
     await rpc("evm_revert", [snapshot]).catch(() => undefined);
     try { ws?.close(); } catch { /* ignore */ }
     proc.kill();
+    testChain?.kill();
     await sleep(300);
     try { rmSync(profile, { recursive: true, force: true }); } catch { /* browser may still hold the folder; the OS temp folder is cleaned later */ }
   }

@@ -104,6 +104,13 @@ Notes:
 - Changing account or network ends the session; a sign-in that finishes after such a change is
   discarded. A session lasts 30 minutes.
 - **Disconnect** forgets the account and asks MetaMask to revoke this site's permission.
+- **Keep the MetaMask chain for manual use only.** Restarting Anvil, or rolling it back with
+  `evm_revert`, resets every account's nonce while MetaMask keeps its own count. MetaMask then
+  numbers the next transaction too high, Anvil queues it forever, and the app says so
+  ("MetaMask numbered this transaction 7, but the chain expects number 0"). To recover: in MetaMask
+  open Settings, Advanced, **Clear activity tab data**; whoever runs Anvil drops the queued
+  transaction (`cast rpc anvil_dropAllTransactions --rpc-url http://127.0.0.1:8545`) so it is not
+  confirmed later. The end-to-end checks use their own chain on port 8546 for this reason.
 
 ### 3. Manual test checklist
 
@@ -194,21 +201,23 @@ Two kinds of checks, both run from `frontend/`. `npm run build` also type-checks
 
 ```bash
 npm run build         # type check + production build
-npm run test:logic    # 33 logic tests, no chain or browser needed
-npm run test:e2e      # 162 end-to-end checks against a local Anvil (see prerequisites)
+npm run test:logic    # 43 logic tests, no chain or browser needed
+npm run test:e2e      # 168 end-to-end checks on their own Anvil (port 8546, see prerequisites)
 ```
 
 **Logic tests** (`tests/logic.test.mjs`) bundle the real TypeScript sources with esbuild and run them
 with Node's test runner. They cover the receipt verification rule (verified only when the chain
 commitment equals the receipt digest), the scope commitment, the grant status rule and the browser
 copy of a grant's version list (shown only if it reproduces the on-chain commitment), role-based
-routing, grouping permissions by status with chain-time expiry, and the T1 to T5 evaluation window.
+routing, grouping permissions by status with chain-time expiry, the T1 to T5 evaluation window, and
+why a sent transaction is not confirmed (nonce gap, replaced, slow, unreachable, timeout).
 
 **End-to-end checks** (`tests/e2e/run.mjs`) drive a headless Edge or Chrome and talk to a real Anvil
 node. A test-only wallet (`tests/e2e/wallet-shim.js`) forwards requests to Anvil's unlocked dev
 account #2 (or another dev account the test names), so no private key is needed. They cover: sign-in, network bar and block refresh, search
 and category filter, selection and step guide, the sharing dialog, rejected signatures, send failures,
-decoded contract reverts, active / expired / revoked grants, real release events and their
+decoded contract reverts, a nonce gap (the wait ends with a clear message), a slow confirmation
+that still succeeds, active / expired / revoked grants, real release events and their
 verification state, page reload, keyboard use (Enter, Escape, Tab focus trap), and layouts at
 390 px, 768 px, 820 px, 1024 px and 200 % zoom. For the clinician they cover deep links through
 sign-in, redirects away from patient pages, Active / Expired / Revoked permissions and their counts,
@@ -219,17 +228,16 @@ ids, skip link) runs on every patient and clinician page; it is not a full WCAG 
 Prerequisites for the end-to-end checks:
 
 1. Node 22 or newer (global `WebSocket`) and Edge or Chrome installed.
-2. `anvil` running on `127.0.0.1:8545`, with the contracts deployed on a fresh Anvil
-   (see "MetaMask + Anvil" below). The default addresses are used unless
-   `CONSENT_MANAGER_ADDRESS` is set.
+2. Foundry (`anvil`, `forge`, `cast`).
 3. The dev server running: `npm run dev` (`http://localhost:5173`).
-4. Foundry's `cast` (installed with Foundry). It is used to act as the gateway and to move chain time.
 
-The run changes chain state (grants, revocations, +40 days of chain time) and restores it with
-`evm_snapshot` / `evm_revert` when it ends. **Run it only against a local Anvil, never a shared
-chain.** If the prerequisites are missing it stops with a list of what to fix.
-Optional variables: `APP_URL`, `RPC_URL`, `BROWSER_PATH`, `CAST_PATH`, `DEBUG_PORT`, `E2E_SHOTS`
-(a folder for screenshots).
+**Separate chains.** The run starts its own Anvil on `127.0.0.1:8546`, deploys the contracts there,
+and stops it when it ends. The chain you use with MetaMask (`127.0.0.1:8545`) is not touched, so its
+nonces and grants stay as they are; the run refuses port 8545 unless `E2E_ALLOW_MANUAL_CHAIN=1`.
+If an Anvil already listens on 8546 it is reused and rolled back with `evm_snapshot` / `evm_revert`
+(queued transactions are dropped first). If the prerequisites are missing it stops with a list of
+what to fix. Optional variables: `APP_URL`, `RPC_URL`, `BROWSER_PATH`, `CAST_PATH`, `ANVIL_PATH`,
+`FORGE_PATH`, `DEBUG_PORT`, `E2E_SHOTS` (a folder for screenshots).
 ## Structure
 
 ```
