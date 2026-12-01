@@ -126,8 +126,8 @@ Notes:
     continues from the same block, nonces and grants. To move an Anvil that is already running onto
     this, run `npm run chain:save` (it only reads the chain), stop that Anvil, then `npm run chain:manual`.
   - **Fix it once:** in MetaMask first select the affected account and the local network, then
-    Settings › Advanced › **Delete activity and nonce data** (older versions: Clear activity tab
-    data), close and reopen the browser. If the next transaction still shows a high nonce, remove the
+    Settings › Developer tools › **Delete activity and nonce data** (older versions: Settings ›
+    Advanced › Clear activity tab data), close and reopen the browser. If the next transaction still shows a high nonce, remove the
     local network in MetaMask (network menu › the network › Delete), add it again (RPC
     `http://127.0.0.1:8545`, chain ID `31337`, symbol ETH) and repeat the deletion for each account.
   - Whoever runs Anvil drops a queued transaction with

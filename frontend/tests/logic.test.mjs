@@ -212,7 +212,7 @@ test("why a sent transaction is not confirmed", async (t) => {
     assert.match(m, /numbered this transaction 7, but the chain expects number 0/);
     assert.match(m, /Nothing was changed/);
     assert.match(m, /Clear activity tab data/);
-    assert.match(m, /Settings › Advanced › Delete activity and nonce data/);
+    assert.match(m, /Settings › Developer tools › Delete activity and nonce data/);
     assert.match(m, /first select this account/);
   });
   await t.test("the timeout message warns that it may still be confirmed", () => {
