@@ -181,9 +181,13 @@ async function main() {
     const count = async (n) => parseInt(await ev(`document.querySelector("#grp-${n} .count")?.textContent ?? (document.querySelector(".group") ? "-1" : "0")`), 10);
     const signIn = async () => {
       await waitFor("!!document.querySelector('.login-cta')");
-      await click(".login-cta", "Connect MetaMask");
-      await waitFor("!!document.querySelector('.login-account')");
-      await click(".login-cta", "Sign in");
+      // First press connects the wallet; the page then preselects the wallet's own role.
+      if (!(await ev("!!document.querySelector('.login-account')"))) {
+        await click(".login-cta");
+        await waitFor("!!document.querySelector('.login-account')");
+      }
+      await waitFor("/Continue as/.test(document.querySelector('.login-cta')?.textContent || '') && !document.querySelector('.login-cta').disabled", 6000);
+      await click(".login-cta", "Continue as");
       return waitFor("!!document.querySelector('.sidebar')", 10000);
     };
     const pickTwo = async () => {
@@ -368,11 +372,29 @@ async function main() {
     await go(APP_URL); await sleep(800);
     const afterReload = await ev("({badge: !!document.querySelector('.login-account'), shell: !!document.querySelector('.sidebar'), signin: location.pathname === '/login'})");
     check("after a reload the wallet is restored but sign-in is required again", afterReload.badge && !afterReload.shell && afterReload.signin, JSON.stringify(afterReload));
-    // Sign-in page with a connected wallet: the role comes from the wallet, never from a click.
-    check("the sign-in button names the role detected from the wallet ('Sign in as Patient')", (await text(".login-cta")).trim() === "Sign in as Patient", await text(".login-cta"));
-    check("the detected workspace is highlighted and marked aria-current", (await ev("(()=>{const d=[...document.querySelectorAll('.login-role.is-detected')];return d.length===1 && d[0].dataset.role==='patient' && d[0].getAttribute('aria-current')==='true'})()")) === true);
-    check("the workspace list has nothing to click: a role cannot be chosen there", (await ev("document.querySelectorAll('.login-roles button, .login-roles a, .login-roles input, .login-roles [tabindex]').length")) === 0);
+    // Sign-in with role selection: a choice states intent; the wallet decides what opens.
+    await waitFor("/Continue as Patient/.test(document.querySelector('.login-cta')?.textContent || '')", 6000);
+    const roleState = () => ev("({sel: document.querySelector('.role-card.is-on')?.dataset.role, checked: document.querySelector('.role-card input:checked')?.value, cta: document.querySelector('.login-cta').textContent.trim(), disabled: document.querySelector('.login-cta').disabled, mismatch: document.querySelector('.login-mismatch')?.innerText ?? ''})");
+    let rs = await roleState();
+    check("with the patient's wallet the Patient card is preselected and the button reads 'Continue as Patient'", rs.sel === "patient" && rs.checked === "patient" && rs.cta === "Continue as Patient" && !rs.disabled, JSON.stringify(rs));
+    check("the role cards are a labelled group of three real radio buttons, and the wallet's card is marked", (await ev("document.querySelectorAll('fieldset.login-roles legend').length === 1 && document.querySelectorAll('.login-roles input[type=radio][name=login-role]').length === 3")) === true && /Your wallet/.test(await text(".role-card[data-role=patient]")));
     check("wallet, account and network fit in one compact status strip", (await ev("document.querySelectorAll('.login-status .ls-ok').length")) === 3 && (await ev("document.querySelector('.login-status').getBoundingClientRect().height")) <= 64);
+    // keyboard: arrow keys move the selection like any radio group
+    await ev("document.querySelector('.role-card input[value=patient]').focus()");
+    await key("ArrowRight", "ArrowRight", 39); await sleep(250);
+    rs = await roleState();
+    check("the arrow key selects Clinician and the button follows ('Continue as Clinician')", rs.sel === "clinician" && rs.cta === "Continue as Clinician", JSON.stringify(rs));
+    check("a patient wallet with Clinician selected cannot continue and is told to switch accounts in MetaMask", rs.disabled && /connected account is a Patient account/.test(rs.mismatch) && /switch to your clinician account in MetaMask/.test(rs.mismatch), rs.mismatch.replace(/\s+/g, " ").slice(0, 140));
+    const signs0 = await ev("window.__wallet.log.filter(m => m === 'personal_sign').length");
+    await ev("document.querySelector('.login-cta').click()"); await sleep(400);
+    check("pressing the button on a mismatch asks for no signature and opens nothing", (await ev("window.__wallet.log.filter(m => m === 'personal_sign').length")) === signs0 && (await ev("location.pathname")) === "/login");
+    await axeCheck("the sign-in page with a wallet-role mismatch");
+    await click(".role-card", "Researcher"); await sleep(250);
+    rs = await roleState();
+    check("selecting Researcher shows 'Continue as Researcher', still blocked for the patient's wallet", rs.sel === "researcher" && rs.cta === "Continue as Researcher" && rs.disabled && /researcher account/.test(rs.mismatch), JSON.stringify({ sel: rs.sel, cta: rs.cta, disabled: rs.disabled }));
+    await click(".login-mismatch .link-btn", "Continue as Patient instead"); await sleep(250);
+    rs = await roleState();
+    check("'Continue as Patient instead' returns to the wallet's role and enables the button", rs.sel === "patient" && !rs.disabled && rs.mismatch === "", JSON.stringify(rs));
     await axeCheck("the sign-in page with a connected wallet");
     await signIn(); await sleep(800);
     check("after signing in again the selection is empty and the page is the Overview", (await ev("!document.querySelector('.sharebar')")) === true && (await ev("document.querySelector('.sidebar .nav-link[aria-current=page]')?.textContent.trim()")) === "Overview");
@@ -506,8 +528,11 @@ async function main() {
     await ev(`sessionStorage.setItem("shim-account", ${JSON.stringify(CLINICIAN)})`);
     await go(APP_URL + "/clinician/queries");
     check("a clinician link before sign-in leads to the sign-in page", (await ev("location.pathname")) === "/login");
-    await waitFor("/Sign in as Clinician/.test(document.querySelector('.login-cta')?.textContent || '')", 6000);
-    check("for the clinician's wallet the button reads 'Sign in as Clinician' and the clinician row is highlighted", (await text(".login-cta")).trim() === "Sign in as Clinician" && (await ev("document.querySelector('.login-role.is-detected')?.dataset.role")) === "clinician");
+    await waitFor("/Continue as Clinician/.test(document.querySelector('.login-cta')?.textContent || '')", 6000);
+    check("for the clinician's wallet the Clinician card is preselected and the button reads 'Continue as Clinician'", (await text(".login-cta")).trim() === "Continue as Clinician" && (await ev("document.querySelector('.role-card.is-on')?.dataset.role")) === "clinician" && /Your wallet/.test(await text(".role-card[data-role=clinician]")));
+    await click(".role-card", "Patient"); await sleep(250);
+    check("a clinician's wallet with Patient selected is blocked and told to switch to the patient account", (await ev("document.querySelector('.login-cta').disabled")) === true && /connected account is a Clinician account/.test(await text(".login-mismatch")) && /switch to your patient account/.test(await text(".login-mismatch")));
+    await click(".login-mismatch .link-btn", "Continue as Clinician instead"); await sleep(250);
     check("clinician signs in", await signIn());
     await sleep(800);
     check("after sign-in the clinician returns to the page they asked for", (await ev("location.pathname")) === "/clinician/queries");
@@ -616,6 +641,8 @@ async function main() {
     await ev("[...document.querySelectorAll('.account-pop .menu-item')].find(b=>b.textContent.includes('Sign out')).click()"); await sleep(500);
     await ev(`sessionStorage.setItem("shim-account", ${JSON.stringify(RESEARCHER)})`);
     await go(APP_URL + "/researcher/new");
+    await waitFor("/Continue as Researcher/.test(document.querySelector('.login-cta')?.textContent || '')", 6000);
+    check("for the researcher's wallet the Researcher card is preselected and the button reads 'Continue as Researcher'", (await text(".login-cta")).trim() === "Continue as Researcher" && (await ev("document.querySelector('.role-card.is-on')?.dataset.role")) === "researcher");
     check("researcher signs in", await signIn());
     await sleep(800);
     check("after sign-in the researcher returns to the page they asked for", (await ev("location.pathname")) === "/researcher/new");
