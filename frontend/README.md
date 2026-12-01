@@ -122,8 +122,8 @@ The ABIs are imported directly from `contracts/abi/`; regenerate them there, not
    Patient, #3 as Clinician, #4 as Researcher.
    **Tip:** use a separate Chrome profile with a fresh MetaMask for testing, and connect all three
    accounts to the site once (MetaMask › Connected sites, or tick all three in the picker). Then
-   choosing a role on the sign-in page offers "Use your … account": the app switches to that
-   connected account without a MetaMask prompt, and the person still signs the challenge with it.
+   choosing a role on the sign-in page offers "Continue as … (0x…)": one click switches to that
+   connected account and asks MetaMask only for the sign-in signature, made with that account.
    Before sign-in the page follows the account MetaMask lists first; a signed-in session stays while
    its account is still connected. If the role's account is not connected, "Switch to a … account"
    opens MetaMask's own account picker (`wallet_requestPermissions`): keep the other accounts ticked
@@ -197,7 +197,7 @@ Lucide. Brand colours come from the CareConsent logo.
 
 | Route | What it is |
 |---|---|
-| `/login` | Sign-in: "Choose your role" with three selectable role cards (real radio buttons), a compact wallet / account / network strip and a "Continue as …" button. The wallet's own role is preselected until the person chooses; a choice is never changed by the page. On a wallet-role mismatch the button becomes "Use your … account" when that role's account is already connected to the site (no MetaMask prompt), otherwise "Switch to a … account", which opens MetaMask's account picker (`wallet_requestPermissions`); no signature is requested and nothing opens until the wallet's role matches and the challenge is signed. The demo is a secondary link |
+| `/login` | Sign-in: "Choose your role" with three selectable role cards (real radio buttons), a compact wallet / account / network strip and a "Continue as …" button. The wallet's own role is preselected until the person chooses; a choice is never changed by the page. On a wallet-role mismatch the button becomes "Continue as … (0x…)" when that role's account is already connected to the site (only the signature is asked for), otherwise "Switch to a … account", which opens MetaMask's account picker (`wallet_requestPermissions`); no signature is requested and nothing opens until the wallet's role matches and the challenge is signed. The demo is a secondary link |
 | `/patient/overview` | **Overview**: four summary cards, recent activity, sharing status, ending-soon list. All numbers come from the real chain |
 | `/patient/records`, `/requests`, `/shared`, `/activity` | My records, Requests, Shared with others, Activity |
 | `/demo/patient/...` | The demo: the same pages with synthetic data. See the rules below |
@@ -278,7 +278,7 @@ Two kinds of checks, both run from `frontend/`. `npm run build` also type-checks
 ```bash
 npm run build         # type check + production build
 npm run test:logic    # 49 logic tests, no chain or browser needed
-npm run test:e2e      # 257 end-to-end checks on their own Anvil (port 8546, see prerequisites)
+npm run test:e2e      # 262 end-to-end checks on their own Anvil (port 8546, see prerequisites)
 npm run test:chain    # 8 checks that the manual chain survives save, restart and crash (ports 8547/8548)
 ```
 

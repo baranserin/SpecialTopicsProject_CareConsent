@@ -790,14 +790,15 @@ async function main() {
       await click(".role-card", role); await sleep(250);
       const cta = (await text(".login-cta")).trim();
       const before = await promptCounts();
-      if (role !== "Patient" || /^Use your/.test(cta)) {
-        check(`with all accounts connected, choosing ${role} offers its connected account directly`, cta === `Use your ${role.toLowerCase()} account (${acct.slice(0, 6)}…${acct.slice(-4)})` && /already connected to this site/.test(await text(".login-mismatch")), cta);
-        await click(".login-cta", "Use your");
-        await waitFor(`/Continue as ${role}/.test(document.querySelector('.login-cta')?.textContent || '') && !document.querySelector('.login-cta').disabled`, 6000);
+      if (role !== "Patient" || /\(0x/.test(cta)) {
+        check(`with all accounts connected, choosing ${role} offers to continue with its connected account`, cta === `Continue as ${role} (${acct.slice(0, 6)}…${acct.slice(-4)})` && /already connected to this site/.test(await text(".login-mismatch")), cta);
+        await click(".login-cta", `Continue as ${role}`);
+        const opened1 = await waitFor("!!document.querySelector('.sidebar')", 10000);
         const after = await promptCounts();
-        check(`switching to the ${role.toLowerCase()} account opens no MetaMask prompt and signs nothing`, after.perm === before.perm && after.sign === before.sign && (await ev("location.pathname")) === "/login", JSON.stringify({ before, after }));
+        check(`choosing ${role} and confirming one signature signs in, with no MetaMask account prompt`, opened1 && after.perm === before.perm && after.sign === before.sign + 1, JSON.stringify({ before, after }));
+      } else {
+        await click(".login-cta", `Continue as ${role}`);
       }
-      await click(".login-cta", `Continue as ${role}`);
       const opened = await waitFor("!!document.querySelector('.sidebar')", 10000);
       const path = await ev("location.pathname");
       const acctText = (await text(".account-btn")).replace(/\s+/g, " ");

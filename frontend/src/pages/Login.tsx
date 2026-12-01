@@ -80,8 +80,8 @@ export function LoginPage() {
     cta = { label: busy === "switching" ? "Switching…" : `Switch to ${NETWORK_NAME}`, onClick: () => void wallet.switchNetwork(), disabled: busy !== null };
   else if (mismatch && permittedForRole)
     cta = {
-      label: `Use your ${label.toLowerCase()} account (${shortHex(permittedForRole)})`,
-      onClick: () => wallet.selectAccount(permittedForRole),
+      label: busy === "signing" ? "Waiting for MetaMask…" : `Continue as ${label} (${shortHex(permittedForRole)})`,
+      onClick: () => void wallet.signIn(permittedForRole),
       disabled: busy !== null,
       tone: "switch",
     };
@@ -193,7 +193,7 @@ export function LoginPage() {
                     <>
                       This account opens the <strong>{ROLE_LABEL[walletRole]}</strong> workspace.{" "}
                       {permittedForRole
-                        ? `Your ${label.toLowerCase()} account is already connected to this site; use it to continue as ${label}.`
+                        ? `Your ${label.toLowerCase()} account ${shortHex(permittedForRole)} is already connected to this site; continuing signs in with it.`
                         : `Choose your ${label.toLowerCase()} account in MetaMask to continue as ${label}; keep your other CareConsent accounts ticked to switch back without MetaMask.`}
                     </>
                   ) : (
