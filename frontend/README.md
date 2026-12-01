@@ -168,6 +168,20 @@ signed-in address.
 Navigation: full sidebar on desktop, icon rail on tablet (below 1100 px), off-canvas drawer on mobile
 (below 760 px; focus moves in, Tab stays inside, Escape closes).
 
+**Design system** (`src/theme.css`, loaded last; tokens in its `:root`):
+
+- Depth from tone, not effects: a night-navy sidebar (logo on a white plate), a cool tinted canvas,
+  white working surfaces with a hairline border and a light elevation; stronger shadows only on
+  dialogs, popovers and toasts. No gradients or glass.
+- One accent per workspace on navigation, buttons, the summary strip and charts: patient petrol
+  `#0a6285`, clinician teal `#1f7a6f`, researcher violet `#5b3fa6`. Status colours keep their meaning
+  (green ok, amber warning, red failure) and badges add a dot, so colour is never the only signal.
+- Charts use chain reads only and state their numbers in text: time left on active permissions,
+  where a researcher's test credits are, and receipt checks.
+- Long technical notes sit behind an accessible info tip; gateway gaps stay visible in the page text.
+- Motion answers an action (page fade, dialog scale, hover and press) and is switched off under
+  `prefers-reduced-motion`. A toast confirms a transaction only after the chain confirms it.
+
 **Overview data sources** (each card says where its number comes from): grants and their status
 (`GrantCreated` events plus `getGrantStatus`), releases (`ReleaseRecorded`), registered versions
 (`VersionRegistered`) and research requests (`ResearchRequestFunded`). Treatment requests and receipt
