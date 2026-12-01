@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useWorkspace } from "../../app/workspace";
-import { listRegisteredVersions, loadResearcherLedger, fundResearch, type RegisteredVersion } from "../../chain/research";
+import { listRegisteredVersions, loadResearcherLedger, fundResearch, syntheticVersionsFor, type RegisteredVersion } from "../../chain/research";
 import { RESEARCH_DURATIONS, parseFee, parsePatient } from "../../chain/researchView";
 import type { TxState } from "../../chain/transactions";
 import { SourceChip } from "../../components/DataCards";
@@ -18,7 +18,7 @@ import { NETWORK_NAME } from "../../wallet/wallet";
 type Versions =
   | { kind: "idle" }
   | { kind: "loading" }
-  | { kind: "ready"; list: RegisteredVersion[] }
+  | { kind: "ready"; list: RegisteredVersion[]; source: "chain" | "synthetic" }
   | { kind: "unavailable" };
 
 /**
@@ -60,7 +60,11 @@ export function ResearcherNewRequestPage() {
   const loadVersions = useCallback(async (p: Address) => {
     setVersions({ kind: "loading" });
     try {
-      setVersions({ kind: "ready", list: await listRegisteredVersions(p) });
+      const registered = await listRegisteredVersions(p);
+      // Registered versions always win. Without any (registration needs the gateway), the synthetic
+      // P01 versions the patient workspace shares are offered instead, labelled as such.
+      const synthetic = registered.length === 0 ? syntheticVersionsFor(p) : [];
+      setVersions(synthetic.length > 0 ? { kind: "ready", list: synthetic, source: "synthetic" } : { kind: "ready", list: registered, source: "chain" });
     } catch {
       setVersions({ kind: "unavailable" });
     }
@@ -204,13 +208,20 @@ export function ResearcherNewRequestPage() {
           <header className="panel-head">
             <div className="row">
               <h2 id="rq-versions">Record versions</h2>
-              <SourceChip source="chain" />
+              <SourceChip source={versions.kind === "ready" && versions.source === "synthetic" ? "demo" : "chain"} />
             </div>
             <p className="small muted">
               Versions this patient registered on the chain. Only opaque identifiers and dates are public; titles and
               contents are not.
             </p>
           </header>
+          {versions.kind === "ready" && versions.source === "synthetic" && (
+            <p className="notice notice-warn" role="status">
+              No version is registered on the chain for this patient yet; registration needs the gateway&rsquo;s import. These
+              are the <strong>synthetic P01 versions</strong> the patient workspace shares, shown as identifiers only and not
+              registered on the chain. Funding commits to them like any other version list.
+            </p>
+          )}
           {versions.kind === "idle" && <p className="small muted">Enter a valid patient address first.</p>}
           {versions.kind === "loading" && <Loading label="Reading the patient's registered versions…" />}
           {versions.kind === "unavailable" && (
@@ -230,7 +241,7 @@ export function ResearcherNewRequestPage() {
                   <input type="checkbox" checked={picked.has(v.versionId)} disabled={v.retired} onChange={() => toggle(v.versionId)} />
                   <span className="pick-body">
                     <span className="mono pick-title" title={v.versionId}>{shortHex(v.versionId, 12, 10)}</span>
-                    <span className="small muted">Registered {formatEpoch(v.registeredAt)}</span>
+                    <span className="small muted">{versions.source === "synthetic" ? "Synthetic version · dated" : "Registered"} {formatEpoch(v.registeredAt)}</span>
                   </span>
                   {v.retired ? <span className="badge badge-retired">Retired</span> : v.superseded ? <span className="badge badge-superseded">Corrected later</span> : null}
                 </label>

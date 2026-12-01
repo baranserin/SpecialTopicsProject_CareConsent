@@ -642,12 +642,7 @@ async function main() {
 
     // ---------------------------------------------------------------- researcher workspace (chain)
     const credits = () => BigInt(cast("call", RS, "creditBalances(address)(uint256)", RESEARCHER, "--rpc-url", RPC_URL).split(" ")[0]);
-    castAs(PATIENT, REG, "registerVersion(bytes32,bytes32,bytes32)", hex(0xe501), hex(0xd501), hex(0));
-    castAs(PATIENT, REG, "registerVersion(bytes32,bytes32,bytes32)", hex(0xe502), hex(0xd502), hex(0));
-    castAs(PATIENT, REG, "registerVersion(bytes32,bytes32,bytes32)", hex(0xe503), hex(0xd503), hex(0));
-    castAs(PATIENT, REG, "retireVersion(bytes32)", hex(0xe503));
-    const bal0 = credits();
-    console.log(`  researcher starting balance: ${bal0} test credits`);
+    let bal0 = credits();
 
     await ev("document.querySelector('.account-btn').click()"); await sleep(200);
     await ev("[...document.querySelectorAll('.account-pop .menu-item')].find(b=>b.textContent.includes('Sign out')).click()"); await sleep(500);
@@ -664,6 +659,27 @@ async function main() {
     check("a signed-in researcher opening a clinician page is sent to the researcher workspace", (await ev("location.pathname")) === "/researcher/requests", await ev("location.pathname"));
     await nav("New request"); await waitFor("!!document.querySelector('#rq-patient-input')");
 
+    // No version registered on chain yet (registration needs the gateway): P01's synthetic versions are offered, labelled.
+    await click("main .btn", "Use patient P01");
+    await waitFor("document.querySelectorAll('.pick-list .pick').length > 0", 8000);
+    const rqv = "section[aria-labelledby=rq-versions]";
+    check("without registered versions, P01's synthetic versions are offered and clearly labelled as not registered", /synthetic P01 versions/.test(await text(rqv)) && /not registered on the chain/.test(await text(rqv)) &&
+      /Demo data/.test(await text(`${rqv} .panel-head`)) && (await ev("[...document.querySelectorAll('.pick')].every(p => /Synthetic version/.test(p.innerText))")) === true, await text(`${rqv} .panel-head`));
+    await ev("document.querySelector('.pick input:not(:disabled)').click()"); await sleep(200);
+    await ev("(()=>{const e=document.getElementById('rq-fee');e.focus();e.select()})()"); await send("Input.insertText", { text: "15" }); await sleep(200);
+    await axeCheck("researcher 'New request' with synthetic versions");
+    await click("main button[type=submit]", "Fund in MetaMask");
+    check("a request for synthetic versions is funded through the wallet and confirmed on chain", await waitFor("/Request funded/.test(document.querySelector('.notice-ok')?.innerText||'')", 20000) && credits() === bal0 - 15n, `${bal0} -> ${credits()}`);
+    // From here on the patient has registered versions; those always take precedence.
+    castAs(PATIENT, REG, "registerVersion(bytes32,bytes32,bytes32)", hex(0xe501), hex(0xd501), hex(0));
+    castAs(PATIENT, REG, "registerVersion(bytes32,bytes32,bytes32)", hex(0xe502), hex(0xd502), hex(0));
+    castAs(PATIENT, REG, "registerVersion(bytes32,bytes32,bytes32)", hex(0xe503), hex(0xd503), hex(0));
+    castAs(PATIENT, REG, "retireVersion(bytes32)", hex(0xe503));
+    bal0 = credits();
+    console.log(`  researcher balance before the main funding checks: ${bal0} test credits`);
+    await nav("Research requests"); await waitFor("!!document.querySelector('.rr-table')", 10000);
+    await nav("New request"); await waitFor("!!document.querySelector('#rq-patient-input')");
+
     // validation: nothing is sent while the form is incomplete or wrong
     const sends0 = await ev("window.__wallet.log.filter(m => m === 'eth_sendTransaction').length");
     await click("main button[type=submit]", "Fund in MetaMask"); await sleep(300);
@@ -677,6 +693,7 @@ async function main() {
     check("Use patient P01 fills the address and names the development account", /Patient P01/.test(await text("#rq-patient-help")) && (await ev("!document.getElementById('rq-patient-err')")) === true);
     await waitFor("document.querySelectorAll('.pick-list .pick').length >= 3", 8000);
     check("the patient's registered versions are listed as opaque identifiers, without titles", (await ev("document.querySelectorAll('.pick-list .pick').length")) === 3 && (await ev("[...document.querySelectorAll('.pick-title')].every(e => /^0x[0-9a-f]+…[0-9a-f]+$/i.test(e.textContent))")) === true);
+    check("once versions are registered, only those are listed, labelled as chain data", !/synthetic/i.test(await text("section[aria-labelledby=rq-versions]")) && /Chain/.test(await text("section[aria-labelledby=rq-versions] .panel-head")));
     check("a retired version cannot be selected", (await ev("[...document.querySelectorAll('.pick')].some(p => /Retired/.test(p.innerText) && p.querySelector('input').disabled)")) === true);
     const setFee = async (v) => { await ev("(()=>{const e=document.getElementById('rq-fee');e.focus();e.select()})()"); await send("Input.insertText", { text: v }); await ev("document.getElementById('rq-patient-input').focus()"); await sleep(200); };
     await setFee("abc");
@@ -757,7 +774,36 @@ async function main() {
       }
     }
     await send("Emulation.clearDeviceMetricsOverride");
-    await ev('sessionStorage.removeItem("shim-account")');
+
+    // ---------------------------------------------------------------- all three accounts connected once
+    const signOut = async () => {
+      await ev("document.querySelector('.account-btn').click()"); await sleep(200);
+      await ev("[...document.querySelectorAll('.account-pop .menu-item')].find(b=>b.textContent.includes('Sign out')).click()"); await sleep(500);
+    };
+    const promptCounts = () => ev("({perm: window.__wallet.log.filter(m => m === 'wallet_requestPermissions').length, sign: window.__wallet.log.filter(m => m === 'personal_sign').length})");
+    await signOut();
+    await ev(`sessionStorage.setItem("shim-account", ${JSON.stringify(PATIENT)}); sessionStorage.setItem("shim-permitted", ${JSON.stringify(JSON.stringify([PATIENT, CLINICIAN, RESEARCHER]))})`);
+    await go(APP_URL + "/login");
+    await waitFor("/Continue as Patient/.test(document.querySelector('.login-cta')?.textContent || '') && !document.querySelector('.login-cta').disabled", 6000);
+    for (const [role, acct, home] of [["Clinician", CLINICIAN, "/clinician/"], ["Researcher", RESEARCHER, "/researcher/"], ["Patient", PATIENT, "/patient"]]) {
+      if (!(await ev("location.pathname === '/login'"))) await signOut();
+      await click(".role-card", role); await sleep(250);
+      const cta = (await text(".login-cta")).trim();
+      const before = await promptCounts();
+      if (role !== "Patient" || /^Use your/.test(cta)) {
+        check(`with all accounts connected, choosing ${role} offers its connected account directly`, cta === `Use your ${role.toLowerCase()} account (${acct.slice(0, 6)}…${acct.slice(-4)})` && /already connected to this site/.test(await text(".login-mismatch")), cta);
+        await click(".login-cta", "Use your");
+        await waitFor(`/Continue as ${role}/.test(document.querySelector('.login-cta')?.textContent || '') && !document.querySelector('.login-cta').disabled`, 6000);
+        const after = await promptCounts();
+        check(`switching to the ${role.toLowerCase()} account opens no MetaMask prompt and signs nothing`, after.perm === before.perm && after.sign === before.sign && (await ev("location.pathname")) === "/login", JSON.stringify({ before, after }));
+      }
+      await click(".login-cta", `Continue as ${role}`);
+      const opened = await waitFor("!!document.querySelector('.sidebar')", 10000);
+      const path = await ev("location.pathname");
+      const acctText = (await text(".account-btn")).replace(/\s+/g, " ");
+      check(`${role} then signs the challenge with that account and opens the ${role.toLowerCase()} workspace`, opened && path.startsWith(home) && acctText.toLowerCase().includes(acct.slice(0, 6).toLowerCase()), `${path} | ${acctText}`);
+    }
+    await ev('sessionStorage.removeItem("shim-account"); sessionStorage.removeItem("shim-permitted")');
   } catch (e) {
     check("end-to-end run completed without an unexpected error", false, e.message);
   } finally {

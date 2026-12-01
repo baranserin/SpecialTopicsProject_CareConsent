@@ -7,6 +7,8 @@ import { getContract } from "./contracts";
 import { readChainTime } from "./grants";
 import { runTransaction, type TxState } from "./transactions";
 import { getBrowserProvider } from "../wallet/wallet";
+import { USE_MOCK } from "../api/records";
+import { MOCK_PATIENT, MOCK_RECORDS } from "../mocks/mockData";
 import type { Address, Bytes32, RequestStatus, UnixSeconds } from "../types/models";
 
 export interface ResearchRequestRow {
@@ -152,5 +154,20 @@ export async function listRegisteredVersions(owner: Address): Promise<Registered
       retired: Boolean(details[i].retired),
       superseded: replaced.has(versionId.toLowerCase()),
     }))
+    .sort((a, b) => b.registeredAt - a.registeredAt);
+}
+
+/**
+ * The synthetic record versions of patient P01 that the patient workspace shares (src/mocks), as opaque
+ * identifiers only. Offered to a researcher when the patient has no version registered on the chain yet:
+ * registration needs the gateway's import, but funding a request only needs a version list to commit to.
+ * Only in the synthetic setup (VITE_USE_MOCK) and only for P01; never mixed with registered versions.
+ */
+export function syntheticVersionsFor(owner: Address): RegisteredVersion[] {
+  if (!USE_MOCK || owner.toLowerCase() !== MOCK_PATIENT.address.toLowerCase()) return [];
+  const all = MOCK_RECORDS.flatMap((r) => r.versions);
+  const replaced = new Set(all.map((v) => v.replacesVersionId.toLowerCase()));
+  return all
+    .map((v) => ({ versionId: v.versionId, registeredAt: v.registeredAt, retired: v.retired, superseded: replaced.has(v.versionId.toLowerCase()) }))
     .sort((a, b) => b.registeredAt - a.registeredAt);
 }

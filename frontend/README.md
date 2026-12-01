@@ -47,7 +47,10 @@ Researcher workspace (chain; test credits have no monetary value):
   expired, unanswered request can be **refunded through MetaMask** (`refundExpiredRequest`)
 - **New request** (R2): patient address, record versions the patient **registered on chain**
   (`VersionRegistered`, opaque identifiers only), expiry from chain time (7, 14 or 30 days) and a fee,
-  with field-level validation; **funded through MetaMask** (`fundResearchRequest`). The study purpose,
+  with field-level validation; **funded through MetaMask** (`fundResearchRequest`). While patient P01
+  has no version registered on chain (registration needs the gateway's import), the form offers P01's
+  synthetic versions instead, labelled "Demo data" and "not registered on the chain"; funding commits
+  to them the same way. Registered versions always take precedence. The study purpose,
   requested fields and exports go through the gateway, so they are labelled "not connected" and are
   not asked for. The patient can refuse such a request but not approve it until the gateway exists
 
@@ -116,9 +119,11 @@ The ABIs are imported directly from `contracts/abi/`; regenerate them there, not
 1. Import Anvil test private keys into MetaMask (test accounts only). Account #2 shows as
    Patient, #3 as Clinician, #4 as Researcher.
    **Tip:** use a separate Chrome profile with a fresh MetaMask for testing, and connect all three
-   accounts to the site once. Switching the active account in MetaMask then updates the page by
-   itself; otherwise the sign-in page offers "Switch to a … account", which opens MetaMask's own
-   account picker (`wallet_requestPermissions`).
+   accounts to the site once (MetaMask › Connected sites, or tick all three in the picker). Then
+   choosing a role on the sign-in page offers "Use your … account": the app switches to that
+   connected account without a MetaMask prompt, and the person still signs the challenge with it.
+   Switching the active account in MetaMask also updates the page. If the role's account is not
+   connected, "Switch to a … account" opens MetaMask's own account picker (`wallet_requestPermissions`).
    **Anvil log noise:** while MetaMask shows a transaction to a CareConsent contract it probes the
    address for token metadata (`symbol()` 0x95d89b41, `decimals()`, `balanceOf()`,
    `supportsInterface()`). The contracts have no such functions, so Anvil prints reverted `eth_call`s
@@ -185,7 +190,7 @@ Lucide. Brand colours come from the CareConsent logo.
 
 | Route | What it is |
 |---|---|
-| `/login` | Sign-in: "Choose your role" with three selectable role cards (real radio buttons), a compact wallet / account / network strip and a "Continue as …" button. The wallet's own role is preselected until the person chooses; a choice is never changed by the page. On a wallet-role mismatch the button becomes "Switch to a … account" and opens MetaMask's account picker (`wallet_requestPermissions`); no signature is requested and nothing opens until the wallet's role matches and the challenge is signed. The demo is a secondary link |
+| `/login` | Sign-in: "Choose your role" with three selectable role cards (real radio buttons), a compact wallet / account / network strip and a "Continue as …" button. The wallet's own role is preselected until the person chooses; a choice is never changed by the page. On a wallet-role mismatch the button becomes "Use your … account" when that role's account is already connected to the site (no MetaMask prompt), otherwise "Switch to a … account", which opens MetaMask's account picker (`wallet_requestPermissions`); no signature is requested and nothing opens until the wallet's role matches and the challenge is signed. The demo is a secondary link |
 | `/patient/overview` | **Overview**: four summary cards, recent activity, sharing status, ending-soon list. All numbers come from the real chain |
 | `/patient/records`, `/requests`, `/shared`, `/activity` | My records, Requests, Shared with others, Activity |
 | `/demo/patient/...` | The demo: the same pages with synthetic data. See the rules below |
@@ -254,7 +259,7 @@ gateway exists, these parts run on **clearly labelled synthetic data** or stay d
 | Gateway (E2) | Clinician request API (create, pending, refused) | Not connected. "Requests you sent" says so; **Send request is disabled** |
 | Gateway (E2) + semantic module (E4) | Query execution and results for T1 to T5 | Templates are listed from `semantic/queries/README.md`; **Run question is disabled**. No result is shown |
 | Gateway (E2) | Research terms (study purpose, requested fields) and exports | Not connected. New request does not ask for them; Exports says so; a settled request says the export needs the gateway |
-| Gateway (E2) | Record import and version registration | Researchers can only choose versions the patient registered on chain. On a chain without registered versions, New request says so and cannot be funded |
+| Gateway (E2) | Record import and version registration | Researchers choose versions the patient registered on chain. Until registration exists, New request offers P01's synthetic versions, labelled as not registered; for any other patient without versions it says so and cannot be funded |
 
 Not implemented because it depends on the above: gateway API integration, approving research
 requests, clinician requests and query results, research terms and exports, FHIR import screen.
@@ -266,7 +271,7 @@ Two kinds of checks, both run from `frontend/`. `npm run build` also type-checks
 ```bash
 npm run build         # type check + production build
 npm run test:logic    # 49 logic tests, no chain or browser needed
-npm run test:e2e      # 228 end-to-end checks on their own Anvil (port 8546, see prerequisites)
+npm run test:e2e      # 257 end-to-end checks on their own Anvil (port 8546, see prerequisites)
 npm run test:chain    # 8 checks that the manual chain survives save, restart and crash (ports 8547/8548)
 ```
 
