@@ -43,7 +43,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 
 ### Work log
 
-26 entries; chain intact; head fingerprint 253d68534114e5a4373d9a8eea3ed33a08f87d9f10051b3448095c98def094f8.
+27 entries; chain intact; head fingerprint 6f6153e47ed42af2c420183d292dc1402ecbe671c3061621d03faebb89e0451c.
 
 | No. | Time (UTC) | Member | Process | Hours | What | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -73,6 +73,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 | 24 | 2026-12-01 22:35 | Enes Malik Çolak | Verification | 2 | Prepared reproducible verification tools and integrity-checked evidence, reconciled acceptance documentation with upstream implementation, and completed PR #11 using a regular merge commit. Executed all five post-merge verification commands and the A6 evidence check successfully, confirming 39 semantic checks, 52 fixture files, 47 requirements and seven evidence entries. Documented outstanding integration limitations and requested human peer review, which remains pending. Retrospective entry for work completed on 1–2 December 2026; hours estimated from active work. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/issues/8#issuecomment-7327884678 |
 | 25 | 2026-12-01 22:48 | Enes Malik Çolak | System/software requirements definition | 0.25 | Corrected the invalid evidence URL in work log entry #14 by providing the verified commit SHA for the detailed system use cases. The original work description, process and recorded working hours remain unchanged. This correction does not claim additional project work hours. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/98dba7198c19372f941d709a7f9cd09c18945a1d |
 | 26 | 2026-12-03 20:03 | Bahattin Baran Serin | Implementation | 1 | Built the storage pipeline that encrypts, pins and manifests record versions and verifies digests before decryption. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/898bb477e8ab2da49a00792c2c1541da85bbd53b |
+| 27 | 2026-12-03 20:41 | Bahattin Baran Serin | Integration | 1.25 | Integrated the gateway with RecordRegistry, ConsentManager and ResearchSettlement through a web3j adapter, verified loads against on-chain digests and cross-checked scope commitments with the frontend encoding. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/807ad227713daee8edee994ce2e04d4a382765cb |
 
 ## 1. Mission
 

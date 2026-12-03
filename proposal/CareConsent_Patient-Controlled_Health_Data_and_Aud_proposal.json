@@ -4,7 +4,7 @@
  "stage": "proposal",
  "stageLabel": "Proposal",
  "stageFills": "The plan: who the system is for, what it will do, how it will be built and checked, and who does what. Nothing is implemented yet: the Delivery and evidence part stays empty.",
- "saved": "2026-12-03T20:04:51.561Z",
+ "saved": "2026-12-03T20:41:44.262Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -523,6 +523,20 @@
     "ref": "",
     "prev": "2f523cd873f4dec30bc80413cb2feaf96d4b223900c0d2aebfdc17df2c710473",
     "hash": "253d68534114e5a4373d9a8eea3ed33a08f87d9f10051b3448095c98def094f8"
+   },
+   {
+    "seq": 27,
+    "ts": "2026-12-03T20:41:27.165Z",
+    "member": "Bahattin Baran Serin",
+    "process": "P08",
+    "story": "S2",
+    "hours": 1.25,
+    "description": "Integrated the gateway with RecordRegistry, ConsentManager and ResearchSettlement through a web3j adapter, verified loads against on-chain digests and cross-checked scope commitments with the frontend encoding.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/807ad227713daee8edee994ce2e04d4a382765cb",
+    "kind": "work",
+    "ref": "",
+    "prev": "253d68534114e5a4373d9a8eea3ed33a08f87d9f10051b3448095c98def094f8",
+    "hash": "6f6153e47ed42af2c420183d292dc1402ecbe671c3061621d03faebb89e0451c"
    }
   ],
   "customers": [],
