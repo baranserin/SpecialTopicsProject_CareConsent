@@ -8,9 +8,10 @@ record versions with AES-256-GCM, stores the ciphertext on private IPFS nodes, r
 opaque identifiers and digests on chain, and enforces consent before any decryption or release.
 Design decisions are recorded in [`docs/backend-architecture.md`](../docs/backend-architecture.md).
 
-> **Status:** Phase 1 — project skeleton, configuration, log redaction and the health endpoint.
-> Storage, chain, sign-in and record endpoints are added in later phases. Every endpoint except
-> `GET /api/health` currently answers `401`.
+> **Status:** Phase 4 — encrypted storage pipeline with a protected manifest: records are
+> encrypted, pinned on both private IPFS nodes and verified before decryption. The chain adapter and
+> sign-in follow in later phases. Apart from `GET /api/health` (and the `dev`-only round-trip demo),
+> every endpoint currently answers `401`.
 
 ## Components
 
@@ -105,13 +106,64 @@ and start them once from the repository root (details: [`docs/backend-ipfs-setup
 
 (`scripts/ipfs/private-ipfs.sh init|start|status|stop` in Git Bash.)
 
+## Storage pipeline
+
+`StoragePipeline` (package `storage`) is the only path by which a record version is stored or read
+back:
+
+| Step | `store(owner, plaintext, resourceType, mappingVersion, replacesVersionId)` |
+|---|---|
+| 1 | Validate the input (owner address, FHIR type `AllergyIntolerance` / `Condition` / `MedicationStatement` / `Observation`, mapping version, payload ≤ 16 MiB) |
+| 2 | New `versionId`, new 256-bit DEK, DEK wrapped under the KEK (AAD = versionId) |
+| 3 | Encrypt into a CCE1 envelope (AES-256-GCM, AAD = versionId), zero the DEK |
+| 4 | `ciphertextDigest = SHA-256(envelope)` |
+| 5 | Pin the envelope on both IPFS nodes |
+| 6 | Insert the manifest row. The CID is sealed under the KEK. If the insert fails, the pins are removed |
+| → | Returns `{versionId, ciphertextDigest, replacesVersionId}`, the arguments the patient's wallet passes to `registerVersion` |
+
+`load(versionId)` reads the manifest row, recovers the CID, fetches the envelope (node A, falling
+back to node B), and compares `SHA-256(envelope)` with the manifest digest **before** it unwraps the
+DEK and decrypts. Any failure throws, and no plaintext is returned.
+
+A **correction** (S11) passes `replacesVersionId`. It becomes a new version with a fresh key, nonce,
+digest and CID, and the predecessor's row is never modified. The predecessor must be a version of the
+same owner and resource type. An unknown version and another patient's version get the same refusal.
+
+The manifest lives in the `storage_manifest` table (`src/main/resources/schema.sql`): H2 in memory
+for tests, `backend/data/careconsent.mv.db` in `dev`. Rows are append-only except `retired`.
+
+### Round-trip demo (`dev` profile only)
+
+With both IPFS nodes running and the gateway started in `dev`:
+
+```bash
+curl -X POST http://localhost:8080/api/dev/storage/roundtrip -H "Content-Type: application/json" -d '{
+  "ownerAddress": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+  "resourceType": "Observation",
+  "record": {"resourceType": "Observation", "id": "syn-1", "status": "final", "code": {"text": "synthetic heart rate"}}
+}'
+# {"versionId":"0x…","ciphertextDigest":"0x…","replacesVersionId":"0x000…","plaintextBytes":…,"roundTripMatches":true}
+```
+
+Add `"replacesVersionId": "<versionId from the first call>"` to demonstrate a correction. The
+endpoint exists only in the `dev` profile, answers loopback callers only, and returns no CID, key or
+record content.
+
+### Error results
+
+| Situation | HTTP | `code` |
+|---|---|---|
+| Invalid input | 422 | `VALIDATION_FAILED` |
+| Digest mismatch, failed authentication, malformed envelope or manifest entry | 409 | `INTEGRITY_FAILURE` |
+| IPFS, key service or manifest database unavailable | 503 | `UNAVAILABLE` |
+
 ## Build, test, run
 
 From the `backend/` folder:
 
 ```bash
 ./mvnw test                                              # all tests (IPFS faked in-process)
-./mvnw test -Dgroups=ipfs -DexcludedGroups=              # integration tests against the real private nodes
+./mvnw test -Dgroups=ipfs -DexcludedGroups=              # IPFS client and pipeline round trip against the real private nodes
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev    # start on http://localhost:8080
 curl http://localhost:8080/api/health                    # {"status":"UP"}
 ```
