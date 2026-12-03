@@ -1,6 +1,7 @@
 package com.careconsent.gateway.keys;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -20,6 +21,7 @@ import com.careconsent.gateway.config.CareConsentProperties;
 import com.careconsent.gateway.crypto.AesGcmCipher;
 import com.careconsent.gateway.crypto.DataKey;
 import com.careconsent.gateway.crypto.IntegrityException;
+import com.careconsent.gateway.crypto.SealedPayload;
 import com.careconsent.gateway.ids.Bytes32;
 
 import jakarta.annotation.PreDestroy;
@@ -43,6 +45,9 @@ import jakarta.annotation.PreDestroy;
 public class KeyService {
 
 	private static final Logger log = LoggerFactory.getLogger(KeyService.class);
+
+	/** Domain prefix of the AAD for {@link #sealField}; keeps field seals apart from DEK wraps. */
+	static final String FIELD_AAD_PREFIX = "CareConsent:ManifestField:v1:";
 
 	private final CareConsentProperties.Keys config;
 
@@ -95,6 +100,47 @@ public class KeyService {
 		finally {
 			Arrays.fill(raw, (byte) 0);
 		}
+	}
+
+	/**
+	 * Encrypts one protected manifest field (such as the IPFS CID) under the KEK. The AAD binds it to
+	 * both the field name and {@code versionId}, so a value copied into another column or another row
+	 * does not decrypt. Layout: 12-byte nonce ‖ ciphertext ‖ 16-byte tag.
+	 */
+	public byte[] sealField(String field, Bytes32 versionId, byte[] value) {
+		SealedPayload sealed = cipher.seal(kek(), fieldAad(field, versionId), value);
+		byte[] nonce = sealed.nonce();
+		byte[] body = sealed.ciphertextAndTag();
+		byte[] out = Arrays.copyOf(nonce, nonce.length + body.length);
+		System.arraycopy(body, 0, out, nonce.length, body.length);
+		return out;
+	}
+
+	/**
+	 * Reverses {@link #sealField}.
+	 *
+	 * @throws IntegrityException if the value was altered, belongs to another field or version, or was
+	 *         sealed under another KEK
+	 */
+	public byte[] openField(String field, Bytes32 versionId, byte[] sealedField) {
+		byte[] aad = fieldAad(field, versionId);
+		if (sealedField == null || sealedField.length < SealedPayload.NONCE_LENGTH + SealedPayload.TAG_LENGTH) {
+			throw new IntegrityException("protected field is truncated");
+		}
+		SealedPayload sealed = new SealedPayload(Arrays.copyOf(sealedField, SealedPayload.NONCE_LENGTH),
+				Arrays.copyOfRange(sealedField, SealedPayload.NONCE_LENGTH, sealedField.length));
+		return cipher.open(kek(), aad, sealed);
+	}
+
+	private static byte[] fieldAad(String field, Bytes32 versionId) {
+		if (field == null || field.isBlank()) {
+			throw new IllegalArgumentException("field name is required");
+		}
+		byte[] prefix = (FIELD_AAD_PREFIX + field + ":").getBytes(StandardCharsets.US_ASCII);
+		byte[] id = requireVersionId(versionId);
+		byte[] aad = Arrays.copyOf(prefix, prefix.length + id.length);
+		System.arraycopy(id, 0, aad, prefix.length, id.length);
+		return aad;
 	}
 
 	private static byte[] requireVersionId(Bytes32 versionId) {

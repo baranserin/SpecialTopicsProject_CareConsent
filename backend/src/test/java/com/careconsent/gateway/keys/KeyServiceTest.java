@@ -158,6 +158,46 @@ class KeyServiceTest {
 	}
 
 	@Test
+	void sealedFieldsOpenOnlyForTheirFieldAndVersion() {
+		KeyService keys = service(dir.resolve("dev.kek"), true);
+		Bytes32 versionId = OpaqueIds.newVersionId();
+		byte[] value = "bafkreisyntheticcidvalueforthetestonly".getBytes(StandardCharsets.US_ASCII);
+
+		byte[] sealed = keys.sealField("cid", versionId, value);
+
+		assertThat(sealed).hasSize(12 + value.length + 16);
+		assertThat(new String(sealed, StandardCharsets.ISO_8859_1)).doesNotContain("bafkrei");
+		assertThat(keys.openField("cid", versionId, sealed)).isEqualTo(value);
+		assertThatThrownBy(() -> keys.openField("cid", OpaqueIds.newVersionId(), sealed))
+				.isInstanceOf(IntegrityException.class);
+		assertThatThrownBy(() -> keys.openField("other", versionId, sealed))
+				.isInstanceOf(IntegrityException.class);
+	}
+
+	@Test
+	void sealedFieldsRejectTamperingAndTruncation() {
+		KeyService keys = service(dir.resolve("dev.kek"), true);
+		Bytes32 versionId = OpaqueIds.newVersionId();
+		byte[] sealed = keys.sealField("cid", versionId, new byte[] { 1, 2, 3 });
+		sealed[sealed.length - 1] ^= 0x01;
+
+		assertThatThrownBy(() -> keys.openField("cid", versionId, sealed)).isInstanceOf(IntegrityException.class);
+		assertThatThrownBy(() -> keys.openField("cid", versionId, new byte[10])).isInstanceOf(IntegrityException.class);
+	}
+
+	@Test
+	void aWrappedKeyCannotBeOpenedAsAField() {
+		KeyService keys = service(dir.resolve("dev.kek"), true);
+		Bytes32 versionId = OpaqueIds.newVersionId();
+		try (DataKey dek = keys.generateDek()) {
+			byte[] wrapped = keys.wrap(versionId, dek).toBytes();
+			byte[] withoutHeader = java.util.Arrays.copyOfRange(wrapped, 5, wrapped.length);
+			assertThatThrownBy(() -> keys.openField("cid", versionId, withoutHeader))
+					.isInstanceOf(IntegrityException.class);
+		}
+	}
+
+	@Test
 	void keyObjectsNeverPrintTheirBytes() {
 		KeyService keys = service(dir.resolve("dev.kek"), true);
 		try (DataKey dek = keys.generateDek()) {
