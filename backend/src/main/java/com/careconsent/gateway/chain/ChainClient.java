@@ -1,19 +1,25 @@
 package com.careconsent.gateway.chain;
 
 import java.util.List;
+import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.web3j.crypto.Credentials;
 import org.web3j.protocol.Web3j;
 
 import com.careconsent.gateway.config.CareConsentProperties;
+import com.careconsent.gateway.ids.Bytes32;
 import com.careconsent.gateway.ids.EvmAddress;
 
 /**
  * The gateway's EVM adapter (web3j) for RecordRegistry, ConsentManager and ResearchSettlement.
  *
- * <p>Reads go through a {@link ChainSnapshot} pinned to the latest confirmed block. Function
+ * <p>Reads go through a {@link ChainSnapshot} pinned to the latest confirmed block. The only writes are
+ * the two the gateway itself is allowed to make, {@code recordRelease} and {@code settleResearch}, signed
+ * with the allowlisted gateway key; patient and researcher transactions are signed in their wallets and
+ * never pass through here. Function
  * definitions come from {@code contracts/abi}; at startup the adapter checks that every function it uses
  * still has the signature it expects, and refuses to start otherwise.
  *
@@ -48,6 +54,10 @@ public class ChainClient {
 
 	private final ChainRpc rpc;
 
+	private static final Pattern PRIVATE_KEY = Pattern.compile("(0x)?[0-9a-fA-F]{64}");
+
+	private volatile Credentials signer;
+
 	public ChainClient(CareConsentProperties properties, Web3j web3j) {
 		this.config = properties.chain();
 		requireExpectedAbi();
@@ -66,6 +76,69 @@ public class ChainClient {
 	/** The latest confirmed block's number and timestamp. */
 	public ChainTime now() {
 		return rpc.latestBlock();
+	}
+
+	/**
+	 * Anchors the commitment of an encrypted release receipt: {@code ConsentManager.recordRelease}. The
+	 * contract re-validates the grant atomically (exists, not revoked, {@code now < expiresAt}, grantee,
+	 * purpose and scope), so a release whose consent lapsed after the gateway's own check still fails.
+	 *
+	 * <p>The call data carries only opaque ids, an address, the purpose and two commitments: never a CID,
+	 * key or clinical content.
+	 *
+	 * @return the mined transaction; only then may the release be reported as recorded
+	 * @throws ChainRevertException with the contract's error name if the chain refuses
+	 * @throws ChainUnavailableException if the outcome could not be confirmed
+	 */
+	public ConfirmedTransaction recordRelease(Bytes32 releaseId, Bytes32 grantId, EvmAddress grantee, Purpose purpose,
+			Bytes32 scopeCommitment, Bytes32 receiptCommitment) {
+		Contract consent = contracts().consent();
+		String data = consent.abi().encode("recordRelease", List.of(AbiValues.bytes32(releaseId), AbiValues.bytes32(grantId),
+				AbiValues.address(grantee), AbiValues.purpose(purpose), AbiValues.bytes32(scopeCommitment),
+				AbiValues.bytes32(receiptCommitment)));
+		ConfirmedTransaction tx = transact(consent, "recordRelease", data);
+		log.info("Anchored release {} in block {}", releaseId, tx.blockNumber());
+		return tx;
+	}
+
+	/**
+	 * Pays the patient for an attested research release: {@code ResearchSettlement.settleResearch}. The
+	 * contract enforces once-only settlement per release and per request.
+	 */
+	public ConfirmedTransaction settleResearch(Bytes32 requestId, Bytes32 releaseId) {
+		Contract settlement = contracts().settlement();
+		String data = settlement.abi().encode("settleResearch",
+				List.of(AbiValues.bytes32(requestId), AbiValues.bytes32(releaseId)));
+		ConfirmedTransaction tx = transact(settlement, "settleResearch", data);
+		log.info("Settled research request {} for release {} in block {}", requestId, releaseId, tx.blockNumber());
+		return tx;
+	}
+
+	/** Address of the gateway signer, derived from the configured key. */
+	public EvmAddress gatewayAddress() {
+		return EvmAddress.of(signer().getAddress());
+	}
+
+	private ConfirmedTransaction transact(Contract contract, String function, String data) {
+		return rpc.transact(contract.name() + "." + function, signer(), contract.address(), data,
+				config.receiptTimeout(), config.pollInterval());
+	}
+
+	/** The gateway key, parsed once. Its value never appears in an exception or a log line. */
+	private Credentials signer() {
+		Credentials current = signer;
+		if (current == null) {
+			String key = config.gatewayPrivateKey();
+			if (key == null || key.isBlank()) {
+				throw new ChainUnavailableException("the gateway signer key is not configured (CC_GATEWAY_PRIVATE_KEY)");
+			}
+			if (!PRIVATE_KEY.matcher(key.trim()).matches()) {
+				throw new ChainUnavailableException("the configured gateway signer key is malformed");
+			}
+			current = Credentials.create(key.trim());
+			signer = current;
+		}
+		return current;
 	}
 
 	/** Configured contracts, or fails closed if any address is missing or malformed. */
@@ -105,10 +178,12 @@ public class ChainClient {
 		consentAbi.require("releaseExists", b32, bool);
 		consentAbi.require("verifyReceiptCommitment", b32b32, bool);
 		consentAbi.require("authorizedGateways", List.of("address"), bool);
+		consentAbi.require("recordRelease", List.of("bytes32", "bytes32", "address", "uint8", "bytes32", "bytes32"), List.of());
 
 		settlementAbi.require("getRequest", b32,
 				List.of("address", "address", "bytes32", "uint256", "uint64", "uint64", "uint8", "bytes32", "uint64"));
 		settlementAbi.require("isReleaseSettled", b32, bool);
+		settlementAbi.require("settleResearch", b32b32, List.of());
 		log.debug("Contract ABIs match the adapter");
 	}
 }

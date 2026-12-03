@@ -9,6 +9,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import com.careconsent.gateway.chain.ChainRevertException;
 import com.careconsent.gateway.chain.ChainUnavailableException;
 import com.careconsent.gateway.crypto.IntegrityException;
 import com.careconsent.gateway.keys.KeyServiceException;
@@ -23,6 +24,8 @@ import com.careconsent.gateway.storage.StorageUnavailableException;
  * <li>{@link IntegrityException} → 409 {@code INTEGRITY_FAILURE}</li>
  * <li>{@link StorageUnavailableException}, {@link KeyServiceException}, {@link ChainUnavailableException},
  * {@link DataAccessException} → 503 {@code UNAVAILABLE}</li>
+ * <li>{@link ChainRevertException} → 403 {@code DENIED} (the contract refused, e.g. the grant was revoked
+ * or expired), except a gateway that is not allowlisted, which is a deployment fault → 503</li>
  * </ul>
  * Only validation messages reach the client; the others get a fixed text. Every case fails closed:
  * the handler runs instead of the normal response, so no partial result is sent.
@@ -56,6 +59,16 @@ public class ApiExceptionHandler {
 				ex instanceof DataAccessException ? "database error" : ex.getMessage());
 		return respond(HttpStatus.SERVICE_UNAVAILABLE, ApiError.UNAVAILABLE,
 				"a required service is unavailable; nothing was stored or released");
+	}
+
+	@ExceptionHandler(ChainRevertException.class)
+	ResponseEntity<ApiError> chainRevert(ChainRevertException ex) {
+		log.warn("Chain refused: {}", ex.getMessage());
+		if ("UnauthorizedGateway".equals(ex.errorName())) {
+			return respond(HttpStatus.SERVICE_UNAVAILABLE, ApiError.UNAVAILABLE,
+					"a required service is unavailable; nothing was stored or released");
+		}
+		return respond(HttpStatus.FORBIDDEN, ApiError.DENIED, "the consent contracts refused the operation; nothing was released");
 	}
 
 	private static ResponseEntity<ApiError> respond(HttpStatus status, String code, String message) {

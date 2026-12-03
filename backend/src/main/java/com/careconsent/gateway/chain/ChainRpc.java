@@ -2,8 +2,11 @@ package com.careconsent.gateway.chain;
 
 import java.io.IOException;
 import java.math.BigInteger;
+import java.time.Duration;
 import java.util.Locale;
+import java.util.Optional;
 
+import org.web3j.crypto.Credentials;
 import org.web3j.protocol.Web3j;
 import org.web3j.protocol.core.DefaultBlockParameter;
 import org.web3j.protocol.core.DefaultBlockParameterName;
@@ -12,6 +15,14 @@ import org.web3j.protocol.core.methods.request.Transaction;
 import org.web3j.protocol.core.methods.response.EthBlock;
 import org.web3j.protocol.core.methods.response.EthCall;
 import org.web3j.protocol.core.methods.response.EthChainId;
+import org.web3j.protocol.core.methods.response.EthEstimateGas;
+import org.web3j.protocol.core.methods.response.EthGasPrice;
+import org.web3j.protocol.core.methods.response.EthGetTransactionReceipt;
+import org.web3j.protocol.core.methods.response.EthSendTransaction;
+import org.web3j.protocol.core.methods.response.TransactionReceipt;
+import org.web3j.tx.RawTransactionManager;
+
+import com.careconsent.gateway.ids.Bytes32;
 
 /**
  * The JSON-RPC calls the adapter makes, with uniform failure handling:
@@ -77,6 +88,87 @@ class ChainRpc {
 		EthCall response = send(operation, () -> web3j.ethCall(Transaction.createEthCallTransaction(from, to, data), block).send(),
 				true);
 		return response.getValue();
+	}
+
+	/**
+	 * Signs and sends a contract transaction with the gateway key, then waits for its receipt.
+	 *
+	 * <ol>
+	 * <li>simulate it with {@code eth_call} from the signer: a revert stops here and nothing is sent;</li>
+	 * <li>estimate gas (+20 %) and read the gas price;</li>
+	 * <li>sign locally for {@link #expectedChainId} (EIP-155) and send the raw transaction; the key never
+	 * leaves the process;</li>
+	 * <li>poll the receipt until {@code receiptTimeout}: only a mined receipt with status 1 counts as
+	 * confirmed. A failed receipt is replayed to name the custom error.</li>
+	 * </ol>
+	 * Synchronised so that two gateway transactions never race for the same nonce.
+	 *
+	 * @throws ChainRevertException if the simulation or the mined transaction reverted
+	 * @throws ChainUnavailableException if the node fails or the receipt does not arrive in time; the
+	 *         transaction may still be mined later, so the caller must treat the outcome as unknown
+	 */
+	synchronized ConfirmedTransaction transact(String operation, Credentials signer, String to, String data,
+			Duration receiptTimeout, Duration pollInterval) {
+		verifyChainId();
+		String from = signer.getAddress();
+		call(operation, from, to, data, DefaultBlockParameterName.LATEST);
+
+		EthEstimateGas estimate = send(operation, () -> web3j.ethEstimateGas(
+				Transaction.createEthCallTransaction(from, to, data)).send(), true);
+		BigInteger gasLimit = estimate.getAmountUsed().multiply(BigInteger.valueOf(6)).divide(BigInteger.valueOf(5));
+		EthGasPrice gasPrice = send("eth_gasPrice", () -> web3j.ethGasPrice().send());
+
+		RawTransactionManager manager = new RawTransactionManager(web3j, signer, expectedChainId);
+		EthSendTransaction sent = send(operation, () -> manager.sendTransaction(gasPrice.getGasPrice(), gasLimit, to, data,
+				BigInteger.ZERO, false), true);
+		String hash = sent.getTransactionHash();
+		if (hash == null) {
+			throw new ChainUnavailableException(operation + " was not accepted by the node");
+		}
+
+		TransactionReceipt receipt = awaitReceipt(operation, hash, receiptTimeout, pollInterval);
+		if (!receipt.isStatusOK()) {
+			throw new ChainRevertException(operation, replayRevert(operation, from, to, data, receipt.getBlockNumber()));
+		}
+		return new ConfirmedTransaction(Bytes32.fromHex(hash), receipt.getBlockNumber().longValueExact());
+	}
+
+	private TransactionReceipt awaitReceipt(String operation, String hash, Duration timeout, Duration pollInterval) {
+		long deadline = System.nanoTime() + timeout.toNanos();
+		while (true) {
+			EthGetTransactionReceipt response = send("eth_getTransactionReceipt",
+					() -> web3j.ethGetTransactionReceipt(hash).send());
+			Optional<TransactionReceipt> receipt = response.getTransactionReceipt();
+			if (receipt.isPresent() && receipt.get().getBlockNumber() != null) {
+				return receipt.get();
+			}
+			if (System.nanoTime() >= deadline) {
+				throw new ChainUnavailableException(operation + " was not mined within " + timeout
+						+ "; its outcome is unknown");
+			}
+			try {
+				Thread.sleep(pollInterval.toMillis());
+			}
+			catch (InterruptedException ex) {
+				Thread.currentThread().interrupt();
+				throw new ChainUnavailableException("interrupted while waiting for " + operation);
+			}
+		}
+	}
+
+	/** Re-runs a failed transaction against the state just before its block to learn the error name. */
+	private String replayRevert(String operation, String from, String to, String data, BigInteger minedIn) {
+		BigInteger parent = minedIn.signum() > 0 ? minedIn.subtract(BigInteger.ONE) : minedIn;
+		try {
+			call(operation, from, to, data, DefaultBlockParameter.valueOf(parent));
+		}
+		catch (ChainRevertException ex) {
+			return ex.errorName();
+		}
+		catch (ChainUnavailableException ex) {
+			return RevertDecoder.UNKNOWN;
+		}
+		return RevertDecoder.UNKNOWN;
 	}
 
 	interface RpcCall<T extends Response<?>> {

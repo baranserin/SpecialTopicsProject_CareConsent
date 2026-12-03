@@ -12,4 +12,6 @@ public record ApiError(String code, String message) {
 	public static final String INTEGRITY_FAILURE = "INTEGRITY_FAILURE";
 
 	public static final String UNAVAILABLE = "UNAVAILABLE";
+
+	public static final String DENIED = "DENIED";
 }
