@@ -43,7 +43,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 
 ### Work log
 
-25 entries; chain intact; head fingerprint 2f523cd873f4dec30bc80413cb2feaf96d4b223900c0d2aebfdc17df2c710473.
+26 entries; chain intact; head fingerprint 253d68534114e5a4373d9a8eea3ed33a08f87d9f10051b3448095c98def094f8.
 
 | No. | Time (UTC) | Member | Process | Hours | What | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -72,6 +72,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 | 23 | 2026-12-01 22:34 | Enes Malik Çolak | Validation | 1.25 | Prepared and refined a reproducible demonstration runbook containing 33 steps across reference verification, component demonstrations and planned integrated workflows. Defined clinical consent, antibiotic queries, research settlement, expiry, revocation and privacy scenarios with expected outcomes, evidence requirements and explicit integration limitations. Integrated validation remains pending. Retrospective entry for work completed on 1–2 December 2026; hours estimated from active work. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/d6cab0a926f3fb7feff6544e6e4a81c4e801ac12 |
 | 24 | 2026-12-01 22:35 | Enes Malik Çolak | Verification | 2 | Prepared reproducible verification tools and integrity-checked evidence, reconciled acceptance documentation with upstream implementation, and completed PR #11 using a regular merge commit. Executed all five post-merge verification commands and the A6 evidence check successfully, confirming 39 semantic checks, 52 fixture files, 47 requirements and seven evidence entries. Documented outstanding integration limitations and requested human peer review, which remains pending. Retrospective entry for work completed on 1–2 December 2026; hours estimated from active work. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/issues/8#issuecomment-7327884678 |
 | 25 | 2026-12-01 22:48 | Enes Malik Çolak | System/software requirements definition | 0.25 | Corrected the invalid evidence URL in work log entry #14 by providing the verified commit SHA for the detailed system use cases. The original work description, process and recorded working hours remain unchanged. This correction does not claim additional project work hours. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/98dba7198c19372f941d709a7f9cd09c18945a1d |
+| 26 | 2026-12-03 20:03 | Bahattin Baran Serin | Implementation | 1 | Built the storage pipeline that encrypts, pins and manifests record versions and verifies digests before decryption. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/898bb477e8ab2da49a00792c2c1541da85bbd53b |
 
 ## 1. Mission
 
@@ -370,7 +371,7 @@ Project grade 92.7 (60%), team grade 86 (20%), individual contribution (20%).
 
 | Member | Student number | Individual | Member grade |
 | --- | --- | --- | --- |
-| Bahattin Baran Serin | 2300006459 | 67 | 86.2 |
+| Bahattin Baran Serin | 2300006459 | 100 | 92.8 |
 | Elif Naz Akdora | 2300003761 | 100 | 92.8 |
 | Ayset Mammadova | 2300003102 | 22 | 77.2 |
 | Enes Malik Çolak | 2200005577 | 100 | 92.8 |

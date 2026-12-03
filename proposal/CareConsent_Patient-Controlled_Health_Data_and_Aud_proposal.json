@@ -4,7 +4,7 @@
  "stage": "proposal",
  "stageLabel": "Proposal",
  "stageFills": "The plan: who the system is for, what it will do, how it will be built and checked, and who does what. Nothing is implemented yet: the Delivery and evidence part stays empty.",
- "saved": "2026-12-01T22:48:45.540Z",
+ "saved": "2026-12-03T20:04:51.561Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -509,6 +509,20 @@
     "ref": "",
     "prev": "07d68c4153696a8b494d124e7c2bb785e47c22bfcc891a017b53eff4e1644229",
     "hash": "2f523cd873f4dec30bc80413cb2feaf96d4b223900c0d2aebfdc17df2c710473"
+   },
+   {
+    "seq": 26,
+    "ts": "2026-12-03T20:03:44.966Z",
+    "member": "Bahattin Baran Serin",
+    "process": "P07",
+    "story": "S2",
+    "hours": 1,
+    "description": "Built the storage pipeline that encrypts, pins and manifests record versions and verifies digests before decryption.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/898bb477e8ab2da49a00792c2c1541da85bbd53b",
+    "kind": "work",
+    "ref": "",
+    "prev": "2f523cd873f4dec30bc80413cb2feaf96d4b223900c0d2aebfdc17df2c710473",
+    "hash": "253d68534114e5a4373d9a8eea3ed33a08f87d9f10051b3448095c98def094f8"
    }
   ],
   "customers": [],
