@@ -17,7 +17,10 @@
 	<properties>
 		<java.version>21</java.version>
 		<!-- Tests tagged "ipfs" need the private IPFS nodes; run them with -Dgroups=ipfs -DexcludedGroups= -->
-		<excludedGroups>ipfs</excludedGroups>
+		<!-- Tests tagged "chain" need a local Anvil with the contracts deployed (scripts/chain/deploy-local.sh);
+		     run them with -Dgroups=chain -DexcludedGroups= -->
+		<excludedGroups>ipfs,chain</excludedGroups>
+		<web3j.version>6.1.0</web3j.version>
 	</properties>
 
 	<dependencies>
@@ -40,6 +43,18 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-data-jdbc</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.web3j</groupId>
+			<artifactId>core</artifactId>
+			<version>${web3j.version}</version>
+			<exclusions>
+				<!-- Remote AWS KMS signing is not used: the gateway signer key comes from the environment. -->
+				<exclusion>
+					<groupId>software.amazon.awssdk</groupId>
+					<artifactId>kms</artifactId>
+				</exclusion>
+			</exclusions>
 		</dependency>
 		<dependency>
 			<groupId>com.h2database</groupId>
@@ -75,6 +90,20 @@
 	</dependencies>
 
 	<build>
+		<resources>
+			<resource>
+				<directory>src/main/resources</directory>
+			</resource>
+			<!-- The contract ABIs are read from contracts/abi (owned by the contracts module), never copied
+			     into this module. They land on the classpath under abi/. -->
+			<resource>
+				<directory>../contracts/abi</directory>
+				<targetPath>abi</targetPath>
+				<includes>
+					<include>*.json</include>
+				</includes>
+			</resource>
+		</resources>
 		<plugins>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>

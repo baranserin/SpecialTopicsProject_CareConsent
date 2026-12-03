@@ -43,6 +43,11 @@ careconsent:
     # Private key of the allowlisted gateway signer (Anvil account #1 in development).
     # Only ever supplied through the environment; never logged, never committed.
     gateway-private-key: ${CC_GATEWAY_PRIVATE_KEY:}
+    request-timeout: ${CC_CHAIN_REQUEST_TIMEOUT:10s}
+    # A gateway transaction (recordRelease, settleResearch) that is not mined within this time fails
+    # as UNAVAILABLE; nothing is released on an unconfirmed receipt.
+    receipt-timeout: ${CC_CHAIN_RECEIPT_TIMEOUT:30s}
+    poll-interval: ${CC_CHAIN_POLL_INTERVAL:250ms}
   ipfs:
     node-a-api-url: ${CC_IPFS_NODE_A_API:http://127.0.0.1:5001}
     node-b-api-url: ${CC_IPFS_NODE_B_API:http://127.0.0.1:5002}

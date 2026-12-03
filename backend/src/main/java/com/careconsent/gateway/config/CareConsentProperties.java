@@ -14,13 +14,24 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "careconsent")
 public record CareConsentProperties(Chain chain, Ipfs ipfs, Keys keys, Cors cors) {
 
+	/**
+	 * @param rpcUrl JSON-RPC endpoint of the EVM node (Anvil in development)
+	 * @param chainId the only chain id the gateway accepts; any other answer from the node fails closed
+	 * @param gatewayPrivateKey key of the allowlisted gateway signer; the only private key the gateway holds
+	 * @param requestTimeout upper bound for one JSON-RPC call
+	 * @param receiptTimeout how long a sent transaction may take to be mined before the call fails
+	 * @param pollInterval how often the receipt of a sent transaction is polled
+	 */
 	public record Chain(
 			String rpcUrl,
 			long chainId,
 			String recordRegistryAddress,
 			String consentManagerAddress,
 			String researchSettlementAddress,
-			String gatewayPrivateKey) {
+			String gatewayPrivateKey,
+			Duration requestTimeout,
+			Duration receiptTimeout,
+			Duration pollInterval) {
 
 		public boolean hasGatewayKey() {
 			return gatewayPrivateKey != null && !gatewayPrivateKey.isBlank();
@@ -32,7 +43,9 @@ public record CareConsentProperties(Chain chain, Ipfs ipfs, Keys keys, Cors cors
 					+ ", recordRegistryAddress=" + recordRegistryAddress
 					+ ", consentManagerAddress=" + consentManagerAddress
 					+ ", researchSettlementAddress=" + researchSettlementAddress
-					+ ", gatewayPrivateKey=" + (hasGatewayKey() ? "<redacted>" : "<unset>") + "]";
+					+ ", gatewayPrivateKey=" + (hasGatewayKey() ? "<redacted>" : "<unset>")
+					+ ", requestTimeout=" + requestTimeout + ", receiptTimeout=" + receiptTimeout
+					+ ", pollInterval=" + pollInterval + "]";
 		}
 	}
 

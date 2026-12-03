@@ -18,6 +18,9 @@ class CareConsentPropertiesTest {
 	void bindsLocalDefaults() {
 		assertThat(properties.chain().rpcUrl()).isEqualTo("http://127.0.0.1:8545");
 		assertThat(properties.chain().chainId()).isEqualTo(31337L);
+		assertThat(properties.chain().requestTimeout()).isEqualTo(java.time.Duration.ofSeconds(10));
+		assertThat(properties.chain().receiptTimeout()).isEqualTo(java.time.Duration.ofSeconds(30));
+		assertThat(properties.chain().pollInterval()).isEqualTo(java.time.Duration.ofMillis(250));
 		assertThat(properties.ipfs().nodeAApiUrl()).isEqualTo("http://127.0.0.1:5001");
 		assertThat(properties.ipfs().nodeBApiUrl()).isEqualTo("http://127.0.0.1:5002");
 		assertThat(properties.ipfs().connectTimeout()).isEqualTo(java.time.Duration.ofSeconds(2));
