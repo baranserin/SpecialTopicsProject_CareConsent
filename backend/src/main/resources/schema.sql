@@ -1,0 +1,17 @@
+-- Protected storage manifest (decision D9). One row per stored record version.
+-- Never exposed through the API: the CID is encrypted under the KEK and the wrapped key only
+-- unwraps under the KEK for this exact versionId. Rows are append-only except for `retired`.
+CREATE TABLE IF NOT EXISTS storage_manifest (
+	version_id          BINARY(32)     NOT NULL PRIMARY KEY,
+	owner_address       CHAR(42)       NOT NULL,
+	resource_type       VARCHAR(64)    NOT NULL,
+	replaces_version_id BINARY(32)     REFERENCES storage_manifest (version_id),
+	cid_encrypted       VARBINARY(256) NOT NULL,
+	wrapped_key         BINARY(65)     NOT NULL,
+	ciphertext_digest   BINARY(32)     NOT NULL,
+	mapping_version     VARCHAR(64)    NOT NULL,
+	created_at          TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+	retired             BOOLEAN        DEFAULT FALSE NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS storage_manifest_owner ON storage_manifest (owner_address);

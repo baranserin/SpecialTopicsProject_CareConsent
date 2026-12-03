@@ -1,0 +1,67 @@
+# CareConsent gateway — shared configuration.
+# Secrets and machine-specific values never live in this file: they come from environment
+# variables or from an optional backend/.env file (git-ignored, see .env.example).
+spring:
+  application:
+    name: careconsent-gateway
+  config:
+    import: "optional:file:.env[.properties]"
+  datasource:
+    # In-memory by default (tests); the dev profile switches to a file database under backend/data/.
+    url: ${CC_DB_URL:jdbc:h2:mem:careconsent;DB_CLOSE_DELAY=-1}
+    username: ${CC_DB_USER:sa}
+    password: ${CC_DB_PASSWORD:}
+  sql:
+    init:
+      # schema.sql uses CREATE ... IF NOT EXISTS, so it is safe to run against the dev file database too.
+      mode: always
+
+server:
+  port: ${CC_SERVER_PORT:8080}
+  error:
+    # Never echo exception messages or stack traces to API clients.
+    include-message: never
+    include-stacktrace: never
+    include-exception: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+careconsent:
+  chain:
+    rpc-url: ${CC_CHAIN_RPC_URL:http://127.0.0.1:8545}
+    chain-id: ${CC_CHAIN_ID:31337}
+    record-registry-address: ${CC_RECORD_REGISTRY_ADDRESS:}
+    consent-manager-address: ${CC_CONSENT_MANAGER_ADDRESS:}
+    research-settlement-address: ${CC_RESEARCH_SETTLEMENT_ADDRESS:}
+    # Private key of the allowlisted gateway signer (Anvil account #1 in development).
+    # Only ever supplied through the environment; never logged, never committed.
+    gateway-private-key: ${CC_GATEWAY_PRIVATE_KEY:}
+    request-timeout: ${CC_CHAIN_REQUEST_TIMEOUT:10s}
+    # A gateway transaction (recordRelease, settleResearch) that is not mined within this time fails
+    # as UNAVAILABLE; nothing is released on an unconfirmed receipt.
+    receipt-timeout: ${CC_CHAIN_RECEIPT_TIMEOUT:30s}
+    poll-interval: ${CC_CHAIN_POLL_INTERVAL:250ms}
+  ipfs:
+    node-a-api-url: ${CC_IPFS_NODE_A_API:http://127.0.0.1:5001}
+    node-b-api-url: ${CC_IPFS_NODE_B_API:http://127.0.0.1:5002}
+    connect-timeout: ${CC_IPFS_CONNECT_TIMEOUT:2s}
+    request-timeout: ${CC_IPFS_REQUEST_TIMEOUT:30s}
+  keys:
+    # Path to the key-encryption key (KEK) file. Kept outside the repository.
+    kek-path: ${CC_KEK_PATH:}
+    # Only the dev profile may create a missing KEK. Everywhere else a missing KEK fails closed.
+    generate-if-missing: false
+  cors:
+    allowed-origins: ${CC_CORS_ALLOWED_ORIGINS:http://localhost:5173}
+
+logging:
+  level:
+    root: INFO
+    com.careconsent: INFO

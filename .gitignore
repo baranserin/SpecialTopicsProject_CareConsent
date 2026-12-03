@@ -4,3 +4,10 @@ contracts/broadcast/
 .env
 .DS_Store
 Thumbs.db
+
+# Backend (Spring Boot gateway)
+backend/target/
+backend/data/
+backend/.env
+*.kek
+swarm.key
