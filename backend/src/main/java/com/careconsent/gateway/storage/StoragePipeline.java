@@ -13,6 +13,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.careconsent.gateway.api.ValidationFailedException;
+import com.careconsent.gateway.chain.AnchoredVersion;
+import com.careconsent.gateway.chain.VersionAnchors;
 import com.careconsent.gateway.crypto.AesGcmCipher;
 import com.careconsent.gateway.crypto.DataKey;
 import com.careconsent.gateway.crypto.Digests;
@@ -42,6 +44,10 @@ import com.careconsent.gateway.manifest.StorageManifestRepository;
  * </ol>
  * The result is the {@code registerVersion} payload for the patient's wallet. The CID never leaves
  * this class except encrypted into the manifest.
+ *
+ * <p>{@link #load} trusts neither the manifest nor IPFS alone: the envelope digest must match the
+ * manifest <em>and</em> the digest the patient registered on chain (FR-08, FR-09), and the on-chain owner
+ * must be the manifest owner.
  */
 @Service
 public class StoragePipeline {
@@ -68,20 +74,23 @@ public class StoragePipeline {
 
 	private final StorageManifestRepository manifest;
 
+	private final VersionAnchors anchors;
+
 	private final Clock clock;
 
 	@Autowired
 	public StoragePipeline(KeyService keys, AesGcmCipher cipher, EncryptedObjectStore objects,
-			StorageManifestRepository manifest) {
-		this(keys, cipher, objects, manifest, Clock.systemUTC());
+			StorageManifestRepository manifest, VersionAnchors anchors) {
+		this(keys, cipher, objects, manifest, anchors, Clock.systemUTC());
 	}
 
 	StoragePipeline(KeyService keys, AesGcmCipher cipher, EncryptedObjectStore objects,
-			StorageManifestRepository manifest, Clock clock) {
+			StorageManifestRepository manifest, VersionAnchors anchors, Clock clock) {
 		this.keys = keys;
 		this.cipher = cipher;
 		this.objects = objects;
 		this.manifest = manifest;
+		this.anchors = anchors;
 		this.clock = clock;
 	}
 
@@ -149,18 +158,35 @@ public class StoragePipeline {
 	}
 
 	/**
-	 * Retrieves, verifies and decrypts one record version (FR-09, decision D6).
+	 * Retrieves, verifies and decrypts one record version (FR-08, FR-09, decision D6).
 	 *
 	 * <p>Order: manifest entry → parse the wrapped key → recover the CID → fetch the envelope → compare
-	 * {@code SHA-256(envelope)} with the manifest digest → only then unwrap the DEK and decrypt. Every
-	 * failure throws and no plaintext, not even part of it, is returned.
+	 * {@code SHA-256(envelope)} with the manifest digest → compare it with the digest registered on chain
+	 * and check the on-chain owner → only then unwrap the DEK and decrypt. Every failure throws and no
+	 * plaintext, not even part of it, is returned.
 	 *
 	 * @throws UnknownVersionException if the manifest has no entry for {@code versionId}
-	 * @throws IntegrityException if the manifest entry or the stored envelope fails any check
+	 * @throws IntegrityException if the manifest entry, the stored envelope or the on-chain anchor fails
+	 *         any check, including a version the patient has not registered yet
 	 * @throws StorageUnavailableException if neither IPFS node can return the envelope
+	 * @throws com.careconsent.gateway.chain.ChainUnavailableException if the chain cannot be read
 	 * @throws com.careconsent.gateway.keys.KeyServiceException if no KEK is available
 	 */
 	public LoadedVersion load(Bytes32 versionId) {
+		return load(versionId, true);
+	}
+
+	/**
+	 * Like {@link #load} but without the on-chain check: verifies against the manifest digest only.
+	 *
+	 * <p>Exists solely for the {@code dev}-profile round-trip demo, which loads a version right after
+	 * storing it, before any wallet could register it. Never use it on a path that releases records.
+	 */
+	public LoadedVersion loadUnanchored(Bytes32 versionId) {
+		return load(versionId, false);
+	}
+
+	private LoadedVersion load(Bytes32 versionId, boolean requireChainAnchor) {
 		if (versionId == null || versionId.isZero()) {
 			throw new ValidationFailedException("versionId must be a non-zero bytes32");
 		}
@@ -169,7 +195,10 @@ public class StoragePipeline {
 		Cid cid = recoverCid(entry);
 
 		byte[] envelope = objects.get(cid);
-		verifyDigest(entry.ciphertextDigest(), envelope);
+		Bytes32 digest = verifyDigest(entry.ciphertextDigest(), envelope);
+		if (requireChainAnchor) {
+			verifyAnchor(entry, digest);
+		}
 
 		byte[] plaintext;
 		try (DataKey dek = keys.unwrap(versionId, wrapped)) {
@@ -190,11 +219,28 @@ public class StoragePipeline {
 		}
 	}
 
-	/** Constant-time comparison of the envelope digest with the expected one. */
-	private static void verifyDigest(Bytes32 expected, byte[] envelope) {
+	/** Constant-time comparison of the envelope digest with the expected one; returns the digest. */
+	private static Bytes32 verifyDigest(Bytes32 expected, byte[] envelope) {
 		Bytes32 actual = Digests.sha256(envelope);
 		if (!MessageDigest.isEqual(expected.toBytes(), actual.toBytes())) {
 			throw new IntegrityException("ciphertext digest does not match the manifest");
+		}
+		return actual;
+	}
+
+	/**
+	 * The chain is the patient's own record of what was stored: the version must be registered, by the
+	 * manifest owner, with exactly this envelope digest. A manifest that was altered together with the
+	 * IPFS object therefore still fails here.
+	 */
+	private void verifyAnchor(StorageManifestEntry entry, Bytes32 digest) {
+		AnchoredVersion anchored = anchors.anchoredVersion(entry.versionId())
+				.orElseThrow(() -> new IntegrityException("version is not registered on chain"));
+		if (!anchored.owner().equals(entry.owner())) {
+			throw new IntegrityException("on-chain owner does not match the manifest");
+		}
+		if (!MessageDigest.isEqual(anchored.ciphertextDigest().toBytes(), digest.toBytes())) {
+			throw new IntegrityException("ciphertext digest does not match the on-chain registration");
 		}
 	}
 

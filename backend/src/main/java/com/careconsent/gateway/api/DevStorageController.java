@@ -23,7 +23,9 @@ import tools.jackson.databind.JsonNode;
  * match. Exists only in the {@code dev} profile and only answers loopback callers (SecurityConfig).
  *
  * <p>The response carries the {@code registerVersion} payload and a yes/no result: no CID, no key, and
- * not the decrypted content.
+ * not the decrypted content. The demo loads the version before any wallet could register it, so it
+ * verifies against the manifest digest only ({@link StoragePipeline#loadUnanchored}); every real
+ * release path also checks the on-chain registration.
  */
 @Profile("dev")
 @RestController
@@ -63,7 +65,7 @@ public class DevStorageController {
 
 		StoredVersion stored = pipeline.store(owner(request.ownerAddress()), plaintext, request.resourceType(),
 				mappingVersion, replaces(request.replacesVersionId()));
-		LoadedVersion loaded = pipeline.load(stored.versionId());
+		LoadedVersion loaded = pipeline.loadUnanchored(stored.versionId());
 
 		return new RoundTripResponse(stored.versionId().toHex(), stored.ciphertextDigest().toHex(),
 				stored.replacesVersionId().toHex(), plaintext.length, Arrays.equals(plaintext, loaded.plaintext()));

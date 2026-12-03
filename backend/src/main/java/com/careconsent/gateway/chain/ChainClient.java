@@ -1,6 +1,7 @@
 package com.careconsent.gateway.chain;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
@@ -27,7 +28,7 @@ import com.careconsent.gateway.ids.EvmAddress;
  * the node is down or on another chain id, each call fails closed with {@link ChainUnavailableException}.
  */
 @Component
-public class ChainClient {
+public class ChainClient implements VersionAnchors {
 
 	private static final Logger log = LoggerFactory.getLogger(ChainClient.class);
 
@@ -71,6 +72,12 @@ public class ChainClient {
 	public ChainSnapshot snapshot() {
 		Contracts contracts = contracts();
 		return new ChainSnapshot(rpc, contracts, rpc.latestBlock());
+	}
+
+	/** {@code RecordRegistry.getVersion} at the latest block. */
+	@Override
+	public Optional<AnchoredVersion> anchoredVersion(Bytes32 versionId) {
+		return snapshot().getVersion(versionId);
 	}
 
 	/** The latest confirmed block's number and timestamp. */

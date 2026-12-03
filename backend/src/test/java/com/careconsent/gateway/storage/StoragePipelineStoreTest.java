@@ -99,7 +99,7 @@ class StoragePipelineStoreTest {
 	@Test
 	void aMissingKekStopsTheStoreBeforeIpfs() {
 		StoragePipeline noKek = new StoragePipeline(PipelineFixture.keyService(dir.resolve("absent.kek"), false),
-				f.cipher, f.objects, f.manifest);
+				f.cipher, f.objects, f.manifest, f.anchors);
 
 		assertThatThrownBy(() -> noKek.store(PipelineFixture.PATIENT, RECORD, "Observation", "map-v1", null))
 				.isInstanceOf(KeyServiceException.class);
@@ -120,7 +120,8 @@ class StoragePipelineStoreTest {
 	@Test
 	void aFailedManifestWriteUnpinsTheEnvelope() {
 		f.jdbc.sql("DROP TABLE storage_manifest").update();
-		StoragePipeline broken = new StoragePipeline(f.keys, f.cipher, f.objects, new StorageManifestRepository(f.jdbc));
+		StoragePipeline broken = new StoragePipeline(f.keys, f.cipher, f.objects, new StorageManifestRepository(f.jdbc),
+				f.anchors);
 
 		assertThatThrownBy(() -> broken.store(PipelineFixture.PATIENT, RECORD, "Observation", "map-v1", null))
 				.isInstanceOf(org.springframework.dao.DataAccessException.class);

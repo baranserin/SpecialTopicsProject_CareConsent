@@ -18,12 +18,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
+import com.careconsent.gateway.chain.VersionAnchors;
 import com.careconsent.gateway.crypto.IntegrityException;
 import com.careconsent.gateway.ids.EvmAddress;
 import com.careconsent.gateway.manifest.StorageManifestEntry;
@@ -74,6 +78,17 @@ class PipelineLogLeakTest {
 		registry.add("careconsent.keys.generate-if-missing", () -> "true");
 		registry.add("careconsent.ipfs.node-a-api-url", NODE_A::apiUrl);
 		registry.add("careconsent.ipfs.node-b-api-url", NODE_B::apiUrl);
+	}
+
+	/** The patient's wallet registered exactly what was stored; the chain itself is not under test here. */
+	@TestConfiguration
+	static class RegisteredAsStored {
+
+		@Bean
+		@Primary
+		VersionAnchors registeredAsStored(StorageManifestRepository manifest) {
+			return new FakeAnchors(manifest);
+		}
 	}
 
 	@AfterAll

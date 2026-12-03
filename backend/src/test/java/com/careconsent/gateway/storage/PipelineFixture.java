@@ -42,6 +42,8 @@ final class PipelineFixture implements AutoCloseable {
 
 	final EncryptedObjectStore objects;
 
+	final FakeAnchors anchors;
+
 	final StoragePipeline pipeline;
 
 	PipelineFixture(Path kekPath) throws IOException {
@@ -54,7 +56,8 @@ final class PipelineFixture implements AutoCloseable {
 		manifest = new StorageManifestRepository(jdbc);
 		keys = keyService(kekPath, true);
 		objects = new EncryptedObjectStore(client("node-a", nodeA), client("node-b", nodeB));
-		pipeline = new StoragePipeline(keys, cipher, objects, manifest);
+		anchors = new FakeAnchors(manifest);
+		pipeline = new StoragePipeline(keys, cipher, objects, manifest, anchors);
 	}
 
 	static KeyService keyService(Path kekPath, boolean generateIfMissing) {

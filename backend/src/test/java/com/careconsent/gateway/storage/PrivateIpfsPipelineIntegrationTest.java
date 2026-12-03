@@ -60,7 +60,7 @@ class PrivateIpfsPipelineIntegrationTest {
 		objects = new EncryptedObjectStore(
 				new IpfsClient("node-a", NODE_A, Duration.ofSeconds(2), Duration.ofSeconds(30)),
 				new IpfsClient("node-b", NODE_B, Duration.ofSeconds(2), Duration.ofSeconds(30)));
-		pipeline = new StoragePipeline(keys, new AesGcmCipher(), objects, manifest);
+		pipeline = new StoragePipeline(keys, new AesGcmCipher(), objects, manifest, new FakeAnchors(manifest));
 	}
 
 	@AfterEach

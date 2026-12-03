@@ -152,7 +152,7 @@ class StoragePipelineFailClosedTest {
 	@Test
 	void aMissingKekIsUnavailable() {
 		StoragePipeline noKek = new StoragePipeline(PipelineFixture.keyService(dir.resolve("absent.kek"), false),
-				f.cipher, f.objects, f.manifest);
+				f.cipher, f.objects, f.manifest, f.anchors);
 
 		assertLoadFails(noKek, stored.versionId()).isInstanceOf(KeyServiceException.class);
 	}
@@ -162,7 +162,7 @@ class StoragePipelineFailClosedTest {
 		Path otherKek = dir.resolve("other.kek");
 		Files.write(otherKek, new byte[32]);
 		StoragePipeline wrongKek = new StoragePipeline(PipelineFixture.keyService(otherKek, false), f.cipher,
-				f.objects, f.manifest);
+				f.objects, f.manifest, f.anchors);
 
 		assertLoadFails(wrongKek, stored.versionId()).isInstanceOf(IntegrityException.class);
 	}
