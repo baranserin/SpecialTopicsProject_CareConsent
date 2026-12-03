@@ -93,6 +93,16 @@ public class EncryptedObjectStore {
 		return bytes;
 	}
 
+	/**
+	 * Best-effort removal of both pins, used when a store cannot be completed after the envelope was
+	 * pinned (for example the manifest write failed). Never throws; an object left behind is ciphertext
+	 * nobody holds a key reference for.
+	 */
+	public void discardQuietly(Cid cid) {
+		nodeA.unpinQuietly(cid);
+		nodeB.unpinQuietly(cid);
+	}
+
 	/** True iff both nodes still hold a recursive pin for {@code cid}. */
 	public boolean isPinnedOnBothNodes(Cid cid) {
 		return nodeA.isPinned(cid) && nodeB.isPinned(cid);
