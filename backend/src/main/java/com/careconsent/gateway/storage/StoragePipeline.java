@@ -1,6 +1,7 @@
 package com.careconsent.gateway.storage;
 
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
 import java.util.Set;
@@ -15,6 +16,7 @@ import com.careconsent.gateway.api.ValidationFailedException;
 import com.careconsent.gateway.crypto.AesGcmCipher;
 import com.careconsent.gateway.crypto.DataKey;
 import com.careconsent.gateway.crypto.Digests;
+import com.careconsent.gateway.crypto.IntegrityException;
 import com.careconsent.gateway.ids.Bytes32;
 import com.careconsent.gateway.ids.EvmAddress;
 import com.careconsent.gateway.ids.OpaqueIds;
@@ -24,7 +26,8 @@ import com.careconsent.gateway.manifest.StorageManifestEntry;
 import com.careconsent.gateway.manifest.StorageManifestRepository;
 
 /**
- * Stores record versions: encrypt, pin, record in the protected manifest (FR-06, FR-07, FR-08).
+ * Stores record versions (encrypt, pin, record in the protected manifest; FR-06, FR-07, FR-08) and
+ * loads them back with verify-before-decrypt (FR-09).
  *
  * <p>{@link #store} runs, in this order:
  * <ol>
@@ -122,6 +125,56 @@ public class StoragePipeline {
 		}
 		log.info("Stored record version {} ({} bytes of ciphertext)", versionId, envelope.length);
 		return new StoredVersion(versionId, digest, replaces);
+	}
+
+	/**
+	 * Retrieves, verifies and decrypts one record version (FR-09, decision D6).
+	 *
+	 * <p>Order: manifest entry → parse the wrapped key → recover the CID → fetch the envelope → compare
+	 * {@code SHA-256(envelope)} with the manifest digest → only then unwrap the DEK and decrypt. Every
+	 * failure throws and no plaintext, not even part of it, is returned.
+	 *
+	 * @throws UnknownVersionException if the manifest has no entry for {@code versionId}
+	 * @throws IntegrityException if the manifest entry or the stored envelope fails any check
+	 * @throws StorageUnavailableException if neither IPFS node can return the envelope
+	 * @throws com.careconsent.gateway.keys.KeyServiceException if no KEK is available
+	 */
+	public LoadedVersion load(Bytes32 versionId) {
+		if (versionId == null || versionId.isZero()) {
+			throw new ValidationFailedException("versionId must be a non-zero bytes32");
+		}
+		StorageManifestEntry entry = manifest.findByVersionId(versionId).orElseThrow(UnknownVersionException::new);
+		WrappedKey wrapped = WrappedKey.fromBytes(entry.wrappedKey());
+		Cid cid = recoverCid(entry);
+
+		byte[] envelope = objects.get(cid);
+		verifyDigest(entry.ciphertextDigest(), envelope);
+
+		byte[] plaintext;
+		try (DataKey dek = keys.unwrap(versionId, wrapped)) {
+			plaintext = cipher.decryptEnvelope(dek, versionId, envelope);
+		}
+		log.debug("Loaded and verified record version {}", versionId);
+		return new LoadedVersion(entry.versionId(), entry.owner(), entry.resourceType(), entry.replacesVersionId(),
+				entry.ciphertextDigest(), entry.mappingVersion(), entry.createdAt(), entry.retired(), plaintext);
+	}
+
+	private Cid recoverCid(StorageManifestEntry entry) {
+		byte[] raw = keys.openField(CID_FIELD, entry.versionId(), entry.cidEncrypted());
+		try {
+			return Cid.of(new String(raw, StandardCharsets.US_ASCII));
+		}
+		catch (IllegalArgumentException ex) {
+			throw new IntegrityException("manifest CID is not a valid CID");
+		}
+	}
+
+	/** Constant-time comparison of the envelope digest with the expected one. */
+	private static void verifyDigest(Bytes32 expected, byte[] envelope) {
+		Bytes32 actual = Digests.sha256(envelope);
+		if (!MessageDigest.isEqual(expected.toBytes(), actual.toBytes())) {
+			throw new IntegrityException("ciphertext digest does not match the manifest");
+		}
 	}
 
 	private static void validate(EvmAddress owner, byte[] plaintext, String resourceType, String mappingVersion) {
