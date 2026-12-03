@@ -29,7 +29,9 @@ import com.sun.net.httpserver.HttpServer;
 final class FakeKuboNode implements AutoCloseable {
 
 	enum Fault {
-		NONE, ERROR_500, SLOW, GARBAGE_JSON, WRONG_PIN, BAD_CID
+		NONE, ERROR_500, SLOW, GARBAGE_JSON, WRONG_PIN, BAD_CID,
+		/** {@code cat} answers with the stored bytes, last byte flipped (bit rot or a malicious node). */
+		CORRUPT_CAT
 	}
 
 	/** Objects shared by all fake nodes, standing in for content reachable over the private network. */
@@ -137,6 +139,10 @@ final class FakeKuboNode implements AutoCloseable {
 					error(ex, "block was not found locally (offline): " + cid);
 				}
 				else {
+					if (fault.get() == Fault.CORRUPT_CAT) {
+						data = data.clone();
+						data[data.length - 1] ^= 0x01;
+					}
 					reply(ex, 200, "text/plain", data);
 				}
 			}

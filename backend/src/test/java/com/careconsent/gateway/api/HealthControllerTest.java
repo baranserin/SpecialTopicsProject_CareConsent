@@ -2,6 +2,7 @@ package com.careconsent.gateway.api;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -31,6 +32,12 @@ class HealthControllerTest {
 		mvc.perform(get("/api/records"))
 				.andExpect(status().isUnauthorized())
 				.andExpect(header().doesNotExist("WWW-Authenticate"));
+	}
+
+	@Test
+	void theDevRoundTripEndpointIsClosedOutsideTheDevProfile() throws Exception {
+		mvc.perform(post("/api/dev/storage/roundtrip").contentType("application/json").content("{}"))
+				.andExpect(status().isUnauthorized());
 	}
 
 	@Test
