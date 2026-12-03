@@ -9,6 +9,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import com.careconsent.gateway.chain.ChainUnavailableException;
 import com.careconsent.gateway.crypto.IntegrityException;
 import com.careconsent.gateway.keys.KeyServiceException;
 import com.careconsent.gateway.storage.StorageUnavailableException;
@@ -20,8 +21,8 @@ import com.careconsent.gateway.storage.StorageUnavailableException;
  * <ul>
  * <li>{@link ValidationFailedException}, unreadable JSON → 422 {@code VALIDATION_FAILED}</li>
  * <li>{@link IntegrityException} → 409 {@code INTEGRITY_FAILURE}</li>
- * <li>{@link StorageUnavailableException}, {@link KeyServiceException}, {@link DataAccessException} →
- * 503 {@code UNAVAILABLE}</li>
+ * <li>{@link StorageUnavailableException}, {@link KeyServiceException}, {@link ChainUnavailableException},
+ * {@link DataAccessException} → 503 {@code UNAVAILABLE}</li>
  * </ul>
  * Only validation messages reach the client; the others get a fixed text. Every case fails closed:
  * the handler runs instead of the normal response, so no partial result is sent.
@@ -48,7 +49,8 @@ public class ApiExceptionHandler {
 				"stored data failed an integrity check; nothing was released");
 	}
 
-	@ExceptionHandler({ StorageUnavailableException.class, KeyServiceException.class, DataAccessException.class })
+	@ExceptionHandler({ StorageUnavailableException.class, KeyServiceException.class, ChainUnavailableException.class,
+			DataAccessException.class })
 	ResponseEntity<ApiError> unavailable(RuntimeException ex) {
 		log.warn("Dependency unavailable ({}): {}", ex.getClass().getSimpleName(),
 				ex instanceof DataAccessException ? "database error" : ex.getMessage());
