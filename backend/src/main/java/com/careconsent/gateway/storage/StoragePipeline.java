@@ -103,6 +103,9 @@ public class StoragePipeline {
 			Bytes32 replacesVersionId) {
 		Bytes32 replaces = replacesVersionId == null ? Bytes32.ZERO : replacesVersionId;
 		validate(owner, plaintext, resourceType, mappingVersion);
+		if (!replaces.isZero()) {
+			requireCorrectablePredecessor(owner, resourceType, replaces);
+		}
 
 		Bytes32 versionId = OpaqueIds.newVersionId();
 		WrappedKey wrapped;
@@ -125,6 +128,24 @@ public class StoragePipeline {
 		}
 		log.info("Stored record version {} ({} bytes of ciphertext)", versionId, envelope.length);
 		return new StoredVersion(versionId, digest, replaces);
+	}
+
+	/**
+	 * A correction (FR-15, S11) must name a version this owner stored, of the same resource type. The
+	 * correction itself is an ordinary new version: fresh versionId, DEK, nonce, digest and CID. The
+	 * predecessor's manifest row is never modified, so earlier records cannot change silently.
+	 *
+	 * <p>A missing predecessor and another patient's version get the same answer, so a caller cannot
+	 * probe which versionIds exist.
+	 */
+	private void requireCorrectablePredecessor(EvmAddress owner, String resourceType, Bytes32 replaces) {
+		StorageManifestEntry predecessor = manifest.findByVersionId(replaces)
+				.filter(entry -> entry.owner().equals(owner))
+				.orElseThrow(() -> new ValidationFailedException(
+						"replacesVersionId does not name a stored version of this owner"));
+		if (!predecessor.resourceType().equals(resourceType)) {
+			throw new ValidationFailedException("a correction must keep the resourceType of the version it replaces");
+		}
 	}
 
 	/**
