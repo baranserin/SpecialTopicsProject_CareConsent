@@ -8,10 +8,11 @@ record versions with AES-256-GCM, stores the ciphertext on private IPFS nodes, r
 opaque identifiers and digests on chain, and enforces consent before any decryption or release.
 Design decisions are recorded in [`docs/backend-architecture.md`](../docs/backend-architecture.md).
 
-> **Status:** Phase 4 — encrypted storage pipeline with a protected manifest: records are
-> encrypted, pinned on both private IPFS nodes and verified before decryption. The chain adapter and
-> sign-in follow in later phases. Apart from `GET /api/health` (and the `dev`-only round-trip demo),
-> every endpoint currently answers `401`.
+> **Status:** Phase 5 — encrypted storage pipeline with a protected manifest, plus the EVM adapter
+> (web3j) for the three contracts: records are encrypted, pinned on both private IPFS nodes, and
+> verified against the manifest **and** their on-chain registration before decryption. Sign-in and
+> the record APIs follow in later phases. Apart from `GET /api/health` (and the `dev`-only round-trip
+> demo), every endpoint currently answers `401`.
 
 ## Components
 
@@ -67,6 +68,7 @@ cp .env.example .env      # then fill in the values you need
 | `CC_CHAIN_RPC_URL`, `CC_CHAIN_ID` | Local Anvil node | `http://127.0.0.1:8545`, `31337` |
 | `CC_*_ADDRESS` | Deployed contract addresses | empty |
 | `CC_GATEWAY_PRIVATE_KEY` | Allowlisted gateway signer (Anvil account #1) | empty |
+| `CC_CHAIN_REQUEST_TIMEOUT`, `CC_CHAIN_RECEIPT_TIMEOUT`, `CC_CHAIN_POLL_INTERVAL` | One JSON-RPC call; waiting for a gateway transaction to be mined; receipt polling | `10s`, `30s`, `250ms` |
 | `CC_IPFS_NODE_A_API`, `CC_IPFS_NODE_B_API` | Kubo RPC API of the two private nodes | `:5001`, `:5002` |
 | `CC_IPFS_CONNECT_TIMEOUT`, `CC_IPFS_REQUEST_TIMEOUT` | Timeouts towards the IPFS nodes | `2s`, `30s` |
 | `CC_KEK_PATH` | Key-encryption key file, outside the repository | empty (`./data/dev.kek` in `dev`) |
@@ -106,6 +108,53 @@ and start them once from the repository root (details: [`docs/backend-ipfs-setup
 
 (`scripts/ipfs/private-ipfs.sh init|start|status|stop` in Git Bash.)
 
+## Local chain (Anvil) and contracts
+
+Start a local chain, then deploy the contracts and write their addresses into `backend/.env`
+(from the repository root):
+
+```bash
+anvil --chain-id 31337                 # terminal 1 (or: cd frontend && npm run chain:manual, which keeps state)
+scripts/chain/deploy-local.sh          # terminal 2 (PowerShell: .\scripts\chain\deploy-local.ps1)
+scripts/chain/deploy-local.sh --check  # only report what is deployed
+```
+
+The script runs `contracts/script/DeployCareConsent.s.sol` (the contracts module's own script; nothing
+in `contracts/` is changed) only if the contracts are not already on the chain, checks that the gateway
+signer (Anvil #1) is allowlisted, and rewrites only the chain lines of `backend/.env`. On a fresh Anvil
+the addresses are always `RecordRegistry 0x5FbD…0aa3`, `ConsentManager 0xe7f1…0512`,
+`ResearchSettlement 0x9fE4…a6e0`. Anvil's keys are public development keys: never point this at a
+network that holds anything of value.
+
+## EVM adapter
+
+`ChainClient` (package `chain`) is the gateway's only access to the chain. Function and error
+definitions are read from `contracts/abi/*.json`, which Maven puts on the classpath under `abi/`
+without copying them into this module. At startup the adapter checks that every function it uses
+still has the expected parameter and return types, and refuses to start otherwise. Starting the
+gateway never contacts the chain.
+
+| Kind | Calls |
+|---|---|
+| Reads, through `client.snapshot()` | `versionExists`, `getVersion`, `verifyDigest`, `getGrant`, `getGrantStatus`, `isAccessAuthorized`, `releaseExists`, `verifyReceiptCommitment`, `authorizedGateways`, `getRequest`, `isReleaseSettled` |
+| Writes, signed with the gateway key | `recordRelease`, `settleResearch` |
+
+- **Time.** A `ChainSnapshot` is pinned to the latest block: every read of one snapshot sees the same
+  chain state, and `snapshot.now()` is that block's timestamp. The gateway uses it, never its own
+  clock, for every expiry decision, with the contracts' strict rule `now < expiresAt`.
+- **Writes.** A transaction is first simulated with `eth_call` (a revert sends nothing), then signed
+  locally for chain 31337 and sent. It counts as done only once its receipt is mined with status 1
+  within `CC_CHAIN_RECEIPT_TIMEOUT`. A failed receipt is replayed to name the custom error.
+- **Errors.** Reverts become `ChainRevertException` with the custom error name from the ABI (its
+  arguments are dropped, so the message is safe to log). A node that is down, slow, on another chain id,
+  or not configured becomes `ChainUnavailableException`.
+- **Wallets.** Patient, clinician and researcher transactions (`registerVersion`, `grantAccess`,
+  `revokeGrant`, `fundResearchRequest`, …) are signed in their own wallets and never pass through the
+  gateway. The gateway holds no key but its own signer.
+- **`ScopeCommitment.compute(patient, versionIds)`** = `keccak256(abi.encode(patient, sortedVersionIds))`
+  with the frontend's rules (non-empty, no zero or duplicate ids, unsigned ascending order). The unit
+  test pins vectors produced by the frontend's own `computeScopeCommitment` and checked with `cast`.
+
 ## Storage pipeline
 
 `StoragePipeline` (package `storage`) is the only path by which a record version is stored or read
@@ -122,8 +171,11 @@ back:
 | → | Returns `{versionId, ciphertextDigest, replacesVersionId}`, the arguments the patient's wallet passes to `registerVersion` |
 
 `load(versionId)` reads the manifest row, recovers the CID, fetches the envelope (node A, falling
-back to node B), and compares `SHA-256(envelope)` with the manifest digest **before** it unwraps the
-DEK and decrypts. Any failure throws, and no plaintext is returned.
+back to node B), compares `SHA-256(envelope)` with the manifest digest, and then checks the on-chain
+registration (`RecordRegistry.getVersion`): the version must be registered, by the manifest owner,
+with exactly that digest. Only then does it unwrap the DEK and decrypt. Any failure throws, and no
+plaintext is returned. Because the chain is written by the patient's wallet, an envelope and manifest
+digest replaced together are still caught.
 
 A **correction** (S11) passes `replacesVersionId`. It becomes a new version with a fresh key, nonce,
 digest and CID, and the predecessor's row is never modified. The predecessor must be a version of the
@@ -147,15 +199,17 @@ curl -X POST http://localhost:8080/api/dev/storage/roundtrip -H "Content-Type: a
 
 Add `"replacesVersionId": "<versionId from the first call>"` to demonstrate a correction. The
 endpoint exists only in the `dev` profile, answers loopback callers only, and returns no CID, key or
-record content.
+record content. It reads the version back before any wallet could register it, so it is the one
+caller of `loadUnanchored`, which skips only the on-chain check.
 
 ### Error results
 
 | Situation | HTTP | `code` |
 |---|---|---|
 | Invalid input | 422 | `VALIDATION_FAILED` |
-| Digest mismatch, failed authentication, malformed envelope or manifest entry | 409 | `INTEGRITY_FAILURE` |
-| IPFS, key service or manifest database unavailable | 503 | `UNAVAILABLE` |
+| Digest mismatch (manifest or chain), version not registered on chain, failed authentication, malformed envelope or manifest entry | 409 | `INTEGRITY_FAILURE` |
+| A contract refused (e.g. grant revoked or expired) | 403 | `DENIED` |
+| IPFS, key service, manifest database or chain unavailable; gateway transaction not mined in time; gateway signer not allowlisted | 503 | `UNAVAILABLE` |
 
 ## Build, test, run
 
@@ -164,6 +218,7 @@ From the `backend/` folder:
 ```bash
 ./mvnw test                                              # all tests (IPFS faked in-process)
 ./mvnw test -Dgroups=ipfs -DexcludedGroups=              # IPFS client and pipeline round trip against the real private nodes
+./mvnw test -Dgroups=chain -DexcludedGroups=             # EVM adapter against Anvil (start Anvil and run deploy-local first)
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev    # start on http://localhost:8080
 curl http://localhost:8080/api/health                    # {"status":"UP"}
 ```
@@ -173,6 +228,8 @@ On Windows PowerShell use `.\mvnw.cmd` instead of `./mvnw`.
 ## Privacy rules enforced by this module
 
 - Raw IPFS CIDs, keys, nonces, clinical content and plaintext patient identifiers never go on chain.
+  `ChainAnchoredPipelineIntegrationTest` (tag `chain`) runs a full store → register → grant → load →
+  `recordRelease` flow on Anvil and scans every transaction input and event log for them.
 - The same values never go into routine logs. Code logs only shortened identifiers
   (`Redact.hex8`), and every console line additionally passes through a converter that masks CIDs
   and truncates 32-byte hex values (`logback-spring.xml`).
