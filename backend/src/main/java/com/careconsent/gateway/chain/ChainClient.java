@@ -32,11 +32,11 @@ public class ChainClient implements VersionAnchors {
 
 	private static final Logger log = LoggerFactory.getLogger(ChainClient.class);
 
-	static final String RECORD_REGISTRY = "RecordRegistry";
+	public static final String RECORD_REGISTRY = "RecordRegistry";
 
-	static final String CONSENT_MANAGER = "ConsentManager";
+	public static final String CONSENT_MANAGER = "ConsentManager";
 
-	static final String RESEARCH_SETTLEMENT = "ResearchSettlement";
+	public static final String RESEARCH_SETTLEMENT = "ResearchSettlement";
 
 	/** One deployed contract: its ABI and its address ({@code null} when not configured). */
 	record Contract(String name, ContractAbi abi, String address) {
