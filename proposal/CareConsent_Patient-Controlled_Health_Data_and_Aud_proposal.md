@@ -43,7 +43,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 
 ### Work log
 
-35 entries; chain intact; head fingerprint 18298b472b36b04ad936f178a301f4e13536c8b753e108fc845487ca2a4d58e9.
+36 entries; chain intact; head fingerprint e7a6ecc848f86c49ae0f1932a2cf57e727b1e182078164210a2421bf56a47087.
 
 | No. | Time (UTC) | Member | Process | Hours | What | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -82,6 +82,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 | 33 | 2026-12-03 22:01 | Ayset Mammadova | Design definition | 0.25 | Added the SHACL shapes that check the mapped health record data. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/tree/ceff85842f0baaaaced924e47abafabe8181b947/semantic/shapes |
 | 34 | 2026-12-03 22:04 | Ayset Mammadova | Implementation | 2.25 | Added the Python reference scripts that build sample data and check validation and queries. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/tree/37e330764490e9485e68d6723a52c0da295f02b5/semantic/tools |
 | 35 | 2026-12-03 22:39 | Ayset Mammadova | Implementation | 0.25 | fixed grammar because it had misspelling in word of queries | 6e7e05e019c3ad01fcb33ca702b86e4012b4cef6 |
+| 36 | 2026-12-04 16:03 | Hasan Samet Yurtbilir | Verification | 1.25 | Verified Epic E2 backend Web3j EVM adapter and cross-module Anvil integration tests across contracts, frontend, and gateway, updating docs/contracts-test-report.md. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/b097638d23d4493b166c81cf1faec39525272680 |
 
 ## 1. Mission
 

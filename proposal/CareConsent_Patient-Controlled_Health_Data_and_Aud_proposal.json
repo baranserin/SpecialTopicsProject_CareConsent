@@ -4,7 +4,7 @@
  "stage": "proposal",
  "stageLabel": "Proposal",
  "stageFills": "The plan: who the system is for, what it will do, how it will be built and checked, and who does what. Nothing is implemented yet: the Delivery and evidence part stays empty.",
- "saved": "2026-12-03T22:40:11.191Z",
+ "saved": "2026-12-04T16:03:55.156Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -649,6 +649,20 @@
     "ref": "7",
     "prev": "99485d4eb3b908600ddd8b3edcf7dc5697d0c122ceb1025c60affece4eea67f9",
     "hash": "18298b472b36b04ad936f178a301f4e13536c8b753e108fc845487ca2a4d58e9"
+   },
+   {
+    "seq": 36,
+    "ts": "2026-12-04T16:03:42.388Z",
+    "member": "Hasan Samet Yurtbilir",
+    "process": "P09",
+    "story": "",
+    "hours": 1.25,
+    "description": "Verified Epic E2 backend Web3j EVM adapter and cross-module Anvil integration tests across contracts, frontend, and gateway, updating docs/contracts-test-report.md.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/b097638d23d4493b166c81cf1faec39525272680",
+    "kind": "work",
+    "ref": "",
+    "prev": "18298b472b36b04ad936f178a301f4e13536c8b753e108fc845487ca2a4d58e9",
+    "hash": "e7a6ecc848f86c49ae0f1932a2cf57e727b1e182078164210a2421bf56a47087"
    }
   ],
   "customers": [],
