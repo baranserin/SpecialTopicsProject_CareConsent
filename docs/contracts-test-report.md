@@ -1,6 +1,6 @@
 # CareConsent Smart Contracts — Verification and Traceability Test Report
 
-- **Date:** 2026-12-01
+- **Date:** 2026-12-04
 - **Author:** Hasan Samet Yurtbilir (Smart-contract developer & Test engineer)
 - **Toolchain:** Foundry `v1.10.0` (`forge`, `anvil`, `cast`), Solidity `0.8.24` (EVM `paris`, optimizer `200` runs)
 - **Local Development Chain:** Anvil (`chainId = 31337`, `http://127.0.0.1:8545`)
@@ -63,13 +63,29 @@ Verified post-deployment on-chain state via `cast call`:
 - `ResearchSettlement.consentManager()` → `0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512`
 - `ResearchSettlement.creditBalances(0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65)` → `1000`
 
-### 3.3 Frontend + Anvil Integration Verification
+### 3.3 Frontend + Anvil Integration Verification (Updated Through PR #10)
 
-Verified [`frontend/`](../frontend/README.md) against the exported ABIs in [`contracts/abi/`](../contracts/abi/) and the live Anvil deployment above:
+Verified [`frontend/`](../frontend/README.md) against the exported ABIs in [`contracts/abi/`](../contracts/abi/) and the live Anvil deployment (`chainId = 31337`):
 
 - `npm run build` (`tsc --noEmit && vite build`): **passed** (0 TypeScript or bundle errors).
-- `npm run test:logic`: **21 / 21 passed** (receipt commitment verification, canonical `scopeCommitment` ordering, strict `expiresAt` rules, grant-memory commitment matching).
-- `npm run test:e2e` (headless Edge against Anvil + Vite): **101 / 116 checks passed**. All contract/chain integration checks passed (wallet sign-in, block refresh, `grantAccess`, `recordRelease` event indexing, `GrantAlreadyRevoked` ABI error decoding, `+40d` expiry transition, and `scopeCommitment` survival across reloads). The 15 failing checks were frontend test-harness timing, search-input event simulation, and responsive CSS-overlap assertions in [`frontend/tests/e2e/run.mjs`](../frontend/tests/e2e/run.mjs) unrelated to the smart contracts.
+- `npm run test:logic`: **54 / 54 passed** (`scopeCommitment` canonical ordering, receipt commitment verification, strict `expiresAt` boundary checks, grant-memory commitment matching).
+- `npm run test:chain`: **8 / 8 passed** (Anvil node integration checks against deployed `RecordRegistry`, `ConsentManager`, and `ResearchSettlement`).
+- `npm run test:e2e` (headless Edge against Anvil + Vite): **245 / 262 checks passed**. All on-chain Patient, Clinician, Researcher, and `ResearchSettlement` flows passed (`grantAccess`, `revokeGrant`, `recordRelease`, `fundResearchRequest`, `settleResearch`, expiry transitions, and ABI revert decoding). The 17 failing checks were frontend UI timing, simulated slow-transaction states, and responsive CSS-overlap assertions in [`frontend/tests/e2e/run.mjs`](../frontend/tests/e2e/run.mjs) unrelated to the smart contracts.
+
+### 3.4 Backend Web3j EVM Adapter & Storage Pipeline Verification (E2 Second Member Review)
+
+Reviewed and executed Bahattin Baran Serin's Java 21 / Spring Boot / Web3j EVM adapter in [`backend/`](../backend/pom.xml) as second member of Epic E2 (`Encrypted storage and record verification`):
+
+- **ABI & Interface Alignment ([`ChainClient.java`](../backend/src/main/java/com/careconsent/gateway/chain/ChainClient.java)):** Maven packages the contract ABIs directly from [`contracts/abi/`](../contracts/abi/) (`backend/pom.xml` resource mapping; zero copied ABI drift). At startup, `requireExpectedAbi()` validates all 13 contract function signatures and tuple return shapes (`RecordRegistry`: `versionExists`, `getVersion`, `verifyDigest`; `ConsentManager`: `getGrant`, `getGrantStatus`, `isAccessAuthorized`, `releaseExists`, `verifyReceiptCommitment`, `authorizedGateways`, `recordRelease`; `ResearchSettlement`: `getRequest`, `isReleaseSettled`, `settleResearch`), failing closed if an ABI drifts.
+- **Canonical `scopeCommitment` & Revert Safety:** [`ScopeCommitmentTest.java`](../backend/src/test/java/com/careconsent/gateway/chain/ScopeCommitmentTest.java) (**7 / 7 passed**) confirms bit-for-bit parity with `frontend/src/types/models.ts` and Foundry `cast keccak`/`abi-encode` vectors (`keccak256(abi.encode(patient, sortedVersionIds))`, unsigned ascending sort, empty/zero/duplicate rejection). [`ContractAbiTest.java`](../backend/src/test/java/com/careconsent/gateway/chain/ContractAbiTest.java) (**8 / 8 passed**) and `RevertDecoder` map 4-byte custom error selectors across all three contracts without leaking revert arguments or gateway private keys.
+- **Fail-Closed & Privacy Verification:** [`ChainConfig.java`](../backend/src/main/java/com/careconsent/gateway/chain/ChainConfig.java) enforces bounded RPC timeouts with no HTTP body logging; [`ChainClientReadTest.java`](../backend/src/test/java/com/careconsent/gateway/chain/ChainClientReadTest.java) (**7 / 7 passed**) verifies block-pinned snapshot reads (`now == expiresAt` treated as `EXPIRED`) and fail-closed `ChainUnavailableException` on wrong chain ID or unreachable RPC; [`PipelineLogLeakTest.java`](../backend/src/test/java/com/careconsent/gateway/storage/PipelineLogLeakTest.java) (**1 / 1 passed**) verifies that `DEBUG` logs never leak clinical plaintext, CIDs, full addresses/digests, wrapped keys, or the KEK.
+
+Observed backend Maven test results on Eclipse Temurin JDK `21.0.13.1`:
+
+| Backend Verification Suite | Command | Passed | Failed | Skipped | Focus |
+|---|---|---|---|---|---|
+| Default gateway suite | `.\mvnw.cmd test` | 199 | 0 | 0 | 27 test classes covering EVM ABI/commitment/client units, AES-GCM envelope crypto, tamper rejection, H2 manifest, log redaction, and mocked IPFS/chain pipeline |
+| Live Anvil chain suite (`@Tag("chain")`) | `.\mvnw.cmd test -Dgroups=chain -DexcludedGroups=` | 9 | 0 | 0 | [`AnvilChainIntegrationTest`](../backend/src/test/java/com/careconsent/gateway/chain/AnvilChainIntegrationTest.java) (**6 / 6**), [`ChainAnchoredPipelineIntegrationTest`](../backend/src/test/java/com/careconsent/gateway/storage/ChainAnchoredPipelineIntegrationTest.java) (**3 / 3** — confirms store → register → grant → load → `recordRelease` zero plaintext/CID/wrapped-key/nonce leakage in tx inputs and event logs) |
 
 ---
 
@@ -96,4 +112,9 @@ forge script script/DeployCareConsent.s.sol:DeployCareConsent \
   --rpc-url http://127.0.0.1:8545 \
   --private-key 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80 \
   --broadcast
+
+# 3. Run backend gateway unit + live Anvil (@Tag("chain")) integration tests (requires JDK 21)
+cd ../backend
+.\mvnw.cmd test
+.\mvnw.cmd test -Dgroups=chain -DexcludedGroups=
 ```
