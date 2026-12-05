@@ -4,7 +4,7 @@
  "stage": "proposal",
  "stageLabel": "Proposal",
  "stageFills": "The plan: who the system is for, what it will do, how it will be built and checked, and who does what. Nothing is implemented yet: the Delivery and evidence part stays empty.",
- "saved": "2026-12-04T16:03:55.156Z",
+ "saved": "2026-12-05T20:46:18.992Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -663,6 +663,20 @@
     "ref": "",
     "prev": "18298b472b36b04ad936f178a301f4e13536c8b753e108fc845487ca2a4d58e9",
     "hash": "e7a6ecc848f86c49ae0f1932a2cf57e727b1e182078164210a2421bf56a47087"
+   },
+   {
+    "seq": 37,
+    "ts": "2026-12-05T20:46:07.519Z",
+    "member": "Bahattin Baran Serin",
+    "process": "P08",
+    "story": "S3",
+    "hours": 1,
+    "description": "Implemented single-use wallet challenge sign-in and role-based sessions matching the frontend's signed message format.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/5bb868d5ac3b7f74d9b1894c2d050a839f88addf",
+    "kind": "work",
+    "ref": "",
+    "prev": "e7a6ecc848f86c49ae0f1932a2cf57e727b1e182078164210a2421bf56a47087",
+    "hash": "49b0a7bc49bf8c8e0a7743104d2ec20c4f74874a8b8785ca7762be092f62ec4e"
    }
   ],
   "customers": [],
