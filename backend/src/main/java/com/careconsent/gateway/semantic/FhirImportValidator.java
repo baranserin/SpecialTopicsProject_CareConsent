@@ -264,6 +264,11 @@ public class FhirImportValidator {
 		return cur;
 	}
 
+	/** Public form of {@link #get}: dotted FHIR path, continuing with the first element of any list. */
+	public static JsonNode path(JsonNode node, String path) {
+		return get(node, path);
+	}
+
 	static String text(JsonNode node) {
 		return node != null && node.isString() ? node.asString() : null;
 	}

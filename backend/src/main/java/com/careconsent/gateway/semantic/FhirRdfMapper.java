@@ -155,19 +155,27 @@ public class FhirRdfMapper {
 	}
 
 	private static void addConcept(Model m, Resource n, JsonNode codeableConcept) {
-		JsonNode coding = codeableConcept.get("coding").get(0);
-		String system = FhirImportValidator.text(coding.get("system"));
-		String code = FhirImportValidator.text(coding.get("code"));
-		String iri = null;
-		if (FhirImportValidator.ATC_SYSTEM.equals(system)) {
-			iri = CS + "atc/" + code;
-		}
-		else if (LOCAL_SYSTEM.equals(system)) {
-			iri = CS + "demo/" + code;
-		}
+		String iri = conceptIri(codeableConcept);
 		if (iri != null) {
 			n.addProperty(cc(m, "concept"), m.createResource(iri));
 		}
+	}
+
+	/** Catalogue IRI of the first coding ({@code semref.concept_for_coding}); null for other systems. */
+	public static String conceptIri(JsonNode codeableConcept) {
+		if (codeableConcept == null || !codeableConcept.has("coding") || codeableConcept.get("coding").isEmpty()) {
+			return null;
+		}
+		JsonNode coding = codeableConcept.get("coding").get(0);
+		String system = FhirImportValidator.text(coding.get("system"));
+		String code = FhirImportValidator.text(coding.get("code"));
+		if (FhirImportValidator.ATC_SYSTEM.equals(system)) {
+			return CS + "atc/" + code;
+		}
+		if (LOCAL_SYSTEM.equals(system)) {
+			return CS + "demo/" + code;
+		}
+		return null;
 	}
 
 	private static String firstCode(JsonNode codeableConcept) {

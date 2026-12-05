@@ -26,7 +26,7 @@ import com.sun.net.httpserver.HttpServer;
  * need no extra dependency. It speaks just enough of {@code add}, {@code cat}, {@code pin/add},
  * {@code pin/ls} and {@code pin/rm}, and can be told to fail in specific ways.
  */
-final class FakeKuboNode implements AutoCloseable {
+public final class FakeKuboNode implements AutoCloseable {
 
 	enum Fault {
 		NONE, ERROR_500, SLOW, GARBAGE_JSON, WRONG_PIN, BAD_CID,
@@ -51,13 +51,13 @@ final class FakeKuboNode implements AutoCloseable {
 
 	volatile byte[] lastBody;
 
-	FakeKuboNode() throws IOException {
+	public FakeKuboNode() throws IOException {
 		server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
 		server.createContext("/api/v0/", this::handle);
 		server.start();
 	}
 
-	String apiUrl() {
+	public String apiUrl() {
 		return "http://127.0.0.1:" + server.getAddress().getPort();
 	}
 
