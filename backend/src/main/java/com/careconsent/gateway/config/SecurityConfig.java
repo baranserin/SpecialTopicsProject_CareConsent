@@ -1,5 +1,7 @@
 package com.careconsent.gateway.config;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import org.springframework.context.annotation.Bean;
@@ -8,24 +10,45 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.util.matcher.IpAddressMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import com.careconsent.gateway.api.ApiError;
+import com.careconsent.gateway.auth.BearerTokenFilter;
+import com.careconsent.gateway.auth.SessionStore;
+
+import jakarta.servlet.http.HttpServletResponse;
+
 /**
- * Baseline HTTP security. Until wallet-challenge sign-in exists (Phase 6) every endpoint except the
- * health checks is closed: the gateway fails closed rather than exposing anything unauthenticated.
- * No username/password login, no HTTP Basic, no server-side session.
+ * HTTP security. Callers sign in with a wallet challenge ({@code /api/auth/challenge}, {@code /api/auth/verify})
+ * and then send {@code Authorization: Bearer <token>}; {@link BearerTokenFilter} turns the token into a
+ * {@link com.careconsent.gateway.auth.WalletSession} with authority {@code ROLE_PATIENT},
+ * {@code ROLE_CLINICIAN} or {@code ROLE_RESEARCHER}. Endpoints restrict roles with {@code @PreAuthorize}.
+ *
+ * <p>Only the health checks and the two sign-in calls are public; everything else fails closed with
+ * 401 {@code UNAUTHENTICATED}, and a signed-in caller with the wrong role gets 403 {@code DENIED}.
+ * No username/password login, no HTTP Basic, no cookies or HTTP session.
  */
 @Configuration
+@EnableMethodSecurity
 public class SecurityConfig {
+
+	static final String UNAUTHENTICATED_BODY = "{\"code\":\"" + ApiError.UNAUTHENTICATED
+			+ "\",\"message\":\"sign in with your wallet to use this endpoint\"}";
+
+	static final String DENIED_BODY = "{\"code\":\"" + ApiError.DENIED
+			+ "\",\"message\":\"your role may not use this endpoint\"}";
 
 	/**
 	 * Development-only endpoints under {@code /api/dev/**} (the storage round-trip demo). This chain
@@ -53,7 +76,7 @@ public class SecurityConfig {
 	}
 
 	@Bean
-	SecurityFilterChain apiSecurity(HttpSecurity http) throws Exception {
+	SecurityFilterChain apiSecurity(HttpSecurity http, SessionStore sessions) throws Exception {
 		http
 				.csrf(csrf -> csrf.disable()) // stateless JSON API; no cookies are issued
 				.cors(cors -> {
@@ -62,11 +85,24 @@ public class SecurityConfig {
 				.formLogin(form -> form.disable())
 				.logout(logout -> logout.disable())
 				.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-				.exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+				.exceptionHandling(e -> e
+						.authenticationEntryPoint((request, response, ex) ->
+								writeJson(response, HttpStatus.UNAUTHORIZED, UNAUTHENTICATED_BODY))
+						.accessDeniedHandler((request, response, ex) ->
+								writeJson(response, HttpStatus.FORBIDDEN, DENIED_BODY)))
+				.addFilterBefore(new BearerTokenFilter(sessions), AuthorizationFilter.class)
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers(HttpMethod.GET, "/api/health", "/actuator/health").permitAll()
+						.requestMatchers(HttpMethod.POST, "/api/auth/challenge", "/api/auth/verify").permitAll()
 						.anyRequest().authenticated());
 		return http.build();
+	}
+
+	private static void writeJson(HttpServletResponse response, HttpStatus status, String body) throws IOException {
+		response.setStatus(status.value());
+		response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+		response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+		response.getWriter().write(body);
 	}
 
 	/** No local user accounts: identities come from wallet signatures only. */

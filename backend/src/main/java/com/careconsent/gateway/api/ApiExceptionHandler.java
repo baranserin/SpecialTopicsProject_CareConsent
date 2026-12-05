@@ -9,6 +9,9 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import com.careconsent.gateway.auth.AuthenticationFailedException;
+import com.careconsent.gateway.auth.ChallengeCapacityException;
+import com.careconsent.gateway.auth.UnsupportedAccountException;
 import com.careconsent.gateway.chain.ChainRevertException;
 import com.careconsent.gateway.chain.ChainUnavailableException;
 import com.careconsent.gateway.crypto.IntegrityException;
@@ -26,6 +29,9 @@ import com.careconsent.gateway.storage.StorageUnavailableException;
  * {@link DataAccessException} → 503 {@code UNAVAILABLE}</li>
  * <li>{@link ChainRevertException} → 403 {@code DENIED} (the contract refused, e.g. the grant was revoked
  * or expired), except a gateway that is not allowlisted, which is a deployment fault → 503</li>
+ * <li>{@link AuthenticationFailedException} → 401 {@code UNAUTHENTICATED} (wallet sign-in refused)</li>
+ * <li>{@link UnsupportedAccountException} → 403 {@code DENIED} (genuine wallet without a role)</li>
+ * <li>{@link ChallengeCapacityException} → 503 {@code UNAVAILABLE}</li>
  * </ul>
  * Only validation messages reach the client; the others get a fixed text. Every case fails closed:
  * the handler runs instead of the normal response, so no partial result is sent.
@@ -69,6 +75,23 @@ public class ApiExceptionHandler {
 					"a required service is unavailable; nothing was stored or released");
 		}
 		return respond(HttpStatus.FORBIDDEN, ApiError.DENIED, "the consent contracts refused the operation; nothing was released");
+	}
+
+	@ExceptionHandler(AuthenticationFailedException.class)
+	ResponseEntity<ApiError> signInFailed(AuthenticationFailedException ex) {
+		return respond(HttpStatus.UNAUTHORIZED, ApiError.UNAUTHENTICATED,
+				"wallet sign-in failed; request a new challenge and sign it again");
+	}
+
+	@ExceptionHandler(UnsupportedAccountException.class)
+	ResponseEntity<ApiError> unsupportedAccount(UnsupportedAccountException ex) {
+		return respond(HttpStatus.FORBIDDEN, ApiError.DENIED, "this wallet has no role on this gateway");
+	}
+
+	@ExceptionHandler(ChallengeCapacityException.class)
+	ResponseEntity<ApiError> challengeCapacity(ChallengeCapacityException ex) {
+		return respond(HttpStatus.SERVICE_UNAVAILABLE, ApiError.UNAVAILABLE,
+				"sign-in is temporarily unavailable; try again shortly");
 	}
 
 	private static ResponseEntity<ApiError> respond(HttpStatus status, String code, String message) {
