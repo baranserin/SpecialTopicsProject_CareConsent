@@ -4,7 +4,7 @@
  "stage": "proposal",
  "stageLabel": "Proposal",
  "stageFills": "The plan: who the system is for, what it will do, how it will be built and checked, and who does what. Nothing is implemented yet: the Delivery and evidence part stays empty.",
- "saved": "2026-12-05T20:46:18.992Z",
+ "saved": "2026-12-05T21:29:05.888Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -677,6 +677,20 @@
     "ref": "",
     "prev": "e7a6ecc848f86c49ae0f1932a2cf57e727b1e182078164210a2421bf56a47087",
     "hash": "49b0a7bc49bf8c8e0a7743104d2ec20c4f74874a8b8785ca7762be092f62ec4e"
+   },
+   {
+    "seq": 38,
+    "ts": "2026-12-05T21:28:54.288Z",
+    "member": "Bahattin Baran Serin",
+    "process": "P07",
+    "story": "S1",
+    "hours": 0.75,
+    "description": "Ported the R01–R13 FHIR validation and RDF mapping to Java with SHACL checks and exposed record import and listing endpoints.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/43cb9db61a7b28de0a11bd904be925ab1ceb47b1",
+    "kind": "work",
+    "ref": "",
+    "prev": "49b0a7bc49bf8c8e0a7743104d2ec20c4f74874a8b8785ca7762be092f62ec4e",
+    "hash": "233c7d269f27f2b341fe1ec45cd6795aa94768146e8ba5e130c8f360ac5c41b6"
    }
   ],
   "customers": [],

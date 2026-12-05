@@ -43,7 +43,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 
 ### Work log
 
-37 entries; chain intact; head fingerprint 49b0a7bc49bf8c8e0a7743104d2ec20c4f74874a8b8785ca7762be092f62ec4e.
+38 entries; chain intact; head fingerprint 233c7d269f27f2b341fe1ec45cd6795aa94768146e8ba5e130c8f360ac5c41b6.
 
 | No. | Time (UTC) | Member | Process | Hours | What | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -84,6 +84,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 | 35 | 2026-12-03 22:39 | Ayset Mammadova | Implementation | 0.25 | fixed grammar because it had misspelling in word of queries | 6e7e05e019c3ad01fcb33ca702b86e4012b4cef6 |
 | 36 | 2026-12-04 16:03 | Hasan Samet Yurtbilir | Verification | 1.25 | Verified Epic E2 backend Web3j EVM adapter and cross-module Anvil integration tests across contracts, frontend, and gateway, updating docs/contracts-test-report.md. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/b097638d23d4493b166c81cf1faec39525272680 |
 | 37 | 2026-12-05 20:46 | Bahattin Baran Serin | Integration | 1 | Implemented single-use wallet challenge sign-in and role-based sessions matching the frontend's signed message format. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/5bb868d5ac3b7f74d9b1894c2d050a839f88addf |
+| 38 | 2026-12-05 21:28 | Bahattin Baran Serin | Implementation | 0.75 | Ported the R01–R13 FHIR validation and RDF mapping to Java with SHACL checks and exposed record import and listing endpoints. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/43cb9db61a7b28de0a11bd904be925ab1ceb47b1 |
 
 ## 1. Mission
 
