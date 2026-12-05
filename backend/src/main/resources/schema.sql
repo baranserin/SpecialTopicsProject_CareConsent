@@ -15,3 +15,11 @@ CREATE TABLE IF NOT EXISTS storage_manifest (
 );
 
 CREATE INDEX IF NOT EXISTS storage_manifest_owner ON storage_manifest (owner_address);
+
+-- Which synthetic FHIR patient a wallet imports for (one-to-one). The patient id is stored only sealed
+-- under the KEK; patient_key is a domain-separated SHA-256 of it that enforces uniqueness.
+CREATE TABLE IF NOT EXISTS patient_binding (
+	owner_address  CHAR(42)       NOT NULL PRIMARY KEY,
+	patient_key    BINARY(32)     NOT NULL UNIQUE,
+	patient_sealed VARBINARY(256) NOT NULL
+);

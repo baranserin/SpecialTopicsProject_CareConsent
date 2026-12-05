@@ -71,6 +71,10 @@ careconsent:
     # Wallet address -> role (patient | clinician | researcher). Empty here: no wallet can sign in
     # until a profile maps it. Quote the keys: YAML would otherwise read 0x... as a number.
     roles: {}
+  records:
+    # Wallet address -> synthetic FHIR patient id. Unlisted wallets are bound to the patient of their
+    # first accepted import; either way one wallet imports for exactly one patient (TC-IMP-003).
+    patient-bindings: {}
 
 logging:
   level:
