@@ -202,11 +202,30 @@ endpoint exists only in the `dev` profile, answers loopback callers only, and re
 record content. It reads the version back before any wallet could register it, so it is the one
 caller of `loadUnanchored`, which skips only the on-chain check.
 
+## Wallet sign-in
+
+Package `auth/`. A wallet signs an EIP-4361-style challenge and receives a 30-minute bearer token
+(details, request/response examples and frontend wiring: [`docs/backend-api.md`](../docs/backend-api.md)).
+
+| Class | Role |
+|---|---|
+| `ChallengeMessage` | Builds the signing text exactly like the frontend's `buildChallengeMessage` |
+| `WalletSignatures` | Recovers the signer of a `personal_sign` signature (web3j); the private key never reaches the gateway |
+| `ChallengeService` | Issues challenges (nonce, domain, chain, 5-minute expiry, `challengeToken`) and verifies them once |
+| `RoleDirectory` | Wallet → role from `careconsent.auth.roles` (dev: Anvil #2 patient, #3 clinician, #4 researcher) |
+| `SessionStore` | In-memory sessions behind opaque tokens, stored only as hashes |
+| `BearerTokenFilter` | `Authorization: Bearer` → `WalletSession` principal with `ROLE_PATIENT` / `ROLE_CLINICIAN` / `ROLE_RESEARCHER` |
+| `AuthController` | `POST /api/auth/challenge`, `POST /api/auth/verify`, `GET /api/auth/session`, `POST /api/auth/logout` |
+
+Without the `dev` profile no wallet has a role, so nobody can sign in.
+
 ### Error results
 
 | Situation | HTTP | `code` |
 |---|---|---|
 | Invalid input | 422 | `VALIDATION_FAILED` |
+| No, unknown or expired session token; failed sign-in | 401 | `UNAUTHENTICATED` |
+| Wrong role for the endpoint; wallet without a role | 403 | `DENIED` |
 | Digest mismatch (manifest or chain), version not registered on chain, failed authentication, malformed envelope or manifest entry | 409 | `INTEGRITY_FAILURE` |
 | A contract refused (e.g. grant revoked or expired) | 403 | `DENIED` |
 | IPFS, key service, manifest database or chain unavailable; gateway transaction not mined in time; gateway signer not allowlisted | 503 | `UNAVAILABLE` |
@@ -234,6 +253,8 @@ On Windows PowerShell use `.\mvnw.cmd` instead of `./mvnw`.
   (`Redact.hex8`), and every console line additionally passes through a converter that masks CIDs
   and truncates 32-byte hex values (`logback-spring.xml`).
 - Error responses never include exception messages or stack traces.
-- The application never asks for or stores a user's wallet private key.
+- The application never asks for or stores a user's wallet private key. Sign-in sees only the public
+  message and the signature; logs show at most a shortened address, never tokens or signatures
+  (`AuthEndpointsTest`).
 - Any failure of storage, the key service, digest verification, the chain or receipt anchoring
   fails closed: no clinical content is returned.
