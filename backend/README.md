@@ -230,6 +230,24 @@ Without the `dev` profile no wallet has a role, so nobody can sign in.
 | A contract refused (e.g. grant revoked or expired) | 403 | `DENIED` |
 | IPFS, key service, manifest database or chain unavailable; gateway transaction not mined in time; gateway signer not allowlisted | 503 | `UNAVAILABLE` |
 
+## Records
+
+Packages `semantic/` and `records/`. A patient imports a FHIR R4 Bundle; each clinical resource becomes
+an encrypted version whose `registerVersion` arguments are returned for the patient's wallet to sign
+(details and examples: [`docs/backend-api.md`](../docs/backend-api.md#records)).
+
+| Class | Role |
+|---|---|
+| `FhirImportValidator` | Rules R01–R13, ported line by line from `semantic/tools/semref.py` |
+| `FhirRdfMapper` | FHIR → RDF per `semantic/mappings/fhir-to-rdf.md` v0.2 |
+| `ShapesCheck` | Apache Jena SHACL with `semantic/shapes/` and the terminology catalogue |
+| `HealthRecordImporter` | Validate → map → SHACL → patient binding → store; nothing is pinned on rejection |
+| `PatientDirectory` | Wallet ↔ synthetic patient id (`careconsent.records.patient-bindings`; dev: Anvil #2 → `P01`) |
+| `RecordsService` / `RecordsController` | `POST /api/records/import`, corrections, `GET /api/records`, registration status |
+
+The build reads `semantic/shapes/*.ttl`, `semantic/ontology/*.ttl` and `semantic/queries/*.rq` in place
+(no copies in `backend/`). Parity tests run against `semantic/fixtures/` and `acceptance/fixtures/`.
+
 ## Build, test, run
 
 From the `backend/` folder:
@@ -258,3 +276,6 @@ On Windows PowerShell use `.\mvnw.cmd` instead of `./mvnw`.
   (`AuthEndpointsTest`).
 - Any failure of storage, the key service, digest verification, the chain or receipt anchoring
   fails closed: no clinical content is returned.
+- Record listings show clinical fields only for versions that pass full verification, including the
+  on-chain registration by the same wallet with the same digest. A rejected import stores and pins
+  nothing, and the record payload never contains a birth date, name or gender.

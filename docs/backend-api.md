@@ -1,11 +1,13 @@
 # CareConsent Gateway — HTTP API
 
 Base URL in development: `http://localhost:8080`. All bodies are JSON (`Content-Type: application/json`).
-This document grows with each backend phase; it currently covers health and wallet sign-in.
+This document grows with each backend phase; it currently covers health, wallet sign-in and the
+patient's records.
 
 - [Conventions](#conventions)
 - [Health](#health)
 - [Wallet sign-in](#wallet-sign-in)
+- [Records](#records)
 - [Connecting the frontend](#connecting-the-frontend)
 
 ## Conventions
@@ -34,7 +36,7 @@ exception details, stored content, CIDs or other users' identifiers.
 |---|---|---|
 | 401 | `UNAUTHENTICATED` | No token, unknown or expired token, or the sign-in attempt failed |
 | 403 | `DENIED` | Signed in, but this role may not do this; or the wallet has no role on the gateway; or a contract refused |
-| 422 | `VALIDATION_FAILED` | Missing or malformed input (the message names the field) |
+| 422 | `VALIDATION_FAILED` | Missing or malformed input (the message names the field); a rejected FHIR import also lists `errors` |
 | 409 | `INTEGRITY_FAILURE` | Stored data failed an integrity check; nothing was released |
 | 503 | `UNAVAILABLE` | A dependency (IPFS, key service, database, chain) is unavailable, or too many sign-ins are pending |
 | 200 | `NO_MATCH` | (Query endpoints, later phase) the request was allowed but nothing matched |
@@ -185,6 +187,109 @@ and no wallet can sign in. The `dev` profile maps the synthetic Anvil accounts:
 
 Account #0 (contract admin) and #1 (gateway signer) cannot sign in. Endpoints in later phases are
 restricted per role; calling one with the wrong role returns 403 `DENIED`.
+
+## Records
+
+Package `records/` (HTTP) and `semantic/` (validation and mapping). Patients only (`ROLE_PATIENT`), and
+always the signed-in wallet's own data: no endpoint takes an owner field.
+
+### Import pipeline
+
+An import follows `semantic/mappings/fhir-to-rdf.md` §Pipeline. Every check runs before anything is stored,
+so a rejected bundle causes no pin and no manifest row (TC-IMP-002):
+
+1. The body must be a FHIR R4 `Bundle` with an `entry` array.
+2. Layer 1 rules R01–R13 (`FhirImportValidator`, a line-by-line port of `semantic/tools/semref.py`,
+   evaluated with today's UTC date). Parity: N01–N20 each give exactly their expected `(rule, field)`, and
+   p01–p03 plus the 50 acceptance bundles give none.
+3. Exactly one `Patient` and at least one clinical resource.
+4. Every clinical resource is mapped to RDF (`FhirRdfMapper`, mapping `careconsent-fhir-rdf:0.2`) and the
+   whole graph is checked with Apache Jena SHACL against `semantic/shapes/careconsent-shapes.ttl` and the
+   terminology catalogue (`ShapesCheck`). The mapper's output is isomorphic with
+   `semantic/fixtures/mapped/p01–p03.ttl`. A code outside the catalogue fails here.
+5. The bundle's patient must be the wallet's patient (TC-IMP-003). A wallet is bound to one synthetic
+   patient id: from `careconsent.records.patient-bindings` (dev: Anvil #2 → `P01`), or else by its first
+   accepted import. The binding is stored with the patient id encrypted; a patient id bound to one wallet
+   cannot be imported by another.
+6. Each clinical resource becomes its own encrypted version through the storage pipeline. The encrypted
+   payload is UTF-8 JSON:
+
+```json
+{ "mappingVersion": "careconsent-fhir-rdf:0.2",
+  "fhirResource": { "resourceType": "MedicationStatement", "id": "ms02", "...": "..." },
+  "rdfTurtle": "<urn:careconsent:this-version> a cc:MedicationExposure ; cc:subject <https://careconsent.example/id/patient/P01> ; ..." }
+```
+
+The record node is named `urn:careconsent:this-version` because the versionId is assigned while storing;
+a reader replaces it with `https://careconsent.example/id/version/<versionId hex>`. The payload carries no
+birth date, name or gender.
+
+### `POST /api/records/import` — patient
+
+Body: the FHIR Bundle (e.g. `semantic/fixtures/valid/p01.fhir.json`). Response 200: one entry per clinical
+resource, with the arguments the patient's wallet passes to `VersionRegistry.registerVersion`:
+
+```json
+[ { "versionId": "0x…", "ciphertextDigest": "0x…", "replacesVersionId": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "resourceType": "MedicationStatement", "sourceResource": "MedicationStatement/ms02" } ]
+```
+
+Until the wallet registers a version, it is listed as `pending` and is never released.
+
+Rejected bundle, 422:
+
+```json
+{ "code": "VALIDATION_FAILED", "message": "the bundle failed import validation; nothing was stored",
+  "errors": [ { "rule": "R10", "field": "Observation.valueQuantity.value",
+                "message": "quantity value is not numeric" } ] }
+```
+
+`rule` is `R01`…`R13`, or `SHACL` with `field` = `<NodeShape> <path>` (e.g. `VersionShape cc:subject`).
+Other answers: 422 without `errors` for a body that is not a Bundle, has no or several Patients, or no
+clinical resources; 403 `DENIED` for another patient's bundle; 503 `UNAVAILABLE` if IPFS, the key service
+or the database is down.
+
+### `POST /api/records/versions/{versionId}/corrections` — patient
+
+Body: a Bundle with the Patient and exactly one clinical resource of the same type as `versionId`.
+The same checks run; the result is a new version with `replacesVersionId = versionId` (S11, FR-15). The
+earlier version is not changed. An unknown predecessor, another patient's version or another resource
+type is `VALIDATION_FAILED`.
+
+### `GET /api/records` — patient
+
+The wallet's records in the shape of `HealthRecord[]` from `frontend/src/types/models.ts`:
+
+```json
+[ { "recordKey": "0x…", "resourceType": "MedicationStatement", "title": "Ciprofloxacin",
+    "versions": [ { "versionId": "0x…", "owner": "0x3c44…93bc", "ciphertextDigest": "0x…",
+                    "replacesVersionId": "0x0000000000000000000000000000000000000000000000000000000000000000", "registeredAt": 1764000000, "retired": false,
+                    "resourceType": "MedicationStatement", "recordedAt": "2025-12-01T00:00:00Z",
+                    "status": "completed",
+                    "summary": "Ciprofloxacin, 2025-11-24T00:00:00Z → 2025-12-01T00:00:00Z.",
+                    "source": "Imported FHIR bundle (MedicationStatement/ms02)",
+                    "registration": "registered" } ] } ]
+```
+
+- `recordKey` is the first versionId of a correction chain; corrections are listed under it, oldest first.
+- `title` is the catalogue label of the record's code.
+- Clinical fields come only from a version loaded with full verification (manifest digest, registered on
+  chain by this wallet with the same digest). `registration` is `registered`, `pending` (not yet
+  registered), `mismatch` (registered with another owner or digest) or `integrity-failure` (stored bytes
+  failed verification). For the last three, `summary` is empty and `recordedAt` / `status` are null.
+- No CID, key or nonce is ever returned.
+
+### `GET /api/records/versions/{versionId}/registration` — patient
+
+Compares the chain with the gateway's manifest for one of the wallet's versions:
+
+```json
+{ "versionId": "0x…", "resourceType": "Condition", "ciphertextDigest": "0x…", "replacesVersionId": "0x0000000000000000000000000000000000000000000000000000000000000000",
+  "registered": true, "ownerMatches": true, "digestMatches": true, "retired": false, "registeredAt": 1764000000 }
+```
+
+An unknown versionId and another patient's versionId get the same 403 `DENIED`. A malformed or zero
+versionId is 422.
 
 ## Connecting the frontend
 
