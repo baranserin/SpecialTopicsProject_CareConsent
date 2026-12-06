@@ -4,6 +4,9 @@
  *
  * The gateway validates (R01–R13, SHACL), encrypts and pins; nothing is stored for a rejected bundle.
  * A stored version stays "pending" and is never released until the wallet registers it.
+ *
+ * Resume mode (`resume`): opens directly on the list of versions the gateway still reports as pending,
+ * so an interrupted registration continues later without importing the bundle again.
  */
 import { useRef, useState } from "react";
 import {
@@ -26,7 +29,15 @@ type RowState = "waiting" | "signing" | "registered" | "checked" | "mismatch" | 
 
 interface Row {
   v: ImportedVersion;
+  /** What the row shows: the fixture resource after an import, the record title when resuming. */
+  label: string;
   state: RowState;
+}
+
+/** A version the gateway stores but the chain does not have yet, for resume mode. */
+export interface PendingVersion {
+  v: ImportedVersion;
+  label: string;
 }
 
 type Stage =
@@ -56,21 +67,25 @@ interface ImportRecordsProps {
   signBlock: string | null;
   /** Correction mode: the version being corrected. */
   correcting?: { versionId: Bytes32; title: string; resourceType: ImportedVersion["resourceType"] };
+  /** Resume mode: register these pending versions; nothing is imported. */
+  resume?: PendingVersion[];
   onClose: () => void;
   /** Called after anything was stored, so the record list reloads. */
   onChanged: () => void;
 }
 
-export function ImportRecords({ owner, signBlock, correcting, onClose, onChanged }: ImportRecordsProps) {
+export function ImportRecords({ owner, signBlock, correcting, resume, onClose, onChanged }: ImportRecordsProps) {
   const [text, setText] = useState("");
   const [fileName, setFileName] = useState<string | null>(null);
   const [inputError, setInputError] = useState<string | null>(null);
-  const [stage, setStage] = useState<Stage>({ kind: "input" });
+  const [stage, setStage] = useState<Stage>(() =>
+    resume ? { kind: "stored", rows: resume.map(({ v, label }) => ({ v, label, state: "waiting" })) } : { kind: "input" },
+  );
   const [tx, setTx] = useState<TxState>({ phase: "idle" });
   const [running, setRunning] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const title = correcting ? `Correct "${correcting.title}"` : "Import health records";
+  const title = resume ? "Register pending records" : correcting ? `Correct "${correcting.title}"` : "Import health records";
 
   const onFile = async (file: File | undefined) => {
     setInputError(null);
@@ -93,7 +108,7 @@ export function ImportRecords({ owner, signBlock, correcting, onClose, onChanged
     setStage({ kind: "sending" });
     try {
       const stored = correcting ? [await importCorrection(correcting.versionId, parsed.bundle)] : await importBundle(parsed.bundle);
-      setStage({ kind: "stored", rows: stored.map((v) => ({ v, state: "waiting" })) });
+      setStage({ kind: "stored", rows: stored.map((v) => ({ v, label: v.sourceResource, state: "waiting" })) });
       onChanged();
     } catch (e) {
       const d = describeImportError(e);
@@ -104,13 +119,23 @@ export function ImportRecords({ owner, signBlock, correcting, onClose, onChanged
   const setRow = (versionId: Bytes32, state: RowState) =>
     setStage((s) => (s.kind === "stored" ? { kind: "stored", rows: s.rows.map((r) => (r.v.versionId === versionId ? { ...r, state } : r)) } : s));
 
-  /** Registers the waiting versions one by one; stops at the first one that is not confirmed. */
+  /**
+   * Registers the waiting versions one by one, one MetaMask confirmation each; stops at the first one
+   * that is not confirmed, so the rest can be continued later. A version the chain already has (another
+   * tab, or a confirmation that arrived after an interruption) is not sent again: the gateway's check
+   * is read first and its owner and digest comparison is shown instead.
+   */
   const registerAll = async () => {
     if (stage.kind !== "stored") return;
     setRunning(true);
     try {
       for (const row of stage.rows) {
         if (row.state !== "waiting" && row.state !== "failed") continue;
+        const before = await checkRegistration(row.v.versionId).catch(() => null);
+        if (before?.registered) {
+          setRow(row.v.versionId, before.ownerMatches && before.digestMatches ? "checked" : "mismatch");
+          continue;
+        }
         setRow(row.v.versionId, "signing");
         const result = await registerVersion(row.v, owner, setTx);
         if (result.phase !== "confirmed") {
@@ -198,19 +223,27 @@ export function ImportRecords({ owner, signBlock, correcting, onClose, onChanged
 
       {stage.kind === "stored" && (
         <div className="stack">
-          <p className="notice notice-ok" role="status">
-            The gateway stored {rows.length} encrypted {rows.length === 1 ? "version" : "versions"}. Each one stays
-            <strong> pending</strong> and is never shared until your wallet registers it on the chain.
-          </p>
+          {resume ? (
+            <p className="notice notice-info" role="status">
+              The gateway stores {rows.length} encrypted {rows.length === 1 ? "version" : "versions"} that{" "}
+              {rows.length === 1 ? "is" : "are"} not registered on the chain yet. A pending version is never shared. Versions
+              already on the chain are skipped, and you can stop and continue later.
+            </p>
+          ) : (
+            <p className="notice notice-ok" role="status">
+              The gateway stored {rows.length} encrypted {rows.length === 1 ? "version" : "versions"}. Each one stays
+              <strong> pending</strong> and is never shared until your wallet registers it on the chain.
+            </p>
+          )}
           <ul className="item-list import-rows">
-            {rows.map(({ v, state }) => (
+            {rows.map(({ v, label, state }) => (
               <li key={v.versionId} className="item">
                 <div className="item-head">
                   <strong>{RESOURCE_LABEL[v.resourceType]}</strong>
                   <span className={`badge ${ROW_BADGE[state]}`}>{ROW_LABEL[state]}</span>
                 </div>
                 <span className="small muted">
-                  {v.sourceResource} · ID <span className="mono" title={v.versionId}>{shortHex(v.versionId)}</span>
+                  {label} · ID <span className="mono" title={v.versionId}>{shortHex(v.versionId)}</span>
                   {v.replacesVersionId !== ZERO && (
                     <>
                       {" "}· corrects <span className="mono" title={v.replacesVersionId}>{shortHex(v.replacesVersionId)}</span>

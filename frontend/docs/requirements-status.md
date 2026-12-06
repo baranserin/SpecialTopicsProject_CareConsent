@@ -10,8 +10,8 @@ checked against `origin/main` `7cd565e` (no conflicts).
 module · ⛔ cannot start before another module provides an endpoint or contract function ·
 — not a frontend requirement (shown for completeness). There is no ❌ row: no frontend-only work is left.
 
-Evidence: **L** = `npm run test:logic` (75), **E** = `npm run test:e2e` (272, synthetic setup on
-Anvil 8546), **G** = `npm run test:gateway` (47, real gateway + IPFS + Anvil 8549).
+Evidence: **L** = `npm run test:logic` (75), **E** = `npm run test:e2e` (273, synthetic setup on
+Anvil 8546), **G** = `npm run test:gateway` (54, real gateway + IPFS + Anvil 8549).
 
 ## Functional requirements
 
@@ -24,7 +24,7 @@ Anvil 8546), **G** = `npm run test:gateway` (47, real gateway + IPFS + Anvil 854
 | FR-05 | Traceable RDF with source and version | ✅ | Each version shows its source resource, opaque version id and predecessor; the RDF itself stays in the gateway | gateway ✅ |
 | FR-06 | AES-256-GCM, fresh key and nonce per version | — | Gateway. UI shows a correction gets a new id and digest (G) | gateway ✅ |
 | FR-07 | Private IPFS, protected CID manifest | — | Gateway. No CID ever reaches the browser (G, L) | gateway ✅ |
-| FR-08 | Register SHA-256 of the envelope + opaque id on chain | ✅ | Patient wallet calls `registerVersion`; gateway check confirms owner and digest (G: 25 + 1) | contracts ✅ |
+| FR-08 | Register SHA-256 of the envelope + opaque id on chain | ✅ | Patient wallet calls `registerVersion`; gateway check confirms owner and digest (G: 25 + 1). Stopped after 5, continued with "Register pending records": each version registered once, one registered elsewhere skipped (G) | contracts ✅ |
 | FR-09 | Verify digest before decryption | ✅ | `mismatch` / `integrity-failure` versions shown without clinical text and not shareable; 409 shown as integrity failure (L); the check itself is gateway | gateway ✅ |
 | FR-10 | Clinicians request, patients approve/refuse | 🟡 | Patient grants on chain ✅ (E). Requests are not on chain (ConsentManager has no request function), so they need the gateway | ⛔ gateway requests API |
 | FR-11 | Grant: recipient, purpose, version list, expiry; scope commitment | ✅ | Three-step dialog, scope commitment over the **signed-in** patient's address, chain-time expiry (E, L) | — |

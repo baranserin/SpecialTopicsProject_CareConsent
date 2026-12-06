@@ -80,6 +80,11 @@ Gateway features (live mode, `VITE_USE_MOCK=false`):
   bundle is refused. Accepted resources become encrypted versions, **pending** until the patient's
   wallet registers each one with `RecordRegistry.registerVersion` (FR-08); after each confirmation the
   gateway's registration check confirms owner and digest
+- **Register pending records (N)**, next to Import records while the gateway reports pending versions:
+  continues a registration that was stopped (rejected in MetaMask, dialog closed, browser closed)
+  without importing again. It reuses the import dialog's step, one MetaMask confirmation per version,
+  and asks the gateway first, so a version already on the chain is never sent twice (UC-03 exception
+  flow: an unsigned version stays unconfirmed until the patient signs it)
 - **Correct** a registered version (S11, FR-15): stored as a new version linked by
   `replacesVersionId`; the earlier version is unchanged and existing permissions do not include it
 - Distinct states: unavailable (gateway or a dependency down), signed out, empty, rejected
@@ -326,8 +331,8 @@ Two kinds of checks, both run from `frontend/`. `npm run build` also type-checks
 ```bash
 npm run build         # type check + production build
 npm run test:logic    # 75 logic tests (61 app rules + 14 gateway client), no chain or browser needed
-npm run test:gateway  # 47 checks against a REAL gateway (see below)
-npm run test:e2e      # 272 end-to-end checks on their own Anvil (port 8546, see prerequisites)
+npm run test:gateway  # 54 checks against a REAL gateway (see below)
+npm run test:e2e      # 273 end-to-end checks on their own Anvil (port 8546, see prerequisites)
 npm run test:chain    # 14 checks: the manual chain survives save, restart and crash, and its clock catches up (ports 8547/8548)
 ```
 

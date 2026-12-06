@@ -5,7 +5,7 @@ import { checkRegistration } from "../api/records";
 import { registerVersion } from "../chain/registry";
 import type { TxState } from "../chain/transactions";
 import type { Address, FhirResourceType, HealthRecord, HealthRecordVersion } from "../types/models";
-import { ImportRecords } from "../components/ImportRecords";
+import { ImportRecords, type PendingVersion } from "../components/ImportRecords";
 import { Modal } from "../components/Modal";
 import { TxProgress } from "../components/TxProgress";
 import { AccessDenied, EmptyState, Loading, ServiceUnavailable } from "../components/StatusMessage";
@@ -23,9 +23,10 @@ type LoadState =
   | { kind: "denied" }
   | { kind: "signed-out" };
 
-/** Open dialog: import a bundle, correct one version, or register one pending version. */
+/** Open dialog: import a bundle, correct one version, register one or all pending versions. */
 type Dialog =
   | { kind: "import" }
+  | { kind: "register-pending"; pending: PendingVersion[] }
   | { kind: "correct"; record: HealthRecord; version: HealthRecordVersion }
   | { kind: "register"; version: HealthRecordVersion };
 
@@ -148,10 +149,37 @@ export function PatientRecords({ patientAddress, signBlock, onGrantCreated }: Pa
   const reload = () => void fetchRecords(scenario);
   // Import and correction exist only with the gateway (VITE_USE_MOCK=false).
   const gateway = !USE_MOCK;
+  // Versions the gateway stores that the chain does not have yet, in list order. Registering them is
+  // the same step as after an import, so an interrupted registration continues without a new import.
+  const pending = useMemo<PendingVersion[]>(
+    () =>
+      records.flatMap((r) =>
+        r.versions
+          .filter((v) => v.registration === "pending")
+          .map((v) => ({
+            v: { versionId: v.versionId, ciphertextDigest: v.ciphertextDigest, replacesVersionId: v.replacesVersionId, resourceType: v.resourceType, sourceResource: r.title },
+            label: r.title,
+          })),
+      ),
+    [records],
+  );
   const importButton = gateway && (
-    <button type="button" className="btn" disabled={signBlock !== null} title={signBlock ?? undefined} onClick={() => setOpen({ kind: "import" })}>
-      Import records
-    </button>
+    <span className="records-buttons">
+      {pending.length > 0 && (
+        <button
+          type="button"
+          className="btn btn-outline"
+          disabled={signBlock !== null}
+          title={signBlock ?? undefined}
+          onClick={() => setOpen({ kind: "register-pending", pending })}
+        >
+          Register pending records ({pending.length})
+        </button>
+      )}
+      <button type="button" className="btn" disabled={signBlock !== null} title={signBlock ?? undefined} onClick={() => setOpen({ kind: "import" })}>
+        Import records
+      </button>
+    </span>
   );
 
   return (
@@ -298,6 +326,19 @@ export function PatientRecords({ patientAddress, signBlock, onGrantCreated }: Pa
 
       {open?.kind === "import" && (
         <ImportRecords owner={patientAddress} signBlock={signBlock} onClose={() => setOpen(null)} onChanged={reload} />
+      )}
+      {open?.kind === "register-pending" && (
+        <ImportRecords
+          owner={patientAddress}
+          signBlock={signBlock}
+          resume={open.pending}
+          onClose={() => {
+            // Reload once more on close: the count must come from the gateway's latest state.
+            setOpen(null);
+            reload();
+          }}
+          onChanged={reload}
+        />
       )}
       {open?.kind === "correct" && (
         <ImportRecords

@@ -23,6 +23,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { Interface } from "ethers";
 
 const env = process.env;
 const APP_URL = env.APP_URL ?? "http://localhost:5175";
@@ -303,16 +304,52 @@ async function main() {
     const pendingNow = afterImport.body.flatMap((r) => r.versions).filter((v) => v.registration === "pending");
     check("the gateway lists the new versions as pending, without clinical fields", pendingNow.length >= clinicalCount && pendingNow.every((v) => !v.summary && v.recordedAt === null));
 
-    // register all with the wallet (FR-08)
-    const sends0 = await ev("window.__wallet.log.filter(m => m === 'eth_sendTransaction').length");
+    // register with the wallet (FR-08): the person stops after 5 confirmations, then continues later
+    // from My records without importing again; a version registered meanwhile elsewhere is not sent twice.
+    const chainNonce = async () => parseInt(await rpc("eth_getTransactionCount", [PATIENT, "latest"]), 16);
+    const nonce0 = await chainNonce();
+    await ev("window.__wallet.rejectAfter = 5");
     await click(".modal .btn", "on chain with MetaMask");
-    await waitFor(`(document.querySelector('.modal')?.innerText.match(/gateway check matches/g) || []).length === ${clinicalCount}`, 120000);
+    await waitFor("/Not registered/.test(document.querySelector('.modal')?.innerText || '') && !/Registering…/.test(document.querySelector('.modal')?.innerText || '')", 60000);
+    const partText = await modalText();
+    check("stopping half-way leaves the confirmed versions registered and the rest pending", (partText.match(/gateway check matches/g) || []).length === 5 && (await chainNonce()) - nonce0 === 5 && /Register \d+ on chain with MetaMask/.test(partText), `${(await chainNonce()) - nonce0} sent`);
+    await click(".modal .btn", "Register later");
+    const stillPending = (await api("/api/records", { token: pat.token })).body.flatMap((r) => r.versions).filter((v) => v.registration === "pending");
+    const resumeLabel = `Register pending records (${stillPending.length})`;
+    await waitFor(`[...document.querySelectorAll('.records-actions .btn')].some(b => b.textContent === ${JSON.stringify(resumeLabel)})`, 15000);
+    check("My records offers to continue: 'Register pending records (N)' next to Import records", stillPending.length === clinicalCount - 5 && (await ev(`[...document.querySelectorAll('.records-actions .btn')].map(b => b.textContent).join("|")`)) === `${resumeLabel}|Import records`, resumeLabel);
+
+    for (const w of [390, 768]) {
+      await send("Emulation.setDeviceMetricsOverride", { width: w, height: 860, deviceScaleFactor: 1, mobile: w < 700 });
+      await sleep(400);
+      const fit = await ev("(()=>{const b=[...document.querySelectorAll('.records-actions .btn')].map(x=>x.getBoundingClientRect());return b.length===2&&b.every(r=>r.left>=0&&r.right<=window.innerWidth)})()");
+      check(`${w}px: both record actions fit the screen, without horizontal overflow`, fit === true && (await overflow()) <= 0, `overflow ${await overflow()}px`);
+      await shot(`3a-register-pending-${w}`);
+    }
+    await send("Emulation.clearDeviceMetricsOverride");
+    await sleep(300);
+
+    // Meanwhile one pending version is registered outside this page (another tab): it must be skipped.
+    const elsewhere = stillPending[0];
+    const registry = new Interface(["function registerVersion(bytes32,bytes32,bytes32)"]);
+    await rpc("eth_sendTransaction", [{ from: PATIENT, to: "0x5FbDB2315678afecb367f032d93F642f64180aa3", data: registry.encodeFunctionData("registerVersion", [elsewhere.versionId, elsewhere.ciphertextDigest, elsewhere.replacesVersionId ?? "0x" + "0".repeat(64)]) }]);
+    await click(".records-actions .btn", "Register pending records");
+    await waitFor("/Register pending records/.test(document.querySelector('.modal h3')?.textContent || '')");
+    const resumeText = await modalText();
+    check("the continue dialog lists exactly the pending versions, without a new import", (resumeText.match(/Pending registration/g) || []).length === stillPending.length && !(await ev("!!document.querySelector('#import-text')")), `${(resumeText.match(/Pending registration/g) || []).length} listed`);
+    const nonce1 = await chainNonce();
+    await click(".modal .btn", "on chain with MetaMask");
+    await waitFor(`(document.querySelector('.modal')?.innerText.match(/gateway check matches/g) || []).length === ${stillPending.length}`, 120000);
     const regText = await modalText();
-    const sends = (await ev("window.__wallet.log.filter(m => m === 'eth_sendTransaction').length")) - sends0;
     await shot("3-import-registered");
-    check(`each version is registered by the patient's wallet (${clinicalCount} transactions)`, sends === clinicalCount, `${sends} sent`);
-    check("after each confirmation the gateway confirms owner and digest match", (regText.match(/gateway check matches/g) || []).length === clinicalCount);
+    check(`each remaining version is registered once by the wallet; the one registered elsewhere is skipped (${stillPending.length - 1} transactions)`, (await chainNonce()) - nonce1 === stillPending.length - 1, `${(await chainNonce()) - nonce1} sent`);
+    check(`in total each of the ${clinicalCount} versions was registered exactly once`, (await chainNonce()) - nonce0 === clinicalCount);
+    check("after each confirmation the gateway confirms owner and digest match", (regText.match(/gateway check matches/g) || []).length === stillPending.length);
     await click(".modal .btn", "Close");
+    await waitFor("(() => { const b = [...document.querySelectorAll('.records-actions .btn')].map(x => x.textContent); return b.includes('Import records') && !b.some(t => /Register pending records/.test(t)); })()", 30000);
+    const leftAfter = (await api("/api/records", { token: pat.token })).body.flatMap((r) => r.versions).filter((v) => v.registration !== "registered");
+    const buttonsAfter = await ev("[...document.querySelectorAll('.records-actions .btn')].map(b => b.textContent).join('|')");
+    check("with nothing pending the continue button is gone", buttonsAfter === "Import records", `${buttonsAfter} · gateway not registered: ${JSON.stringify(leftAfter.map((v) => [v.versionId.slice(0, 10), v.registration]))}`);
 
     const afterReg = await api("/api/records", { token: pat.token });
     const all = afterReg.body.flatMap((r) => r.versions);

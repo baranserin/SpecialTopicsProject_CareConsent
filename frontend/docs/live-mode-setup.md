@@ -120,4 +120,4 @@ npm run test:gateway     # defaults: gateway 8081, chain 8549, app 5175; refuses
 variables above take precedence. The default origin (5173) must stay in the allowed list, or the
 gateway refuses to start.
 
-Expected: `47/47 checks passed`.
+Expected: `54/54 checks passed`.
