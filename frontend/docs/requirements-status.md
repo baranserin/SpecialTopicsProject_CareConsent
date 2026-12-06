@@ -10,7 +10,7 @@ checked against `origin/main` `7cd565e` (no conflicts).
 module · ⛔ cannot start before another module provides an endpoint or contract function ·
 — not a frontend requirement (shown for completeness). There is no ❌ row: no frontend-only work is left.
 
-Evidence: **L** = `npm run test:logic` (75), **E** = `npm run test:e2e` (273, synthetic setup on
+Evidence: **L** = `npm run test:logic` (76), **E** = `npm run test:e2e` (273, synthetic setup on
 Anvil 8546), **G** = `npm run test:gateway` (62, real gateway + IPFS + Anvil 8549).
 
 ## Functional requirements
@@ -18,7 +18,7 @@ Anvil 8546), **G** = `npm run test:gateway` (62, real gateway + IPFS + Anvil 854
 | ID | Requirement (short) | Status | Frontend evidence / what is missing | Depends on |
 |---|---|---|---|---|
 | FR-01 | Separate Patient, Clinician, Researcher roles | ✅ | Role from the gateway decides the workspace; role routes and redirects (E, G) | — |
-| FR-02 | Short-lived wallet challenge bound to session and chain | ✅ | Gateway challenge/verify; browser signs only for its own site/account/chain; logout on change (L, G A01–A08) | — |
+| FR-02 | Short-lived wallet challenge bound to session and chain | ✅ | Gateway challenge/verify; browser signs only for its own site/account/chain; logout on change (L, G A01–A08). A gateway without the sign-in API (main before `gateway_api`) is named as such and nothing is signed; real rejections keep their own wording (L) | — |
 | FR-03 | Import FHIR Condition, MedicationStatement, AllergyIntolerance, Observation | ✅ | Import screen (file or paste) → `POST /api/records/import` (G: P01, 25 resources) | gateway ✅ |
 | FR-04 | Reject invalid records with specific errors before registration | ✅ | Rule + field list, nothing stored (G: N01 → R02 · Condition.subject; p02 refused) | gateway ✅ |
 | FR-05 | Traceable RDF with source and version | ✅ | Each version shows its source resource, opaque version id and predecessor; the RDF itself stays in the gateway | gateway ✅ |

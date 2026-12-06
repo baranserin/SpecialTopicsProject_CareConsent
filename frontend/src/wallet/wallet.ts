@@ -312,8 +312,23 @@ function gatewaySignInError(e: unknown): WalletError {
   if (e instanceof AccessDeniedError) return new WalletError("This wallet has no CareConsent role on the gateway, so it cannot sign in.");
   if (e instanceof GatewayAuthError) return new WalletError("The gateway did not accept this sign-in (expired, already used or signed by another account). Please try again.");
   if (e instanceof ValidationError) return new WalletError("The gateway refused this sign-in request. Check the network (Anvil, chain 31337) and try again.");
-  if (e instanceof ServiceUnavailableError) return new WalletError("The gateway is not reachable, so you cannot sign in. Check that it is running, then try again.");
+  // An unexpected status means the gateway answered but failed; no status (or 503) means it could not be reached.
+  if (e instanceof ServiceUnavailableError && e.status === undefined) return new WalletError("The gateway is not reachable, so you cannot sign in. Check that it is running, then try again.");
   return new WalletError("The gateway could not complete the sign-in. Please try again.");
+}
+
+/**
+ * Text for a failed challenge request. The challenge is public on a gateway that offers wallet
+ * sign-in, so a 401 there (its security filter refusing an unknown path), 404 or 405 means this
+ * gateway has no sign-in API yet (for example main's backend before gateway_api). Nothing was signed.
+ * A real rejection (expired or reused challenge, another signer, no role) comes from /verify and keeps
+ * its own wording; an unreachable gateway stays "not reachable".
+ */
+function challengeError(e: unknown): WalletError {
+  const missing =
+    e instanceof GatewayAuthError || (e instanceof ServiceUnavailableError && (e.status === 404 || e.status === 405));
+  if (missing) return new WalletError("This gateway does not offer wallet sign-in yet, so you cannot sign in here. Nothing was signed.");
+  return gatewaySignInError(e);
 }
 
 /**
@@ -334,7 +349,7 @@ export function createGatewayChallengeService(): ChallengeService {
           body: { address, chainId: Number(chainId) },
         });
       } catch (e) {
-        throw gatewaySignInError(e);
+        throw challengeError(e);
       }
       const host = window.location.host;
       const ok =

@@ -287,6 +287,36 @@ test("gateway sign-in failures get their own fixed wording", async () => {
   await assert.rejects(svc.verify(c, "0xsig"), /does not match/, "an unknown role is refused");
 });
 
+test("a gateway without the sign-in API is named as such; real sign-in failures keep their own wording", async () => {
+  // The challenge is public on a gateway that offers wallet sign-in, so 401 there (its security filter
+  // refusing an unknown path, as main's backend does before gateway_api), 404 or 405 mean "not offered".
+  for (const status of [401, 404, 405]) {
+    const svc = wallet.createGatewayChallengeService();
+    reply = () => ({ status, body: { message: "server detail" } });
+    const e = await svc.requestChallenge(PATIENT, 31337n).catch((x) => x);
+    assert.match(e.message, /does not offer wallet sign-in/, `challenge ${status}`);
+    assert.doesNotMatch(e.message, /did not accept|expired|already used/, `challenge ${status} is not called a rejected sign-in`);
+  }
+  // Other challenge failures stay what they are.
+  for (const [status, re] of [[422, /refused this sign-in request/], [503, /not reachable/], [500, /could not complete the sign-in/]]) {
+    const svc = wallet.createGatewayChallengeService();
+    reply = () => ({ status, body: {} });
+    await assert.rejects(svc.requestChallenge(PATIENT, 31337n), re, `challenge ${status}`);
+  }
+  const offline = wallet.createGatewayChallengeService();
+  reply = () => "network";
+  await assert.rejects(offline.requestChallenge(PATIENT, 31337n), /not reachable/, "no gateway at all is unreachable, not missing sign-in");
+  // A real rejection comes from /verify after a valid challenge: still "did not accept".
+  for (const status of [401, 404]) {
+    const svc = wallet.createGatewayChallengeService();
+    reply = () => ({ status: 200, body: challenge() });
+    const c = await svc.requestChallenge(PATIENT, 31337n);
+    reply = () => ({ status, body: {} });
+    const e = await svc.verify(c, "0xsig").catch((x) => x);
+    assert.doesNotMatch(e.message, /does not offer wallet sign-in/, `verify ${status} after a valid challenge is not "not offered"`);
+  }
+});
+
 test("logout tells the gateway and forgets the token", async () => {
   const svc = wallet.createGatewayChallengeService();
   reply = () => ({ status: 200, body: challenge() });

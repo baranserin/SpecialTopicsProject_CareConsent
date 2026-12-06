@@ -20,7 +20,11 @@ const REQUEST_TIMEOUT_MS = 20_000;
 
 /** A dependency (gateway, IPFS, key service, database, chain) cannot answer. Not the same as "empty". */
 export class ServiceUnavailableError extends Error {
-  constructor(message = "The record service is unavailable.") {
+  constructor(
+    message = "The record service is unavailable.",
+    /** The HTTP status when the gateway answered with an unexpected one (e.g. 404); none when it was not reachable. */
+    public readonly status?: number,
+  ) {
     super(message);
     this.name = "ServiceUnavailableError";
   }
@@ -181,6 +185,6 @@ export async function gatewayFetch<T>(path: string, opts: GatewayRequest = {}): 
     case 503:
       throw new ServiceUnavailableError("A service the gateway depends on is unavailable. Nothing was stored or released. Try again later.");
     default:
-      throw new ServiceUnavailableError("The gateway could not complete the request. Try again later.");
+      throw new ServiceUnavailableError("The gateway could not complete the request. Try again later.", res.status);
   }
 }
