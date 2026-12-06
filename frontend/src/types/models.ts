@@ -114,7 +114,20 @@ export interface HealthRecordVersion extends RecordVersionOnChain {
   summary: string;
   /** Synthetic source provider label. */
   source: string;
+  /**
+   * Gateway records only: whether the chain registration matches the gateway's manifest.
+   * Only `registered` versions carry clinical fields and can be shared. Absent for synthetic data.
+   */
+  registration?: RegistrationState;
 }
+
+/**
+ * - `registered`: on chain under this wallet with the same digest
+ * - `pending`: stored by the gateway, not registered on chain yet (never released)
+ * - `mismatch`: registered with another owner or digest
+ * - `integrity-failure`: the stored bytes failed verification
+ */
+export type RegistrationState = "registered" | "pending" | "mismatch" | "integrity-failure";
 
 /** A logical record: the chain of versions of one FHIR resource, oldest first. */
 export interface HealthRecord {
@@ -143,9 +156,13 @@ export function versionLifecycle(
   return replaced ? "superseded" : "current";
 }
 
-/** Retired versions cannot be added to a new grant scope. */
+/**
+ * Retired versions cannot be added to a new grant scope, and neither can a gateway version that is
+ * not registered on chain with a matching digest (the gateway would never release it).
+ */
 export function isSelectable(version: HealthRecordVersion): boolean {
-  return !version.retired;
+  if (version.retired) return false;
+  return version.registration === undefined || version.registration === "registered";
 }
 
 // ---------------------------------------------------------------------------

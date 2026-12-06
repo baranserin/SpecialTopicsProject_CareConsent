@@ -21,6 +21,7 @@ export function RecordList({ records, activeKey, selectedCountByRecord, onOpen }
             <button
               type="button"
               className={`record-item${active ? " is-active" : ""}`}
+              data-record-key={record.recordKey}
               aria-current={active ? "true" : undefined}
               onClick={() => onOpen(record.recordKey)}
             >
@@ -32,7 +33,7 @@ export function RecordList({ records, activeKey, selectedCountByRecord, onOpen }
               </span>
               <span className="record-title">{record.title}</span>
               <span className="record-meta">
-                {record.versions.length} versions · latest {formatDate(latest.recordedAt)}
+                {record.versions.length} {record.versions.length === 1 ? "version" : "versions"} · latest {formatDate(latest.recordedAt)}
               </span>
               {selected > 0 && (
                 <span className="badge badge-selected">{selected} selected</span>
