@@ -43,7 +43,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 
 ### Work log
 
-41 entries; chain intact; head fingerprint 32267a3a5415b8ed37ad55fcab62d40f573f8562c358019fbbbb42f596bc2b30.
+44 entries; chain intact; head fingerprint 1e1a8c4de7a37554c99177534413bdadfaeffba31497c8d154e54d36929eb868.
 
 | No. | Time (UTC) | Member | Process | Hours | What | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -88,6 +88,9 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 | 39 | 2026-12-06 13:08 | Enes Malik Çolak | Verification | 0.75 | Reconciled six acceptance documents with upstream component changes, reviewed cross-module consistency, clarified registry integrity and settlement boundaries, and executed all six Mode A verification checks successfully. Preserved 126 protected RTM rows, permanent fixtures and historical evidence. Completed documentation PR #14; human peer review and integrated acceptance remain pending. Hours estimated from active work on 6 December 2026. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/14 |
 | 40 | 2026-12-06 13:09 | Enes Malik Çolak | Architecture definition | 1 | Prepared an academic related-work review comparing MedRec, FHIRChain, ConsentChain and recent dynamic-consent literature. Documented blockchain suitability, conventional database alternatives, hybrid architecture, smart contract responsibilities and trust assumptions. Linked architectural decisions to project requirements and acceptance objectives without claiming production decentralization or empirical superiority. Hours estimated from active work on 6 December 2026. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/9e2d3357acff69dad6ad750137e829df95a64cd3 |
 | 41 | 2026-12-06 13:10 | Enes Malik Çolak | System/software requirements definition | 0.5 | Prepared the ethics and privacy assessment covering GDPR, amended Turkish KVKK provisions, final EDPB blockchain guidelines and research ethics. Distinguished technical consent from legal consent, assessed metadata and erasure risks, documented 14 preliminary privacy risks and mapped relevant safeguards to project requirements and acceptance cases. Preserved the synthetic-data boundary without claiming legal compliance. Hours estimated from active work on 6 December 2026. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/0e161b5b9f55fba0c017beda79a87c1a7a58ce80 |
+| 42 | 2026-12-06 20:07 | Elif Naz Akdora | Integration | 2.5 | Connected the frontend to the gateway API: wallet sign-in through the gateway, patient records with their on-chain registration status, and FHIR import with field-level validation errors. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/d6df1883a07a5b7b40c5eb02d3b402f981cb8a8f |
+| 43 | 2026-12-06 20:08 | Elif Naz Akdora | Implementation | 2 | Added wallet registration for imported record versions and a resumable "Register pending records" action, with one MetaMask confirmation per version and already registered versions skipped. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/0397246927d59bfbf5e1ef89c168709a0f075b62 |
+| 44 | 2026-12-06 20:11 | Elif Naz Akdora | Verification | 3 | Verified the live MetaMask and gateway integration, including 26 record versions, correction, access permissions, research refund and restart persistence. Fixed nonce, chain-clock and gateway status issues. Completed regression testing with 76 logic, 273 E2E, 62 gateway and 14 chain checks. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/16 |
 
 ## 1. Mission
 

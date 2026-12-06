@@ -4,7 +4,7 @@
  "stage": "proposal",
  "stageLabel": "Proposal",
  "stageFills": "The plan: who the system is for, what it will do, how it will be built and checked, and who does what. Nothing is implemented yet: the Delivery and evidence part stays empty.",
- "saved": "2026-12-06T13:11:55.534Z",
+ "saved": "2026-12-06T20:14:23.707Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -733,6 +733,48 @@
     "ref": "",
     "prev": "0d10b64e5a918d44d7780646ee4ded22af6b26bff19f7331896009841dcbc8fa",
     "hash": "32267a3a5415b8ed37ad55fcab62d40f573f8562c358019fbbbb42f596bc2b30"
+   },
+   {
+    "seq": 42,
+    "ts": "2026-12-06T20:07:09.119Z",
+    "member": "Elif Naz Akdora",
+    "process": "P08",
+    "story": "S2",
+    "hours": 2.5,
+    "description": "Connected the frontend to the gateway API: wallet sign-in through the gateway, patient records with their on-chain registration status, and FHIR import with field-level validation errors.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/d6df1883a07a5b7b40c5eb02d3b402f981cb8a8f",
+    "kind": "work",
+    "ref": "",
+    "prev": "32267a3a5415b8ed37ad55fcab62d40f573f8562c358019fbbbb42f596bc2b30",
+    "hash": "06314e9bdaa3b5fd06ceee9c6d09720d85c136c9e717701047ff23bbc0eb7ec4"
+   },
+   {
+    "seq": 43,
+    "ts": "2026-12-06T20:08:13.175Z",
+    "member": "Elif Naz Akdora",
+    "process": "P07",
+    "story": "S1",
+    "hours": 2,
+    "description": "Added wallet registration for imported record versions and a resumable \"Register pending records\" action, with one MetaMask confirmation per version and already registered versions skipped.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/0397246927d59bfbf5e1ef89c168709a0f075b62",
+    "kind": "work",
+    "ref": "",
+    "prev": "06314e9bdaa3b5fd06ceee9c6d09720d85c136c9e717701047ff23bbc0eb7ec4",
+    "hash": "985b0b986bfe12feb357021a028b1df879143890a4e77cdf93daed91f4f1a460"
+   },
+   {
+    "seq": 44,
+    "ts": "2026-12-06T20:11:38.165Z",
+    "member": "Elif Naz Akdora",
+    "process": "P09",
+    "story": "S11",
+    "hours": 3,
+    "description": "Verified the live MetaMask and gateway integration, including 26 record versions, correction, access permissions, research refund and restart persistence. Fixed nonce, chain-clock and gateway status issues. Completed regression testing with 76 logic, 273 E2E, 62 gateway and 14 chain checks.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/16",
+    "kind": "work",
+    "ref": "",
+    "prev": "985b0b986bfe12feb357021a028b1df879143890a4e77cdf93daed91f4f1a460",
+    "hash": "1e1a8c4de7a37554c99177534413bdadfaeffba31497c8d154e54d36929eb868"
    }
   ],
   "customers": [],
