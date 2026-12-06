@@ -205,9 +205,13 @@ Notes:
     saved in `frontend/.anvil/`, written every 5 seconds). A restart, a closed terminal or a crash
     continues from the same block, nonces and grants. To move an Anvil that is already running onto
     this, run `npm run chain:save` (it only reads the chain), stop that Anvil, then `npm run chain:manual`.
-  - **Fix it once:** in MetaMask first select the affected account and the local network, then
+  - **Fix it once:** open MetaMask itself, select the affected account and, in MetaMask's **own**
+    network menu, the local network (chain 31337). MetaMask can connect a site to a different network
+    than the one the wallet shows, and the reset applies only to the selected account and the wallet's
+    selected network (MetaMask 13.59: "Only the current account and network will be affected"). Then
     Settings › Developer tools › **Delete activity and nonce data** (older versions: Settings ›
-    Advanced › Clear activity tab data), close and reopen the browser. If the next transaction still shows a high nonce, remove the
+    Advanced › Clear activity tab data), close and reopen the browser. Retrying before that only
+    queues another transaction with an even higher number. If the next transaction still shows a high nonce, remove the
     local network in MetaMask (network menu › the network › Delete), add it again (RPC
     `http://127.0.0.1:8545`, chain ID `31337`, symbol ETH) and repeat the deletion for each account.
   - Whoever runs Anvil drops a queued transaction with
@@ -343,7 +347,8 @@ logout.
 
 **Gateway integration checks** (`tests/gateway/run.mjs`, `npm run test:gateway`) run against a real
 gateway, its IPFS nodes and an Anvil test chain that must already be running (default gateway
-`http://localhost:8080`, chain `http://127.0.0.1:8549`; 8545 is refused). The script starts its own
+`http://localhost:8081` with an in-memory database, chain `http://127.0.0.1:8549`; the manual
+gateway on 8080 and the manual chain on 8545 are refused). The script starts its own
 live-mode dev server on `http://localhost:5175` and a headless browser with the test wallet, and stops
 both by their own process ids. It checks: the TC-AUTH-002 variants A01, A04, A06, A07 and A08, no
 session for a wallet without a role, CORS for another origin, clinician and researcher refused the

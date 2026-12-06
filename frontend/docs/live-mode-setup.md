@@ -4,7 +4,18 @@ For a second team member to repeat the live sign-in, import, registration and co
 (NFR-19), and to run `npm run test:gateway`. Tested on Windows 11 on 2026-12-06 with the gateway at
 `origin/gateway_api` `c9938a0`. Everything uses synthetic data and Anvil's public development accounts.
 
-Your MetaMask chain on `127.0.0.1:8545` is not used here: this setup runs its own chain on **8549**.
+Two separate setups, following `docs/demo-script.md` (8545 for the persistent manual chain, 5173 for
+Vite, other ports for automated runs). Both use chain ID **31337**, as the demo script and the
+acceptance plan require.
+
+| | Manual (MetaMask, kept across restarts) | Automated gateway checks (throwaway) |
+|---|---|---|
+| Chain | `127.0.0.1:8545`, `npm run chain:manual` (state in `frontend/.anvil/`) | `127.0.0.1:8549`, plain `anvil` |
+| Gateway | `localhost:8080`, H2 **file** database + KEK file kept outside the repository | `localhost:8081`, in-memory database |
+| Frontend | `localhost:5173`, live mode | `localhost:5175`, started by the test |
+
+Never point the same MetaMask network at two chains: MetaMask numbers transactions per chain ID
+(see "Nonces" below).
 
 ## 1. Tools (portable, nothing installed system-wide)
 
@@ -38,53 +49,71 @@ $env:IPFS_BIN     = 'C:\projeler\tools\kubo\ipfs.exe'
 
 Stop them later with `.\scripts\ipfs\private-ipfs.ps1 stop`.
 
-## 4. Test chain and contracts (bash, from the gateway folder)
+## 4. Manual chain (from `frontend/`)
 
 ```bash
-anvil --port 8549 --chain-id 31337            # separate terminal
-CC_CHAIN_RPC_URL=http://127.0.0.1:8549 bash scripts/chain/deploy-local.sh
+npm run chain:manual      # Anvil on 8545 with its state in frontend/.anvil/; deploys only on a new chain
 ```
 
-The script writes the chain settings to `backend/.env` (git-ignored).
+Back up `frontend/.anvil/manual-chain.json` before experiments. To stop it safely, run
+`npm run chain:save` (reads only) and then stop that Anvil. Do not reset or roll it back.
 
-## 5. Gateway (bash, from `backend/` of the gateway folder)
+## 5. Manual gateway (bash, from `backend/` of the gateway folder)
 
 ```bash
-JAVA_HOME="C:/projeler/tools/jdk-21.0.13.1+2" ./mvnw -q -DskipTests package
-CC_DB_URL="jdbc:h2:mem:cc;DB_CLOSE_DELAY=-1" \
-CC_KEK_PATH="C:/projeler/tools/integration/dev.kek" \
-CC_CORS_ALLOWED_ORIGINS="http://localhost:5173,http://localhost:5175" \
-"C:/projeler/tools/jdk-21.0.13.1+2/bin/java" -Duser.language=en -Duser.country=US \
-  -jar target/gateway-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev
+JAVA_HOME="C:/projeler/tools/jdk-21.0.13.1+2" ./mvnw -q -DskipTests package     # once
+CC_CHAIN_RPC_URL="http://127.0.0.1:8545" CC_CHAIN_ID=31337 CC_DB_URL="jdbc:h2:file:C:/projeler/tools/manual-env/careconsent;AUTO_SERVER=FALSE" CC_KEK_PATH="C:/projeler/tools/manual-env/dev.kek" CC_CORS_ALLOWED_ORIGINS="http://localhost:5173" "C:/projeler/tools/jdk-21.0.13.1+2/bin/java" -Duser.language=en -Duser.country=US   -jar target/gateway-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev
 ```
 
+- The database and the KEK file live outside the repository and survive restarts. **Never delete the
+  KEK**: it wraps every stored version's key, so without it the stored records cannot be read.
+- `scripts/chain/deploy-local.sh --check` with `CC_CHAIN_RPC_URL=http://127.0.0.1:8545` confirms the
+  contracts and the gateway allowlisting without sending a transaction. The variables above override
+  `backend/.env`.
 - `-Duser.language=en` is needed on a computer with a Turkish locale until the gateway uses
   `toLowerCase(Locale.ROOT)` (see `gateway-requests.md`); otherwise My records shows "unavailable".
-- The in-memory database forgets stored records when the gateway stops. The chain keeps its
-  registrations, so start a fresh chain when you restart the gateway, or import again.
 - Check: `curl http://localhost:8080/api/health` → `{"status":"UP"}`.
 
-## 6. Frontend
+## 6. Frontend (manual)
 
 ```bash
 cd frontend
-# .env.local
-#   VITE_USE_MOCK=false
-#   VITE_GATEWAY_URL=http://localhost:8080
-#   VITE_RPC_URL=http://127.0.0.1:8549
-npm run dev
+VITE_USE_MOCK=false VITE_GATEWAY_URL=http://localhost:8080 VITE_RPC_URL=http://127.0.0.1:8545   npx vite --port 5173 --strictPort
 ```
 
-In MetaMask, add the network `http://127.0.0.1:8549` (chain 31337) and import Anvil account #2
-(patient P01) for this test network only. Sign in as Patient, open **My records → Import records** and
-choose `semantic/fixtures/valid/p01.fhir.json`. Then register the versions with MetaMask. To see a
-rejection, try `semantic/fixtures/invalid/N01.json`.
+MetaMask: the local network `http://127.0.0.1:8545`, chain ID `31337`, with Anvil accounts #2
+(patient P01), #3 (clinician) and #4 (researcher). Sign in as Patient, open **My records → Import
+records** and choose `semantic/fixtures/valid/p01.fhir.json`, then register the versions with MetaMask.
+To see a rejection, try `semantic/fixtures/invalid/N01.json`.
 
-## 7. Automated checks
+### Nonces
+
+MetaMask (13.59) numbers a transaction as the higher of the chain's next number and the end of the run
+of its own *unconfirmed* transactions for that account and chain ID. A transaction that never reaches
+a block (a stopped or different chain with the same chain ID, or one dropped from the node) stays
+unconfirmed in MetaMask, so every later transaction is numbered too high and the node queues it. The
+app then says "MetaMask numbered this transaction X, but the chain expects number Y".
+
+Fix it once, without touching the chain: open MetaMask itself, select the affected account and, in
+MetaMask's **own** network menu, the local network (the reset applies only to the selected account
+and the wallet's selected network, which can differ from the network a site is connected to), then
+Settings › Developer tools › **Delete activity and nonce data**, close and reopen the browser. Whoever
+runs Anvil drops the queued transaction with `cast rpc anvil_dropTransaction <hash>`. Retrying before
+the reset only queues another transaction.
+
+## 7. Automated gateway checks (separate gateway on 8081)
 
 ```bash
-cd frontend
-npm run test:gateway     # needs steps 3–5 running; starts its own app on :5175 and a headless browser
+anvil --port 8549 --chain-id 31337                                   # separate terminal
+CC_CHAIN_RPC_URL=http://127.0.0.1:8549 bash scripts/chain/deploy-local.sh   # from the gateway folder
+# from backend/ of the gateway folder, separate terminal:
+SERVER_PORT=8081 CC_CHAIN_RPC_URL="http://127.0.0.1:8549" CC_DB_URL="jdbc:h2:mem:cc-test;DB_CLOSE_DELAY=-1" CC_KEK_PATH="C:/projeler/tools/integration/dev.kek" CC_CORS_ALLOWED_ORIGINS="http://localhost:5173,http://localhost:5175" "C:/projeler/tools/jdk-21.0.13.1+2/bin/java" -Duser.language=en -Duser.country=US   -jar target/gateway-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev
+# then, from frontend/:
+npm run test:gateway     # defaults: gateway 8081, chain 8549, app 5175; refuses 8080 and 8545
 ```
+
+`deploy-local.sh` rewrites `backend/.env` for 8549; the manual gateway is unaffected because its
+variables above take precedence. The default origin (5173) must stay in the allowed list, or the
+gateway refuses to start.
 
 Expected: `47/47 checks passed`.

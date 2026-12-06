@@ -2,8 +2,9 @@
  * Integration checks against a REAL CareConsent gateway (backend/, docs/backend-api.md).
  *
  * What must already run (nothing here starts or stops them):
- *   - the gateway (dev profile) on GATEWAY_URL (default http://localhost:8080), with
- *     CC_CORS_ALLOWED_ORIGINS including APP_URL's origin, pointed at the chain below
+ *   - a test gateway (dev profile, in-memory database) on GATEWAY_URL (default http://localhost:8081),
+ *     with CC_CORS_ALLOWED_ORIGINS including APP_URL's origin, pointed at the chain below.
+ *     8080 is refused: that is the manual gateway, whose database must not receive test imports.
  *   - its two private IPFS nodes
  *   - an Anvil chain on RPC_URL (default http://127.0.0.1:8549) with the contracts deployed.
  *     8545, the chain MetaMask uses by hand, is refused.
@@ -27,7 +28,7 @@ const env = process.env;
 const APP_URL = env.APP_URL ?? "http://localhost:5175";
 const APP_PORT = new URL(APP_URL).port;
 const ORIGIN = new URL(APP_URL).origin;
-const GATEWAY_URL = (env.GATEWAY_URL ?? "http://localhost:8080").replace(/\/+$/, "");
+const GATEWAY_URL = (env.GATEWAY_URL ?? "http://localhost:8081").replace(/\/+$/, "");
 const RPC_URL = env.RPC_URL ?? "http://127.0.0.1:8549";
 const PORT = Number(env.DEBUG_PORT ?? 9337);
 /** Optional folder for screenshots of the new screens (desktop, tablet, phone). */
@@ -89,6 +90,7 @@ async function apiSignIn(address) {
 async function preflight() {
   const problems = [];
   if (new URL(RPC_URL).port === "8545") problems.push("refusing 127.0.0.1:8545: that is the chain MetaMask uses by hand. Use a separate test chain (default 8549).");
+  if (new URL(GATEWAY_URL).port === "8080") problems.push("refusing localhost:8080: that is the manual gateway with the persistent database. Use a separate test gateway (default 8081).");
   try {
     if (parseInt(await rpc("eth_chainId"), 16) !== 31337) problems.push(`${RPC_URL} is not chain 31337`);
     else if ((await rpc("eth_getCode", ["0x5FbDB2315678afecb367f032d93F642f64180aa3", "latest"])) === "0x") problems.push(`no RecordRegistry on ${RPC_URL}: deploy the contracts first`);
@@ -249,7 +251,10 @@ async function main() {
     await waitFor("!!document.querySelector('.ov-records')", 15000);
     await waitFor("!/Reading your records/.test(document.querySelector('.ov-records')?.innerText || 'Reading your records')", 30000);
     const ovRecords = await text(".ov-records");
-    check("Overview counts the patient's gateway records, not synthetic ones", /Gateway/.test(ovRecords) && !/Synthetic|synthetic/.test(ovRecords), ovRecords.replace(/\s+/g, " ").slice(0, 70));
+    // The empty state may say "Import a synthetic FHIR bundle"; what must not appear is synthetic data.
+    const ovDemo = await ev("!!document.querySelector('.ov-records .source-demo')");
+    check("Overview counts the patient's gateway records, not synthetic ones",
+      /Gateway/.test(ovRecords) && !ovDemo && !/These records are synthetic/.test(ovRecords), ovRecords.replace(/\s+/g, " ").slice(0, 70));
     await nav("Requests");
     await waitFor("/does not offer treatment access requests yet/.test(document.querySelector('main')?.innerText || '')");
     const reqText = await text("main");
