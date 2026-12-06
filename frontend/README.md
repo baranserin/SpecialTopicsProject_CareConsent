@@ -6,6 +6,12 @@ Patient dashboard and access history (React + TypeScript + MetaMask).
 
 ## Current status
 
+**Live gateway mode** (`VITE_USE_MOCK=false`, gateway branch `gateway_api`): sign-in, the patient's
+records, FHIR import, correction and on-chain registration go through the real gateway. See
+[Live mode with the gateway](#live-mode-with-the-gateway). Requirement-by-requirement status:
+[docs/requirements-status.md](docs/requirements-status.md); endpoints still needed from other
+modules: [docs/gateway-requests.md](docs/gateway-requests.md).
+
 Patient pages (all of them work in the synthetic demo; the chain-backed parts need MetaMask + Anvil):
 
 - **Overview**: summary cards read from the chain, recent activity, sharing status and permissions ending soon
@@ -56,9 +62,28 @@ Researcher workspace (chain; test credits have no monetary value):
   requested fields and exports go through the gateway, so they are labelled "not connected" and are
   not asked for. The patient can refuse such a request but not approve it until the gateway exists
 
-Not implemented yet (blocked on other modules): gateway API integration (real treatment requests,
-receipt details, requested research versions and fields, query results, clinician requests,
-research exports), approving research requests, FHIR import screen.
+Gateway features (live mode, `VITE_USE_MOCK=false`):
+
+- **Wallet sign-in on the gateway** (FR-01, FR-02, NFR-03): the gateway issues the challenge and
+  verifies signature, nonce, expiry, origin, chain and role. The browser signs only a challenge that
+  names this site, this account and this chain. The session token is kept in memory only, sent as
+  `Authorization: Bearer`, and dropped with a `POST /api/auth/logout` when MetaMask changes account or
+  network, on sign-out and on expiry; a `401` ends the session in the app as well
+- **My records from the gateway** (`GET /api/records`): only versions the gateway verified carry
+  clinical text. Each version shows its registration: registered, pending (not on chain yet, cannot be
+  shared), mismatch or integrity failure. Only registered versions can be ticked for sharing
+- **Import records** (S1, FR-03/04): choose or paste a synthetic FHIR R4 Bundle. A rejected bundle
+  lists each rule and field (e.g. `R02 · Condition.subject`) and nothing is stored; another patient's
+  bundle is refused. Accepted resources become encrypted versions, **pending** until the patient's
+  wallet registers each one with `RecordRegistry.registerVersion` (FR-08); after each confirmation the
+  gateway's registration check confirms owner and digest
+- **Correct** a registered version (S11, FR-15): stored as a new version linked by
+  `replacesVersionId`; the earlier version is unchanged and existing permissions do not include it
+- Distinct states: unavailable (gateway or a dependency down), signed out, empty, rejected
+
+Not implemented yet (the gateway has no endpoint for them yet, see
+[docs/gateway-requests.md](docs/gateway-requests.md)): treatment access requests, query results,
+release receipt details, research terms, approval and exports. These stay disabled and labelled.
 ## Run locally
 
 **Quick start (one command, for the demo):**
@@ -92,8 +117,24 @@ With `VITE_USE_MOCK=true` (the default) the app shows synthetic records for pati
 same page in a clearly marked preview. Use the **Records / Empty / Service error** switch, or open
 `?demo=empty` / `?demo=unavailable` (under "Demo tools" at the bottom of My records), to check each result state by hand.
 
-With `VITE_USE_MOCK=false` the app reports the record service as unavailable and sign-in fails
-closed, because the gateway endpoints are not defined yet; it never falls back to invented data.
+With `VITE_USE_MOCK=false` the app uses the gateway (next section). If the gateway cannot answer,
+sign-in fails closed and pages report "service unavailable"; the app never falls back to invented data.
+
+### Live mode with the gateway
+
+Needs the gateway from the `gateway_api` branch (JDK 21, two private Kubo nodes; see `backend/README.md`
+there), started with the `dev` profile and pointed at the same chain as the app.
+
+```bash
+# .env.local
+VITE_USE_MOCK=false
+VITE_GATEWAY_URL=http://localhost:8080
+```
+
+The gateway only accepts browser calls from the origins in `CC_CORS_ALLOWED_ORIGINS` (default
+`http://localhost:5173`). On a computer whose Java locale is Turkish, start the gateway with
+`-Duser.language=en` until the registration-state bug in docs/gateway-requests.md is fixed: otherwise it
+reports `regıstered`, which the app refuses as an unreadable answer.
 
 ## MetaMask + Anvil
 
@@ -256,20 +297,19 @@ gateway exists, these parts run on **clearly labelled synthetic data** or stay d
 
 | Needed from | What | Current behaviour in the frontend |
 |---|---|---|
-| Gateway (E2, backend owner) | Wallet-challenge issue and verify endpoints | Sign-in is checked **in the browser** and labelled "mock check". It is not a security check |
-| Gateway (E2) | Health record API (records, versions, summaries) | Synthetic records (`src/mocks/mockData.ts`). With `VITE_USE_MOCK=false` the page reports "service unavailable" |
+| Gateway (E2, backend owner) | Wallet-challenge issue and verify endpoints | **Connected** (live mode). In the synthetic setup sign-in is checked in the browser only and labelled so |
+| Gateway (E2) | Health record API (records, versions, summaries), import, correction, registration check | **Connected** (live mode). Synthetic records in the synthetic setup |
 | Gateway (E2) | Treatment access-request API | Synthetic requests, labelled "Demo data". Refusing a request is not sent anywhere |
 | Gateway (E2) | Release receipt API (versions, outcome, time) | Not connected. Real `ReleaseRecorded` events are read from the chain; without receipt details they show **Not verified**. Synthetic receipts are labelled "Demo data" and are never shown as verified |
 | Gateway (E2) | Research request details (requested versions and fields) | Not available. Research requests are read from the chain (commitment only). **Approving a research request is disabled**, because the patient must see what they approve. Refusing works on chain |
-| Gateway (E2) | Receipt and key services for FHIR import | No import screen yet |
 | Contracts (E3/E6) | `ConsentManager`, `RecordRegistry`, `ResearchSettlement`, ABIs | Used as they are, from `contracts/abi/`. No contract or ABI is modified here |
 | Gateway (E2) | Clinician request API (create, pending, refused) | Not connected. "Requests you sent" says so; **Send request is disabled** |
 | Gateway (E2) + semantic module (E4) | Query execution and results for T1 to T5 | Templates are listed from `semantic/queries/README.md`; **Run question is disabled**. No result is shown |
 | Gateway (E2) | Research terms (study purpose, requested fields) and exports | Not connected. New request does not ask for them; Exports says so; a settled request says the export needs the gateway |
-| Gateway (E2) | Record import and version registration | Researchers choose versions the patient registered on chain. Until registration exists, New request offers P01's synthetic versions, labelled as not registered; for any other patient without versions it says so and cannot be funded |
+| Gateway (E2) | Record import and version registration | **Connected** (live mode): versions imported and registered by the patient appear in the researcher's New request. In the synthetic setup New request offers P01's synthetic versions, labelled as not registered |
 
-Not implemented because it depends on the above: gateway API integration, approving research
-requests, clinician requests and query results, research terms and exports, FHIR import screen.
+Not implemented because it depends on the above: approving research requests, clinician requests and
+query results, receipt details, research terms and exports.
 
 ## Tests
 
@@ -277,7 +317,8 @@ Two kinds of checks, both run from `frontend/`. `npm run build` also type-checks
 
 ```bash
 npm run build         # type check + production build
-npm run test:logic    # 54 logic tests, no chain or browser needed
+npm run test:logic    # 68 logic tests (54 app rules + 14 gateway client), no chain or browser needed
+npm run test:gateway  # 44 checks against a REAL gateway (see below)
 npm run test:e2e      # 262 end-to-end checks on their own Anvil (port 8546, see prerequisites)
 npm run test:chain    # 8 checks that the manual chain survives save, restart and crash (ports 8547/8548)
 ```
@@ -289,6 +330,29 @@ copy of a grant's version list (shown only if it reproduces the on-chain commitm
 routing, grouping permissions by status with chain-time expiry, the T1 to T5 evaluation window, and
 why a sent transaction is not confirmed (nonce gap, replaced, slow, unreachable, timeout), and the
 researcher's test-credit ledger, refund eligibility and form validation.
+
+**Gateway client tests** (`tests/gateway.test.mjs`) bundle the gateway client, the records API and
+the wallet challenge in live mode with a recording `fetch`: bearer token only from memory, typed and
+fixed error messages (server text never shown), import errors reduced to rule/field/message, `401`
+ends the session, malformed answers refused, only registered versions selectable, the challenge
+signed only for this site/account/chain, a single-use challenge token, the gateway's role used,
+logout.
+
+**Gateway integration checks** (`tests/gateway/run.mjs`, `npm run test:gateway`) run against a real
+gateway, its IPFS nodes and an Anvil test chain that must already be running (default gateway
+`http://localhost:8080`, chain `http://127.0.0.1:8549`; 8545 is refused). The script starts its own
+live-mode dev server on `http://localhost:5175` and a headless browser with the test wallet, and stops
+both by their own process ids. It checks: the TC-AUTH-002 variants A01, A04, A06, A07 and A08, no
+session for a wallet without a role, CORS for another origin, clinician and researcher refused the
+patient's records; in the browser, sign-in through challenge and verify, token not in browser
+storage, the N01 rejection (R02 · Condition.subject) with nothing stored, another patient's bundle
+refused, the P01 bundle stored as 25 pending versions, 25 wallet registrations each matched by the
+gateway, a correction stored, registered and shown as Current over a Superseded version, an
+unavailable gateway shown as unavailable (not empty), logout and a dead token after an account change,
+and the new screens at 390 px and 768 px. The chain is not rolled back (the gateway's manifest must
+keep matching it); each run imports fresh versions. Variables: `GATEWAY_URL`, `RPC_URL`, `APP_URL`,
+`BROWSER_PATH`, `GATEWAY_SHOTS` (a folder for screenshots). The gateway must allow the app's origin in
+`CC_CORS_ALLOWED_ORIGINS`.
 
 **End-to-end checks** (`tests/e2e/run.mjs`) drive a headless Edge or Chrome and talk to a real Anvil
 node. A test-only wallet (`tests/e2e/wallet-shim.js`) forwards requests to Anvil's unlocked dev
@@ -382,7 +446,6 @@ with the backend API.
 
 ## Planned next steps
 
-- Replace mock sign-in with the gateway challenge/verify endpoints
-- Connect the gateway request and receipt APIs, then enable research approval
+- Connect the gateway request and receipt APIs once they exist, then enable research approval
 - Connect the clinician request and query APIs (enable Send request and Run question)
 - Connect research terms and exports (R3) once the gateway provides them, then enable approval
