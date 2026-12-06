@@ -311,6 +311,9 @@ async function main() {
     await nav("Shared with others"); await waitFor("!!document.querySelector('.group')");
     const activeText = await text(".item-grant-active");
     check("active grant lists purpose, items and expiry", /Treatment/.test(activeText) && /version/.test(activeText) && /Expires/.test(activeText));
+    const sharedTitle = await ev("(document.querySelector('.item-grant-active .plain-list li')?.textContent || '').split(' · ')[0]");
+    const stored = await ev(`JSON.stringify(Object.entries({...localStorage, ...sessionStorage}).filter(([k]) => !k.startsWith('shim-')))`);
+    check("privacy: the shared item list is not written to browser storage (no titles, no grant memory)", sharedTitle.length > 0 && !stored.includes(sharedTitle) && !/careconsent-grant-memory/.test(stored), `title "${sharedTitle}", storage ${stored.slice(0, 120)}`);
     await shot("05-active");
     const [grantId, scope] = JSON.parse(await ev("JSON.stringify([...document.querySelectorAll('.item-grant-active details.tech dd.mono')].map(e=>e.getAttribute('title')))"));
 
@@ -369,7 +372,10 @@ async function main() {
     await shot("09-expired");
 
     // ---------------------------------------------------------------- page refresh
+    // A record title an earlier version left in localStorage must be removed when the app starts.
+    await ev(`localStorage.setItem("careconsent-grant-memory-v1", JSON.stringify({ x: { labels: ["Penicillin allergy · version 1"] } }))`);
     await go(APP_URL); await sleep(800);
+    check("privacy: record titles left in localStorage by an earlier version are removed on start", (await ev(`localStorage.getItem("careconsent-grant-memory-v1")`)) === null);
     const afterReload = await ev("({badge: !!document.querySelector('.login-account'), shell: !!document.querySelector('.sidebar'), signin: location.pathname === '/login'})");
     check("after a reload the wallet is restored but sign-in is required again", afterReload.badge && !afterReload.shell && afterReload.signin, JSON.stringify(afterReload));
     // Sign-in with role selection: a choice states intent; the wallet decides what opens.
@@ -411,7 +417,8 @@ async function main() {
     await signIn(); await sleep(800);
     check("after signing in again the selection is empty and the page is the Overview", (await ev("!document.querySelector('.sharebar')")) === true && (await ev("document.querySelector('.sidebar .nav-link[aria-current=page]')?.textContent.trim()")) === "Overview");
     await nav("Shared with others"); await waitFor("!!document.querySelector('.group')");
-    check("the item list of a grant survives a reload (browser copy matches the chain)", /version/.test(await text(".item-grant-revoked")));
+    check("privacy: after the session ended, the shared item list is gone; the page says it is kept only for the session", !/· version/.test(await text(".item-grant-revoked")) && /only for the session in which you shared/.test(await text(".item-grant-revoked")));
+    check("privacy: nothing about grants or records is left in browser storage after sign-out and sign-in", (await ev(`JSON.stringify(Object.entries({...localStorage, ...sessionStorage}).filter(([k]) => !k.startsWith('shim-')))`)) === "[]", await ev(`JSON.stringify(Object.entries({...localStorage, ...sessionStorage}).filter(([k]) => !k.startsWith('shim-')))`));
 
     // ---------------------------------------------------------------- sign-in page and demo isolation
     await ev("document.querySelector('.account-btn').click()"); await sleep(200);

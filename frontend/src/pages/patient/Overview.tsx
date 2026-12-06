@@ -344,7 +344,7 @@ function LiveOverview() {
                         who: (
                           <>
                             <Recipient address={grant.grantee} />
-                            {memory && <span className="small muted">{memory.labels.length} {memory.labels.length === 1 ? "record version" : "record versions"}</span>}
+                            {memory && <span className="small muted">{memory.versionIds.length} {memory.versionIds.length === 1 ? "record version" : "record versions"}</span>}
                           </>
                         ),
                         grantedAt: grant.grantedAt,

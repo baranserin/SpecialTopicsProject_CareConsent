@@ -17,7 +17,7 @@ const h = (n) => "0x" + n.toString(16).padStart(64, "0");
 const PATIENT = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
 const OTHER = "0x90F79bf6EB2c4f870365E785982E1f101E93b906";
 
-// grantMemory reads localStorage; provide a minimal in-memory stand-in before it is imported.
+// grantMemory removes a legacy localStorage key; a minimal stand-in lets the test watch it.
 const store = new Map();
 globalThis.localStorage = {
   getItem: (k) => (store.has(k) ? store.get(k) : null),
@@ -112,14 +112,32 @@ test("grant memory only shows a version list that matches the chain", async (t) 
   const versionIds = [h(11), h(12)];
   const scope = () => models.computeScopeCommitment(PATIENT, versionIds);
   await t.test("recalls a saved list whose commitment matches", () => {
-    memory.rememberGrant({ grantId: h(21), versionIds, labels: ["A", "B"], savedAt: 1 });
-    assert.deepEqual(memory.recallGrant(h(21), PATIENT, scope())?.labels, ["A", "B"]);
+    memory.rememberGrant({ grantId: h(21), versionIds, savedAt: 1 });
+    assert.deepEqual(memory.recallGrant(h(21), PATIENT, scope())?.versionIds, versionIds);
   });
   await t.test("refuses a saved list when the on-chain commitment differs", () => {
-    memory.rememberGrant({ grantId: h(22), versionIds, labels: ["A", "B"], savedAt: 1 });
+    memory.rememberGrant({ grantId: h(22), versionIds, savedAt: 1 });
     assert.equal(memory.recallGrant(h(22), PATIENT, h(999)), null);
   });
   await t.test("returns null for an unknown grant", () => assert.equal(memory.recallGrant(h(23), PATIENT, scope()), null));
+  await t.test("privacy: keeps only opaque ids, never a title, and writes nothing to browser storage", () => {
+    store.clear();
+    memory.rememberGrant({ grantId: h(24), versionIds, labels: ["Penicillin allergy"], savedAt: 1 });
+    assert.deepEqual(Object.keys(memory.recallGrant(h(24), PATIENT, scope())).sort(), ["grantId", "savedAt", "versionIds"]);
+    assert.equal(store.size, 0);
+  });
+  await t.test("privacy: ending the session forgets every grant and removes the legacy stored titles", () => {
+    store.set(memory.LEGACY_STORAGE_KEY, JSON.stringify({ x: { labels: ["Penicillin allergy"] } }));
+    memory.rememberGrant({ grantId: h(25), versionIds, savedAt: 1 });
+    memory.clearGrantMemory();
+    assert.equal(memory.recallGrant(h(25), PATIENT, scope()), null);
+    assert.equal(memory.recallGrant(h(21), PATIENT, scope()), null);
+    assert.equal(store.has(memory.LEGACY_STORAGE_KEY), false);
+  });
+  await t.test("labels come from the session's records; unknown ids stay opaque", () => {
+    const records = [{ title: "Asthma", versions: [{ versionId: h(11) }, { versionId: h(12) }] }];
+    assert.deepEqual(memory.versionLabels([h(12), h(13)], records), ["Asthma · version 2", `Version ${h(13).slice(0, 8)}…${h(13).slice(-6)}`]);
+  });
 });
 
 test("role-based routing", async (t) => {

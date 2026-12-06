@@ -1,3 +1,4 @@
+import { clearGrantMemory } from "../chain/grantMemory";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getAddress } from "ethers";
 import { onGatewaySessionExpired } from "../api/gateway";
@@ -116,7 +117,10 @@ export function useWallet(enabled = true): UseWallet {
   // A gateway session ends with the UI session: account or network change, sign-out, expiry. The
   // gateway cannot see wallet changes itself, so the browser logs out (TC-AUTH-001 step 3).
   useEffect(() => {
-    if (!session) void gatewayLogout();
+    if (!session) {
+      void gatewayLogout();
+      clearGrantMemory();
+    }
   }, [session]);
 
   // The gateway refused the token (expired, restarted, logged out elsewhere): end the session here too.

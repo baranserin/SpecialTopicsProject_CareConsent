@@ -148,7 +148,6 @@ export function SelectionSummary({
               rememberGrant({
                 grantId,
                 versionIds: items.map((i) => i.version.versionId),
-                labels,
                 savedAt: Date.now(),
               });
               setDidCreate(true);

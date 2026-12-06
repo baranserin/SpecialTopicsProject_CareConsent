@@ -81,7 +81,7 @@ function Review({ request, patient, signBlock, onClose, onApproved }: ReviewProp
           onBusyChange={setBusy}
           onCancel={onClose}
           onCreated={(grantId) => {
-            rememberGrant({ grantId, versionIds: ids as Bytes32[], labels: ids.map(versionLabel), savedAt: Date.now() });
+            rememberGrant({ grantId, versionIds: ids as Bytes32[], savedAt: Date.now() });
             onApproved();
           }}
         />

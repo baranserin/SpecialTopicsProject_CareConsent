@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { listGrants, revokeGrant, type GrantRow } from "../chain/grants";
-import { recallGrant } from "../chain/grantMemory";
+import { recallGrant, versionLabels } from "../chain/grantMemory";
+import { loadPatientRecords } from "../api/records";
 import type { TxState } from "../chain/transactions";
-import { GRANT_STATUS_LABEL, GrantStatus, PURPOSE_LABEL, type Address } from "../types/models";
+import { GRANT_STATUS_LABEL, GrantStatus, PURPOSE_LABEL, type Address, type HealthRecord } from "../types/models";
 import { formatEpoch, shortHex } from "./format";
 import { Modal } from "./Modal";
 import { Recipient, recipientName } from "./Recipient";
@@ -26,11 +27,15 @@ export function GrantList({ patient, refreshKey }: { patient: Address; refreshKe
   const [target, setTarget] = useState<GrantRow | null>(null);
   const [tx, setTx] = useState<TxState>({ phase: "idle" });
   const [notice, setNotice] = useState<string | null>(null);
+  // Titles for the remembered version ids, from the records this session may read (never stored).
+  const [records, setRecords] = useState<HealthRecord[]>([]);
 
   const refresh = useCallback(async () => {
     setLoad({ kind: "loading" });
     try {
-      const { rows } = await listGrants(patient);
+      // Loaded together so the titles are there when the list appears; without them the ids stay opaque.
+      const [{ rows }, recs] = await Promise.all([listGrants(patient), loadPatientRecords().catch(() => [] as HealthRecord[])]);
+      setRecords(recs);
       setLoad({ kind: "ready", rows });
     } catch {
       setLoad({
@@ -126,13 +131,13 @@ export function GrantList({ patient, refreshKey }: { patient: Address; refreshKe
                         <dd>
                           {memory ? (
                             <ul className="plain-list">
-                              {memory.labels.map((l) => (
-                                <li key={l}>{l}</li>
+                              {versionLabels(memory.versionIds, records).map((l, i) => (
+                                <li key={memory.versionIds[i]}>{l}</li>
                               ))}
                             </ul>
                           ) : (
                             <span className="muted">
-                              The list of items is not stored on the chain, and this browser has no copy of it.
+                              The list of items is not stored on the chain. This browser keeps it only for the session in which you shared.
                             </span>
                           )}
                         </dd>

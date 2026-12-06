@@ -25,8 +25,10 @@ Patient pages (all of them work in the synthetic demo; the chain-backed parts ne
   until the gateway provides the requested versions and fields
 - **Shared with others**: the patient's grants read from `GrantCreated` events, grouped as Active /
   Expired / Revoked, with a revocation dialog that states what revocation does and does not do.
-  The version list of a grant is shown only from a copy kept in this browser, and only if it
-  reproduces the on-chain scope commitment
+  The version list of a grant is shown only during the session in which it was shared (opaque
+  version ids kept in memory, titled from the records loaded in that session), and only if it
+  reproduces the on-chain scope commitment. Nothing is written to browser storage; sign-out,
+  account or network change and reload forget it, and titles left by older builds are removed
 - **Activity**: real `ReleaseRecorded` events for the patient's grants. A release is marked
   **Verified** only when the receipt details hash to the commitment on chain; otherwise
   **Not verified** or **Verification failed**. Without a gateway, receipt details are unavailable
@@ -318,9 +320,9 @@ Two kinds of checks, both run from `frontend/`. `npm run build` also type-checks
 
 ```bash
 npm run build         # type check + production build
-npm run test:logic    # 72 logic tests (58 app rules + 14 gateway client), no chain or browser needed
+npm run test:logic    # 75 logic tests (61 app rules + 14 gateway client), no chain or browser needed
 npm run test:gateway  # 47 checks against a REAL gateway (see below)
-npm run test:e2e      # 266 end-to-end checks on their own Anvil (port 8546, see prerequisites)
+npm run test:e2e      # 269 end-to-end checks on their own Anvil (port 8546, see prerequisites)
 npm run test:chain    # 8 checks that the manual chain survives save, restart and crash (ports 8547/8548)
 ```
 
@@ -416,7 +418,7 @@ src/
     transactions.ts        MetaMask transaction phases, custom-error messages, tx-confirmed event
     grants.ts              grantAccess / revokeGrant, grants by owner (patient) or by grantee (clinician)
     grantView.ts           pure helpers: group by status, ending soon, time left (chain time)
-    grantMemory.ts         browser copy of a grant's version list (shown only if it matches the chain)
+    grantMemory.ts         in-memory version ids of grants shared this session (no titles, no storage)
     releases.ts            ReleaseRecorded events for the patient's grants or to a grantee
     receipts.ts            receipt digest and verification rule (verified / unverified / failed)
     research.ts            research requests (by patient or researcher), fund, refund, refuse, credits,

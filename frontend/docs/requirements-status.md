@@ -10,7 +10,7 @@ checked against `origin/main` `7cd565e` (no conflicts).
 module · ⛔ cannot start before another module provides an endpoint or contract function ·
 — not a frontend requirement (shown for completeness). There is no ❌ row: no frontend-only work is left.
 
-Evidence: **L** = `npm run test:logic` (72), **E** = `npm run test:e2e` (266, synthetic setup on
+Evidence: **L** = `npm run test:logic` (75), **E** = `npm run test:e2e` (269, synthetic setup on
 Anvil 8546), **G** = `npm run test:gateway` (47, real gateway + IPFS + Anvil 8549).
 
 ## Functional requirements
@@ -53,6 +53,7 @@ Anvil 8546), **G** = `npm run test:gateway` (47, real gateway + IPFS + Anvil 854
 | NFR-02 | Access control at gateway and contracts | 🟡 | UI never sends an owner field; clinician/researcher get 403 on patient records (G). Request/query enforcement ⛔ |
 | NFR-03 | Nonce, domain, chain, expiry against replay | ✅ | G: replay 401, other chain 422, other signer 401, missing token 422, other origin 403; browser checks domain/account/chain before signing (L) |
 | NFR-04 | Keys in key service; no wallet private key | ✅ | MetaMask signs; token in memory only, never in storage (G) |
+| NFR-04/06 | No clinical text in persistent browser storage | ✅ (fixed 2026-12-06) | Shared item lists are opaque version ids in memory only, cleared on sign-out, account/network change and reload; titles come from the session's records; titles stored by older builds are removed on start (L: 3 privacy tests, E: 4 privacy checks). `localStorage`/`sessionStorage` are no longer used by `src/` |
 | NFR-05 | No clinical text, identifiers, keys, CIDs on chain | ✅ | Wallet sends only versionId, digest, predecessor; grants carry a commitment |
 | NFR-06 | No sensitive data in routine logs | ✅ (frontend) | No `console` logging in `src/`; server error text never shown (L). Gateway logs: gateway owner |
 | NFR-07 | Only authorised records and fields | ⛔ | Query/export API |
@@ -125,7 +126,7 @@ Anvil 8546), **G** = `npm run test:gateway` (47, real gateway + IPFS + Anvil 854
 | 15 | Live Overview counts from the gateway | ✅ |
 | 16 | Patient research payments: balance and settlement history from the chain (S10) | ✅ |
 | 17 | Responsive layouts and accessibility checks | ✅ |
-| 18 | Nothing sensitive on chain, in browser storage or in logs from the frontend | ✅ |
+| 18 | Nothing sensitive on chain, in browser storage or in logs from the frontend (storage fix 2026-12-06) | ✅ |
 | 19 | Logic, end-to-end and real-gateway tests | ✅ |
 | 20 | Documentation: README, this table, gateway requests, live-mode setup | ✅ |
 | 21 | Screen flow and wireframes | ✅ |
