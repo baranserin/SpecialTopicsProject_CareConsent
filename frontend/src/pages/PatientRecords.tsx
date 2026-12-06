@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { USE_MOCK, ServiceUnavailableError, loadPatientRecords, type MockScenario } from "../api/records";
-import { GatewayAuthError } from "../api/gateway";
+import { AccessDeniedError, GatewayAuthError, IntegrityError } from "../api/gateway";
 import { checkRegistration } from "../api/records";
 import { registerVersion } from "../chain/registry";
 import type { TxState } from "../chain/transactions";
@@ -8,7 +8,7 @@ import type { Address, FhirResourceType, HealthRecord, HealthRecordVersion } fro
 import { ImportRecords } from "../components/ImportRecords";
 import { Modal } from "../components/Modal";
 import { TxProgress } from "../components/TxProgress";
-import { EmptyState, Loading, ServiceUnavailable } from "../components/StatusMessage";
+import { AccessDenied, EmptyState, Loading, ServiceUnavailable } from "../components/StatusMessage";
 import { RecordList } from "../components/RecordList";
 import { VersionPanel } from "../components/VersionPanel";
 import { SelectionSummary } from "../components/SelectionSummary";
@@ -20,6 +20,7 @@ type LoadState =
   | { kind: "loading" }
   | { kind: "ready"; records: HealthRecord[] }
   | { kind: "unavailable"; detail: string }
+  | { kind: "denied" }
   | { kind: "signed-out" };
 
 /** Open dialog: import a bundle, correct one version, or register one pending version. */
@@ -79,8 +80,15 @@ export function PatientRecords({ patientAddress, signBlock, onGrantCreated }: Pa
         setLoad({ kind: "signed-out" });
         return;
       }
+      // Denied is not unavailable, and neither is empty (FR-27, NFR-16).
+      if (e instanceof AccessDeniedError) {
+        setLoad({ kind: "denied" });
+        return;
+      }
       const detail =
-        e instanceof ServiceUnavailableError ? e.message : "An unexpected error occurred while loading records.";
+        e instanceof IntegrityError || e instanceof ServiceUnavailableError
+          ? e.message
+          : "An unexpected error occurred while loading records.";
       setLoad({ kind: "unavailable", detail });
     }
   }, []);
@@ -152,6 +160,10 @@ export function PatientRecords({ patientAddress, signBlock, onGrantCreated }: Pa
 
       {load.kind === "unavailable" && (
         <ServiceUnavailable detail={load.detail} onRetry={() => void fetchRecords(scenario)} />
+      )}
+
+      {load.kind === "denied" && (
+        <AccessDenied detail="The gateway does not allow this account to read patient records. Sign in with the patient's own wallet. No health data was loaded." />
       )}
 
       {load.kind === "signed-out" && (
