@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { loadAccessRequests, type AccessRequestItem } from "../api/requests";
-import { ServiceUnavailableError } from "../api/records";
+import { NotOfferedError } from "../api/gateway";
+import { ServiceUnavailableError, USE_MOCK } from "../api/records";
 import { rememberGrant } from "../chain/grantMemory";
 import { MOCK_RECORDS } from "../mocks/mockData";
 import { PURPOSE_LABEL, computeScopeCommitment, type Address, type Bytes32 } from "../types/models";
@@ -13,7 +14,8 @@ import { EmptyState, Loading, ServiceUnavailable } from "./StatusMessage";
 type LoadState =
   | { kind: "loading" }
   | { kind: "ready"; requests: AccessRequestItem[] }
-  | { kind: "unavailable"; detail: string };
+  | { kind: "unavailable"; detail: string }
+  | { kind: "not-offered"; detail: string };
 
 /** Looks up a readable name for a version id (synthetic records only). */
 function versionLabel(versionId: string): string {
@@ -111,6 +113,10 @@ export function RequestInbox({ patient, live, signBlock, onGrantCreated }: Reque
     try {
       setLoad({ kind: "ready", requests: await loadAccessRequests() });
     } catch (e) {
+      if (e instanceof NotOfferedError) {
+        setLoad({ kind: "not-offered", detail: e.message });
+        return;
+      }
       setLoad({
         kind: "unavailable",
         detail: e instanceof ServiceUnavailableError ? e.message : "The requests could not be loaded.",
@@ -133,13 +139,20 @@ export function RequestInbox({ patient, live, signBlock, onGrantCreated }: Reque
             Treatment requests <span className="badge badge-treatment">Treatment</span>
           </h2>
           <p className="small muted">Clinicians ask for access to selected record versions. Nothing is shared until you approve.</p>
-          <p className="notice notice-info" role="note">
-            Requests come from the gateway, which is not connected yet. Requests shown here are synthetic demo data.
-          </p>
+          {USE_MOCK && (
+            <p className="notice notice-info" role="note">
+              Requests come from the gateway, which is not connected in this setup. Requests shown here are synthetic demo data.
+            </p>
+          )}
         </header>
 
         {load.kind === "loading" && <Loading label="Loading requests…" />}
         {load.kind === "unavailable" && <ServiceUnavailable detail={load.detail} onRetry={() => void refresh()} />}
+        {load.kind === "not-offered" && (
+          <p className="notice notice-info" role="note">
+            {load.detail} You can still share records yourself from My records.
+          </p>
+        )}
         {load.kind === "ready" && pending.length === 0 && (
           <EmptyState title="No treatment requests" detail="Nobody is waiting for your approval. This is not an error." />
         )}

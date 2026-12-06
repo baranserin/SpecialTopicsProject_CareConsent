@@ -4,7 +4,8 @@
  */
 import { ANVIL_ACCOUNTS, MOCK_RECORDS } from "../mocks/mockData";
 import { Purpose, type Address, type Bytes32, type UnixSeconds } from "../types/models";
-import { ServiceUnavailableError, USE_MOCK } from "./records";
+import { NotOfferedError } from "./gateway";
+import { USE_MOCK } from "./records";
 
 export interface AccessRequestItem {
   requestId: string;
@@ -21,7 +22,7 @@ const MOCK_LATENCY_MS = 300;
 
 export async function loadAccessRequests(): Promise<AccessRequestItem[]> {
   if (!USE_MOCK) {
-    throw new ServiceUnavailableError("The gateway request service is not connected yet (VITE_USE_MOCK=false).");
+    throw new NotOfferedError("The gateway does not offer treatment access requests yet. When it does, requests waiting for you appear here.");
   }
   await new Promise((resolve) => setTimeout(resolve, MOCK_LATENCY_MS));
   const latest = (i: number) => MOCK_RECORDS[i].versions[MOCK_RECORDS[i].versions.length - 1].versionId;

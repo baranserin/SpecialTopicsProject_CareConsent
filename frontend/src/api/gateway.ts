@@ -26,6 +26,17 @@ export class ServiceUnavailableError extends Error {
   }
 }
 
+/**
+ * The gateway has no endpoint for this feature yet. Not an outage and not an empty answer: the page
+ * says the feature is not available and keeps its action disabled. No request is sent.
+ */
+export class NotOfferedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "NotOfferedError";
+  }
+}
+
 /** No session, or the session expired or was ended (HTTP 401). The person has to sign in again. */
 export class GatewayAuthError extends Error {
   constructor(message = "Your gateway session ended. Sign in again with your wallet.") {
