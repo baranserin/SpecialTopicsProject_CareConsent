@@ -10,7 +10,8 @@ Patient dashboard and access history (React + TypeScript + MetaMask).
 records, FHIR import, correction and on-chain registration go through the real gateway. See
 [Live mode with the gateway](#live-mode-with-the-gateway). Requirement-by-requirement status:
 [docs/requirements-status.md](docs/requirements-status.md); endpoints still needed from other
-modules: [docs/gateway-requests.md](docs/gateway-requests.md).
+modules: [docs/gateway-requests.md](docs/gateway-requests.md); step-by-step live setup:
+[docs/live-mode-setup.md](docs/live-mode-setup.md).
 
 Patient pages (all of them work in the synthetic demo; the chain-backed parts need MetaMask + Anvil):
 
@@ -318,7 +319,7 @@ Two kinds of checks, both run from `frontend/`. `npm run build` also type-checks
 ```bash
 npm run build         # type check + production build
 npm run test:logic    # 68 logic tests (54 app rules + 14 gateway client), no chain or browser needed
-npm run test:gateway  # 44 checks against a REAL gateway (see below)
+npm run test:gateway  # 47 checks against a REAL gateway (see below)
 npm run test:e2e      # 262 end-to-end checks on their own Anvil (port 8546, see prerequisites)
 npm run test:chain    # 8 checks that the manual chain survives save, restart and crash (ports 8547/8548)
 ```
@@ -349,7 +350,8 @@ storage, the N01 rejection (R02 · Condition.subject) with nothing stored, anoth
 refused, the P01 bundle stored as 25 pending versions, 25 wallet registrations each matched by the
 gateway, a correction stored, registered and shown as Current over a Superseded version, an
 unavailable gateway shown as unavailable (not empty), logout and a dead token after an account change,
-and the new screens at 390 px and 768 px. The chain is not rolled back (the gateway's manifest must
+and the new screens at 390 px and 768 px; Overview counts gateway records; Requests and Activity say
+their gateway feature is not offered yet (not an outage). The chain is not rolled back (the gateway's manifest must
 keep matching it); each run imports fresh versions. Variables: `GATEWAY_URL`, `RPC_URL`, `APP_URL`,
 `BROWSER_PATH`, `GATEWAY_SHOTS` (a folder for screenshots). The gateway must allow the app's origin in
 `CC_CORS_ALLOWED_ORIGINS`.

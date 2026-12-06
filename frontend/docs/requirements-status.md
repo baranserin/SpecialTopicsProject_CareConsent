@@ -3,13 +3,15 @@
 Scope: the frontend module (E5, "Patient dashboard and access history", owner Elif Naz Akdora) and
 what it needs from other modules. Sources: `proposal/…_proposal.json` (spec, S1–S12, DoD, modules),
 `docs/requirements.md` (FR-01–FR-27, NFR-01–NFR-20), `docs/demo-script.md`.
-Status date: **2026-12-06**, branch `feat/frontend-gateway`, gateway `origin/gateway_api` `c9938a0`.
+Status date: **2026-12-06 (evening)**, branch `feat/frontend-gateway`, gateway `origin/gateway_api` `c9938a0`,
+checked against `origin/main` `7cd565e` (no conflicts).
 
-**Legend.** ✅ done in the frontend and tested · 🟡 partly done · ❌ not done (frontend work) ·
-⛔ blocked: needs another module first · — not a frontend requirement (shown for completeness).
+**Legend.** ✅ frontend part done and tested · 🟡 frontend part done, the feature still needs another
+module · ⛔ cannot start before another module provides an endpoint or contract function ·
+— not a frontend requirement (shown for completeness). There is no ❌ row: no frontend-only work is left.
 
 Evidence: **L** = `npm run test:logic` (68), **E** = `npm run test:e2e` (262, synthetic setup on
-Anvil 8546), **G** = `npm run test:gateway` (44, real gateway + IPFS + Anvil 8549).
+Anvil 8546), **G** = `npm run test:gateway` (47, real gateway + IPFS + Anvil 8549).
 
 ## Functional requirements
 
@@ -19,29 +21,29 @@ Anvil 8546), **G** = `npm run test:gateway` (44, real gateway + IPFS + Anvil 854
 | FR-02 | Short-lived wallet challenge bound to session and chain | ✅ | Gateway challenge/verify; browser signs only for its own site/account/chain; logout on change (L, G A01–A08) | — |
 | FR-03 | Import FHIR Condition, MedicationStatement, AllergyIntolerance, Observation | ✅ | Import screen (file or paste) → `POST /api/records/import` (G: P01, 25 resources) | gateway ✅ |
 | FR-04 | Reject invalid records with specific errors before registration | ✅ | Rule + field list, nothing stored (G: N01 → R02 · Condition.subject; p02 refused) | gateway ✅ |
-| FR-05 | Traceable RDF with source and version | 🟡 | Source resource and version id shown; RDF is gateway-internal and not displayed | gateway ✅ |
+| FR-05 | Traceable RDF with source and version | ✅ | Each version shows its source resource, opaque version id and predecessor; the RDF itself stays in the gateway | gateway ✅ |
 | FR-06 | AES-256-GCM, fresh key and nonce per version | — | Gateway. UI shows a correction gets a new id and digest (G) | gateway ✅ |
 | FR-07 | Private IPFS, protected CID manifest | — | Gateway. No CID ever reaches the browser (G, L) | gateway ✅ |
 | FR-08 | Register SHA-256 of the envelope + opaque id on chain | ✅ | Patient wallet calls `registerVersion`; gateway check confirms owner and digest (G: 25 + 1) | contracts ✅ |
-| FR-09 | Verify digest before decryption | 🟡 | UI shows `mismatch` / `integrity-failure` versions without clinical text, not shareable (L); check itself is gateway | gateway ✅ |
-| FR-10 | Clinicians request, patients approve/refuse | 🟡 | Patient grants on chain ✅ (E); clinician Send request disabled; patient inbox synthetic | ⛔ gateway requests API |
-| FR-11 | Grant: recipient, purpose, version list, expiry; scope commitment | ✅ | Three-step dialog, scope commitment, chain-time expiry (E, L); gateway-side scope check not yet exposed | gateway check ⛔ |
+| FR-09 | Verify digest before decryption | ✅ | `mismatch` / `integrity-failure` versions shown without clinical text and not shareable; 409 shown as integrity failure (L); the check itself is gateway | gateway ✅ |
+| FR-10 | Clinicians request, patients approve/refuse | 🟡 | Patient grants on chain ✅ (E). Requests are not on chain (ConsentManager has no request function), so they need the gateway | ⛔ gateway requests API |
+| FR-11 | Grant: recipient, purpose, version list, expiry; scope commitment | ✅ | Three-step dialog, scope commitment over the **signed-in** patient's address, chain-time expiry (E, L) | — |
 | FR-12 | Deny absent/revoked/expired/other recipient/purpose/excluded | — | Contract + gateway. UI shows Active/Expired/Revoked from chain (E) | contracts ✅, gateway ⛔ |
 | FR-13 | Revoke; later releases denied | ✅ | Revoke dialog with "copies already released cannot be recalled" (E) | gateway refusal ⛔ |
-| FR-14 | Show pending, active, refused, expired, revoked without health fields | 🟡 | Active/Expired/Revoked ✅ for clinician and patient (E); Pending/Refused need requests | ⛔ gateway requests API |
+| FR-14 | Show pending, active, refused, expired, revoked without health fields | 🟡 | Active/Expired/Revoked ✅ for clinician and patient (E); Pending/Refused exist only as gateway request data | ⛔ gateway requests API |
 | FR-15 | Corrections as new versions; old grants do not expand | ✅ | Correct → new version, linked, Current/Superseded, note about permissions (G) | gateway ✅ |
-| FR-16 | Only five parameter-bound templates | 🟡 | T1–T5 picker with chain-time interval (E, L); Run disabled | ⛔ gateway + semantic query API |
+| FR-16 | Only five parameter-bound templates | 🟡 | T1–T5 picker with chain-time interval (E, L); Run disabled. The result shape is not agreed, so no result view is invented | ⛔ gateway + semantic query API |
 | FR-17 | Temporary consent-scoped dataset, permitted projection | — | Gateway/semantic | ⛔ |
 | FR-18 | Antibiotic template rules | — | Semantic (fixtures QF01–QF10 exist) | ⛔ query API |
 | FR-19 | Four remaining templates | — | Semantic | ⛔ query API |
 | FR-20 | Recheck consent, confirmed receipt before release | — | Gateway | ⛔ |
-| FR-21 | Patient inspects receipts matching confirmed chain events | 🟡 | Activity lists real `ReleaseRecorded` events; "Verified" only when the recomputed commitment matches (L, E) | ⛔ gateway receipts API + agreed commitment rule |
-| FR-22 | Research request: purpose, versions, fields, expiry, fee | 🟡 | Versions, expiry, fee, funding on chain ✅ (E; live mode lists really registered versions); purpose/fields not sent | ⛔ gateway research terms |
-| FR-23 | Separate research approval; no direct identifiers | 🟡 | Separate research section; refuse on chain ✅; approve disabled until terms are readable | ⛔ gateway research terms/export |
-| FR-24 | Funded credits + trusted attestation before payment | 🟡 | Ledger, escrow, settled state shown from chain (E) | contracts ✅, gateway attestation ⛔ |
-| FR-25 | No duplicate settlement; traceable event | 🟡 | Settlement event shown once (E); duplicate rule is contract | contracts ✅ |
-| FR-26 | Fail closed on storage/key/integrity/chain/audit failure | 🟡 | Unavailable ≠ empty on every gateway page (G); release path is gateway | ⛔ release API |
-| FR-27 | Distinguish empty, denied, unavailable; safe retry | 🟡 | Records: empty / signed-out / unavailable / rejected (G, E); query results pending | ⛔ query API |
+| FR-21 | Patient inspects receipts matching confirmed chain events | 🟡 | Activity lists real `ReleaseRecorded` events; "Verified" only when the recomputed commitment matches (L, E); says receipt details are not offered yet (G) | ⛔ receipts API + agreed commitment rule |
+| FR-22 | Research request: purpose, versions, fields, expiry, fee | 🟡 | Versions, expiry, fee, funding on chain ✅ (E). `fundResearchRequest` has no field for purpose or fields, so they must be stored by the gateway | ⛔ gateway research terms |
+| FR-23 | Separate research approval; no direct identifiers | 🟡 | Separate research section; refuse on chain ✅; approve disabled until the terms are readable | ⛔ gateway research terms/export |
+| FR-24 | Funded credits + trusted attestation before payment | 🟡 | Ledger, escrow, settled state from chain (E); `settleResearch` is called by the gateway | contracts ✅, gateway ⛔ |
+| FR-25 | No duplicate settlement; traceable event | 🟡 | Settlement event shown once (E); duplicate rule is contract | contracts ✅, gateway ⛔ |
+| FR-26 | Fail closed on storage/key/integrity/chain/audit failure | 🟡 | Unavailable ≠ empty ≠ denied ≠ not offered on every gateway page (G); the release path is gateway | ⛔ release API |
+| FR-27 | Distinguish empty, denied, unavailable; safe retry | 🟡 | Records: empty / denied / signed out / unavailable / rejected (G, E); query results pending | ⛔ query API |
 
 ## Non-functional requirements
 
@@ -52,61 +54,109 @@ Anvil 8546), **G** = `npm run test:gateway` (44, real gateway + IPFS + Anvil 854
 | NFR-03 | Nonce, domain, chain, expiry against replay | ✅ | G: replay 401, other chain 422, other signer 401, missing token 422, other origin 403; browser checks domain/account/chain before signing (L) |
 | NFR-04 | Keys in key service; no wallet private key | ✅ | MetaMask signs; token in memory only, never in storage (G) |
 | NFR-05 | No clinical text, identifiers, keys, CIDs on chain | ✅ | Wallet sends only versionId, digest, predecessor; grants carry a commitment |
-| NFR-06 | No sensitive data in routine logs | 🟡 | Frontend logs nothing clinical; server error text never shown (L). Gateway logs: gateway owner |
+| NFR-06 | No sensitive data in routine logs | ✅ (frontend) | No `console` logging in `src/`; server error text never shown (L). Gateway logs: gateway owner |
 | NFR-07 | Only authorised records and fields | ⛔ | Query/export API |
 | NFR-08 | p95 ≤ 3 s over 100 queries | ⛔ | Query API |
-| NFR-09 | 50 profiles / 1,000 resources / 20 negatives | — | Semantic + gateway (A-mode evidence) |
+| NFR-09 | 50 profiles / 1,000 resources / 20 negatives | — | Semantic + gateway |
 | NFR-10 | 1,000 round trips, 20 tamper cases | — | Gateway |
 | NFR-11 | ≥ 20 access-control cases | — | Contracts (76 Foundry tests) + gateway |
 | NFR-12 | 10 query fixtures | — | Semantic |
 | NFR-13 | Every release has a confirmed commitment | ⛔ | Receipts API |
 | NFR-14 | 10 settlement cases | — | Contracts |
-| NFR-15 | Responsive patient UI, desktop workspaces | ✅ | 390/768/820/1024 px and 200 % zoom (E); new import/records screens at 390/768 px (G) |
+| NFR-15 | Responsive patient UI, desktop workspaces | ✅ | 390/768/820/1024 px and 200 % zoom (E); import/records screens at 390/768 px (G) |
 | NFR-16 | Success/empty/denied/unavailable distinct; consent screens show recipient, purpose, versions, expiry | ✅ | E, G |
 | NFR-17 | Version control, owners | ✅ | Branch + PRs, module owner in README |
 | NFR-18 | Traceability to epics/stories, real evidence | ✅ | This table; test output in the PR |
-| NFR-19 | Second member can reproduce | 🟡 | `npm start`, README; live mode needs the gateway setup from `gateway_api` |
+| NFR-19 | Second member can reproduce | ✅ (frontend) | `npm start` (synthetic), [live-mode-setup.md](live-mode-setup.md) (real gateway, step by step) |
 | NFR-20 | Synthetic data only | ✅ | Fixtures and dev accounts only; credits valueless |
 
 ## User stories
 
-| Story | Frontend status | Remaining |
+| Story | Frontend status | Remaining (all in other modules) |
 |---|---|---|
 | S1 import | ✅ | — |
-| S2 encrypted, verifiable versions | ✅ (registration + gateway check) | — |
-| S3 grant to named clinician | ✅ chain; 🟡 request flow | gateway requests API |
+| S2 encrypted, verifiable versions | ✅ | — |
+| S3 grant to named clinician | 🟡 grant ✅; request flow | gateway requests API |
 | S4 revoke | ✅ | gateway refusal is tested once queries exist |
-| S5 clinician sees request state | 🟡 Active/Expired/Revoked | Pending/Refused need requests API |
+| S5 clinician sees request state | 🟡 Active/Expired/Revoked | Pending/Refused need the requests API |
 | S6 antibiotic query | 🟡 UI ready, disabled | query API |
 | S7 four templates | 🟡 UI ready, disabled | query API |
 | S8 receipts | 🟡 events + verification rule | receipts API + commitment rule |
 | S9 research request | 🟡 funding/refusal | research terms |
 | S10 fee once | 🟡 display | gateway attestation/settlement |
 | S11 correction | ✅ | — |
-| S12 clear failure | ✅ records; 🟡 release | release API |
+| S12 clear failure | 🟡 records ✅; release | release API |
 
 ## E5 module responsibilities (proposal `modules[4]`)
 
 | Responsibility | Status |
 |---|---|
 | Wireframes, screen flow | ✅ (`docs/design/frontend-screen-flow.md`, merged PR #3) |
-| Patient dashboard: inspect records | ✅ (live gateway records) |
+| Patient dashboard: inspect records | ✅ (live gateway records, Overview counts from the gateway) |
 | Approve/revoke selected versions with a duration | ✅ |
-| Review gateway release receipts | 🟡 (chain events; details ⛔) |
+| Review gateway release receipts | 🟡 (chain events ✅; details ⛔) |
 | Clinicians/researchers request access | 🟡 (research funding ✅; clinician request ⛔) |
 | Use approved query/export flows | ⛔ (no gateway endpoint yet) |
 | MetaMask connection and signing | ✅ |
 | Confirmed grant and audit event states | ✅ |
-| Thirty-day clinician-access demo screens | ✅ (30-day grant option, chain-time expiry) |
-| UI-to-API integration | ✅ for every endpoint that exists (auth, records); see `docs/gateway-requests.md` |
+| Thirty-day clinician-access demo screens | ✅ (30-day option, chain-time expiry) |
+| UI-to-API integration | 🟡 (every endpoint that exists is connected: auth, records; four groups missing) |
 
-## Remaining tasks (priority for 2026-12-09)
+## Completion
 
-1. ✅ Gateway sign-in, records, import, registration, correction — done on `feat/frontend-gateway`.
-2. Open the PR after review (needs your go); note the dependency on `gateway_api` being merged.
-3. Send `docs/gateway-requests.md` to Bahattin (bug + endpoints §1–§3), Ayset (§2), Hasan (§4).
-4. As soon as an endpoint lands: requests (§1) → enable Send request and the patient inbox;
-   queries (§2) → enable Run question with the four result states; receipts (§3) → Verified receipts;
-   research (§4) → approval and export.
-5. Demo: Mode C steps 1–4 can be shown live now; steps 5–12 and Research 1–4 stay "Blocked" in the
-   demo record until their endpoints exist.
+**Independent frontend tasks: 20 / 20 = 100 %.** These are the tasks that need nobody else:
+
+| # | Task | Status |
+|---|---|---|
+| 1 | Role-based sign-in and three workspaces | ✅ |
+| 2 | Gateway challenge sign-in, in-memory session, logout on change, 401 handling | ✅ |
+| 3 | Import screen with rule/field errors | ✅ |
+| 4 | Version list: source, id, predecessor, registration state | ✅ |
+| 5 | Wallet registration of imported versions + gateway check | ✅ |
+| 6 | Correction flow | ✅ |
+| 7 | Grant dialog (recipient, purpose, versions, expiry, scope commitment) | ✅ |
+| 8 | Scope and grants use the signed-in patient's address (fixed 2026-12-06) | ✅ |
+| 9 | Revocation with what it does and does not do | ✅ |
+| 10 | Active / Expired / Revoked for patient and clinician (chain time) | ✅ |
+| 11 | Activity from chain events with the receipt verification rule | ✅ |
+| 12 | T1–T5 template picker with chain-time interval (run disabled) | ✅ |
+| 13 | Research funding, refusal, refund, ledger on chain | ✅ |
+| 14 | Distinct states: loading, empty, denied, unavailable, signed out, not offered yet | ✅ |
+| 15 | Live Overview counts from the gateway | ✅ |
+| 16 | Responsive layouts and accessibility checks | ✅ |
+| 17 | Nothing sensitive on chain, in browser storage or in logs from the frontend | ✅ |
+| 18 | Logic, end-to-end and real-gateway tests | ✅ |
+| 19 | Documentation: README, this table, gateway requests, live-mode setup | ✅ |
+| 20 | Screen flow and wireframes | ✅ |
+
+Not counted because they are your own actions, not work: push and PR (after your go), the work-log
+entry through the Proposal Workbench.
+
+**Overall E5: 75 %.** Counted three ways, all giving about the same number (✅ = 1, 🟡 = ½, ⛔ = 0):
+
+- E5 responsibilities above: 6 ✅ + 3 🟡 + 1 ⛔ → 7.5 / 10 = **75 %**
+- Functional requirements with a frontend part (20 rows that are not "—"): 10 ✅ + 10 🟡 → 15 / 20 = **75 %**
+- User stories S1–S12: 4 ✅ + 8 🟡 → 8 / 12 = **67 %**
+
+The remaining 25 % are the four gateway feature groups in [gateway-requests.md](gateway-requests.md).
+
+## Is every remaining item really blocked? (checked 2026-12-06)
+
+| Remaining item | Why the frontend cannot finish it alone |
+|---|---|
+| Clinician request, Pending/Refused (FR-10, FR-14, S3, S5) | `ConsentManager` has only `grantAccess`, `revokeGrant`, `recordRelease`: no request on chain. Requests must be stored by the gateway; no endpoint or shape exists |
+| Query results T1–T5 (FR-16–FR-19, FR-27, S6, S7) | Results come from decrypting records inside the gateway; the browser never holds the data or keys. No endpoint or response shape exists |
+| Receipt details and Verified (FR-21, NFR-13, S8) | The private receipt is written by the gateway. The demo script says the commitment covers encrypted receipt bytes; the frontend hashes a JSON form. The rule must be agreed before "Verified" can be trusted |
+| Research purpose, fields, approval, export (FR-22, FR-23, S9) | `fundResearchRequest(requestId, patient, scopeCommitment, fee, expiresAt)` has no purpose or field list, so the terms must live in the gateway; the export is a gateway release |
+| Settlement (FR-24, FR-25, S10) | `settleResearch` is called by the allowlisted gateway with a release id; the frontend already shows the resulting state |
+| Fail-closed release (FR-20, FR-26, S12 release part) | Happens inside the gateway's release path |
+
+Collecting study purpose or requested fields in the form without an endpoint would show something
+that is never sent or enforced, so the form keeps labelling them "not connected" instead.
+
+## Remaining tasks
+
+1. Your go: push `feat/frontend-gateway` and open the PR (after `gateway_api` is merged, or note the dependency).
+2. Send the short list (gateway-requests.md / WhatsApp text) to Bahattin, Ayset and Hasan.
+3. When an endpoint lands: requests → queries → receipts → research, each behind its disabled button today.
+4. Demo: Mode C steps 1–4 can be shown live now; the rest stays "Blocked" in the demo record.
