@@ -13,6 +13,10 @@
  *                                         own list: a transaction WITHOUT a nonce gets (chain nonce + n),
  *                                         a nonce supplied by the site is used as given
  *   window.__wallet.sent               -> the nonce each eth_sendTransaction carried from the site (or null)
+ * sessionStorage "shim-slow-start" = "1" -> until the page connects, eth_accounts answers 3 s late (with the
+ *                                         answer of the moment it was asked), like a slow wallet at page load
+ *   window.__wallet.rejectAfter = n    -> the next n transactions are sent, the one after them is rejected
+ *                                         (4001), like a person stopping half-way through a series
  *   window.__wallet.nextAccount = addr -> the next wallet_requestPermissions (account picker) picks addr
  * sessionStorage "shim-permitted" (JSON list) adds accounts the site may also use, like MetaMask after
  * several accounts were connected once: eth_accounts lists the selected account first, then the others,
@@ -26,7 +30,7 @@
   const RPC = window.__SHIM_RPC || "http://127.0.0.1:8546";
   // Account #2 (patient) by default; a test switches account with sessionStorage "shim-account".
   let ACCT = sessionStorage.getItem("shim-account") || "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
-  const L = {}; const w = (window.__wallet = { reject: false, failSend: false, nonceOffset: 0, staleNonce: 0, sent: [], nextAccount: null, log: [] });
+  const L = {}; const w = (window.__wallet = { reject: false, failSend: false, nonceOffset: 0, staleNonce: 0, sent: [], rejectAfter: null, nextAccount: null, log: [] });
   const rpc = (method, params) => fetch(RPC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method, params }) })
     .then(r => r.json()).then(j => { if (j.error) { const e = new Error(j.error.message); e.code = j.error.code; e.data = j.error.data; throw e; } return j.result; });
   const rejectErr = () => { const e = new Error("User rejected the request."); e.code = 4001; return e; };
@@ -39,8 +43,12 @@
       w.log.push(method);
       const connected = sessionStorage.getItem("shim-connected") === "1";
       switch (method) {
-        case "eth_requestAccounts": sessionStorage.setItem("shim-connected", "1"); return permitted();
-        case "eth_accounts": return connected ? permitted() : [];
+        case "eth_requestAccounts": w.requested = true; sessionStorage.setItem("shim-connected", "1"); return permitted();
+        case "eth_accounts": {
+          const answer = connected ? permitted() : [];
+          if (sessionStorage.getItem("shim-slow-start") === "1" && !w.requested) await new Promise((r) => setTimeout(r, 3000));
+          return answer;
+        }
         case "wallet_revokePermissions": sessionStorage.removeItem("shim-connected"); (L.accountsChanged || []).forEach(f => f([])); return null;
         case "wallet_switchEthereumChain": case "wallet_addEthereumChain": return null;
         case "wallet_requestPermissions":
@@ -60,6 +68,7 @@
         case "personal_sign": if (w.reject) throw rejectErr(); return rpc("personal_sign", [params[0], fromOf(params[1])]);
         case "eth_sendTransaction":
           if (w.reject) throw rejectErr();
+          if (w.rejectAfter !== null) { if (w.rejectAfter === 0) { w.rejectAfter = null; throw rejectErr(); } w.rejectAfter--; }
           if (w.failSend) { const e = new Error("Internal JSON-RPC error."); e.code = -32603; throw e; }
           w.sent.push(params[0]?.nonce ?? null);
           if (w.nonceOffset || (w.staleNonce && params[0]?.nonce == null)) {

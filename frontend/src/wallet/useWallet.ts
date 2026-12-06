@@ -73,6 +73,8 @@ export function useWallet(enabled = true): UseWallet {
   const latest = useRef<{ address: Address | null; chainId: bigint | null }>({ address: null, chainId: null });
   latest.current = { address, chainId };
   const sessionRef = useRef<WalletSession | null>(null);
+  /** Bumped by every newer wallet update (connect, account picker, MetaMask events), so a slower, older read is ignored. */
+  const walletSeq = useRef(0);
   sessionRef.current = session;
 
   // Restore an existing connection (no prompt) and follow MetaMask account/chain changes.
@@ -80,8 +82,12 @@ export function useWallet(enabled = true): UseWallet {
   useEffect(() => {
     const eth = getInjectedProvider();
     if (!enabled || !eth) return;
+    // The first read can answer after the person already connected (or MetaMask reported a change);
+    // its older answer ("no account") must not undo that, so it applies only if nothing changed since.
+    const seq = ++walletSeq.current;
     readWalletState()
       .then((s) => {
+        if (seq !== walletSeq.current) return;
         setAddress(s.address);
         setAccounts(s.accounts);
         setChainId(s.chainId);
@@ -89,6 +95,7 @@ export function useWallet(enabled = true): UseWallet {
       .catch(() => undefined);
 
     const onAccounts = (...args: unknown[]) => {
+      walletSeq.current++;
       resetBrowserProvider();
       const list = ((args[0] as string[] | undefined) ?? []).map((a) => getAddress(a) as Address);
       setAccounts(list);
@@ -102,6 +109,7 @@ export function useWallet(enabled = true): UseWallet {
       setSession(null);
     };
     const onChain = (...args: unknown[]) => {
+      walletSeq.current++;
       resetBrowserProvider();
       setChainId(BigInt(args[0] as string));
       setSession(null);
@@ -150,6 +158,7 @@ export function useWallet(enabled = true): UseWallet {
     () =>
       run("connecting", async () => {
         const s = await connectWallet();
+        walletSeq.current++;
         resetBrowserProvider();
         setAddress(s.address);
         setAccounts(s.accounts);
@@ -163,6 +172,7 @@ export function useWallet(enabled = true): UseWallet {
       run("choosing", async () => {
         setSession(null);
         const s = await chooseWalletAccount(wanted ? (a) => devRoleFor(a) === wanted : undefined);
+        walletSeq.current++;
         resetBrowserProvider();
         setAddress(s.address);
         setAccounts(s.accounts);

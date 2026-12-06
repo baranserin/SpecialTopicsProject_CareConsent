@@ -224,7 +224,20 @@ async function main() {
     await axeCheck("the sign-in page");
 
     // ---------------------------------------------------------------- sign-in and chrome
-    check("signs in as the patient on Anvil (sidebar visible)", await signIn());
+    // The wallet answers the page's first read late; the person presses Connect before that answer
+    // arrives. The old answer ("no account") must not undo the connection.
+    await ev("sessionStorage.setItem('shim-slow-start', '1')");
+    await send("Page.navigate", { url: APP_URL });
+    await waitFor("!!document.querySelector('.login-cta') && !document.querySelector('.login-account')");
+    await click(".login-cta");
+    await waitFor("!!document.querySelector('.login-account')");
+    await sleep(3600); // the late first answer has arrived by now
+    const stillConnected = await ev("!!document.querySelector('.login-account')");
+    const firstSignIn = await signIn();
+    const connectRequests = await ev("window.__wallet.log.filter(m => m === 'eth_requestAccounts').length");
+    await ev("sessionStorage.removeItem('shim-slow-start')");
+    check("signs in as the patient on Anvil (sidebar visible)", firstSignIn);
+    check("a slow first wallet read does not undo a connect made meanwhile (still connected, one connect, then sign-in)", stillConnected === true && firstSignIn && connectRequests === 1, `connected after the late answer: ${stillConnected}, ${connectRequests} connect request(s)`);
     await sleep(1200); await shot("01-home");
     const chipHeight = await ev("document.querySelector('.netstatus-chip')?.getBoundingClientRect().height");
     check("network status is a compact chip in the topbar (<= 40px)", chipHeight && chipHeight <= 40, `height ${chipHeight}`);
