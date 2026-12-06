@@ -123,11 +123,11 @@ The counts cover case specifications. The 27 O3 access-control scenarios and 10 
 
 1. Start with empty import and registry state. Authenticate as the owning Patient for each submission.
 2. Import all manifest entries and record the accepted profile and resource identifiers by owner and type.
-3. Inspect mapped RDF and SHACL reports. Join source IDs, subject, provenance and version identifiers to the manifest and count distinct accepted resources.
+3. Inspect mapped RDF and SHACL reports. Resolve each ACC resource's relative Patient reference to the Patient entry with its `urn:fixture` full URL. Join source IDs, subject, provenance and version identifiers to the manifest and count distinct accepted resources. Inspect the RDF datatype of both whole and fractional Observation quantities and compare the populated quantity inventory to the source FHIR.
 
-**Expected results.** Exactly 50 listed profiles and all 1,000 valid resources are accepted and mapped. Each accepted resource has the expected owner, traceable source and version provenance, an opaque version IRI and a conforming graph.
+**Expected results.** Exactly 50 listed profiles and all 1,000 valid resources are accepted and mapped. Each accepted resource has the expected owner, traceable source and version provenance, an opaque version IRI and a conforming graph. Each relative reference resolves to the expected Patient. All populated mapped Observation quantities use `xsd:decimal`.
 
-- **Actual result.** The fixture audit validated 50 bundles and reference-mapped 1,000 clinical resources in Python. Integrated import and mapping await execution.
+- **Actual result.** The pinned fixture audit validated 50 bundles and reference-mapped 1,000 clinical resources. The 6 December current Python reference check repeated these counts and verified 200 populated quantities as `xsd:decimal` in both Turtle and JSON-LD. Integrated import, reference resolution and engine validation await execution. [Current Python reference](acceptance-test-fixtures.md#current-python-reference-on-6-december-2026)
 - **Execution status.** Blocked. The committed full-scale inputs are verified. The integrated FHIR/Jena import path is unavailable.
 - **Evidence reference.** [1 December permanent dataset verification](evidence/issue-8/permanent-dataset-2026-12-01.txt) · [2 December portable verification transcript](evidence/issue-8/rtm-validation-2026-12-02.txt). Integrated run record pending.
 
@@ -188,15 +188,15 @@ The counts cover case specifications. The 27 O3 access-control scenarios and 10 
 - **Related use cases.** UC-02
 - **Acceptance objectives.** O1
 - **Preconditions.** Provide integrated import, Jena SHACL and a test seam at mapped graph input before storage.
-- **Test data or fixtures.** `p01.fhir.json`, `p02.fhir.json`, `p01.ttl`, `careconsent-shapes.ttl`, project terminology and a temporary mutation removing the sole `cc:subject` of one `HealthRecordVersion`.
+- **Test data or fixtures.** `p01.fhir.json`, `p02.fhir.json`, `p01.ttl`, `careconsent-shapes.ttl`, project terminology, a whole-valued Observation and two independent temporary graph mutations. Remove the sole `cc:subject` from one `HealthRecordVersion` in the first. Replace an Observation's `cc:valueQuantity` datatype with `xsd:integer` while keeping its whole numeric value and all other triples in the second.
 
 **Execution steps**
 
 1. Submit P02 data in a Patient P01 session and record rejection and storage activity.
 2. Run an unmodified mapped record as its correct owner through Jena SHACL as the conforming control.
-3. Repeat with the graph mutation just before SHACL, keeping FHIR input unchanged. Record the engine report and downstream calls.
+3. Repeat with each graph mutation independently just before Jena SHACL, keeping FHIR input unchanged. Record the engine report and observe the calls to encryption, manifest insertion, pinning and registration.
 
-**Expected results.** Foreign-owner import is denied. The control conforms. The mutated graph reports a `VersionShape` violation on `cc:subject` and is rejected before pinning or registration. Python reference validation does not establish this engine result.
+**Expected results.** Foreign-owner import is denied. The control conforms. The missing subject reports a `VersionShape` violation on `cc:subject`. The changed datatype reports a datatype violation on `cc:valueQuantity`. Both variants are rejected before encryption, manifest insertion, pinning or registration. Capture the actual engine decisions independently of the Python reference.
 
 - **Actual result.** Pending execution.
 - **Execution status.** Blocked. Integrated FHIR/Jena import and the controlled pre-storage graph seam are unavailable.
@@ -218,14 +218,14 @@ The counts cover case specifications. The 27 O3 access-control scenarios and 10 
 
 **Execution steps**
 
-1. Store each accepted version. Record opaque ID and registry digest and verify CID association in the protected off-chain manifest.
-2. Fetch each envelope and independently compute SHA-256 over exact stored bytes. Compare with the confirmed registry commitment before authenticated decryption.
+1. Store each accepted version and have the owning patient sign its on-chain registration. Record the opaque ID, confirmed registry owner and digest, and verify CID association in the protected off-chain manifest.
+2. Fetch each envelope and independently compute SHA-256 over its exact stored bytes. In the matching-registration subcase, verify the computed digest against the manifest and confirmed registry digest and confirm the registry owner matches the manifest owner. Observe all checks completing before key unwrap and authenticated decryption.
 3. Compare recovered payload with accepted input. Inspect that the private object is ciphertext and use protected comparisons for key and nonce uniqueness.
 
-**Expected results.** All 1,000 covered versions round-trip. Digest comparison precedes decryption. AES-256-GCM uses a fresh key and nonce per version. Ciphertext remains on private IPFS and the CID is retained in the protected off-chain manifest. Complete TC-STO-002 and TC-SEC-001 for the remaining O2 evidence.
+**Expected results.** All 1,000 covered versions round-trip. The matching-registration subcase confirms both digest comparisons and the owner check before key unwrap and decryption. AES-256-GCM uses a fresh key and nonce per version. Ciphertext remains on private IPFS and the CID is retained in the protected off-chain manifest. Complete TC-STO-002 and TC-SEC-001 for the remaining O2 evidence.
 
 - **Actual result.** Pending execution.
-- **Execution status.** Blocked. The 1,000 source resources are available and verified. The integrated storage, key and registry paths needed for encrypted round trips are unavailable.
+- **Execution status.** Blocked. The 1,000 source resources are available and verified. Storage, key handling and the registry adapter have component evidence. Acceptance still needs a candidate run of the full workload through actual private Kubo and the registry.
 - **Evidence reference.** [1 December permanent dataset verification](evidence/issue-8/permanent-dataset-2026-12-01.txt) · [2 December portable verification transcript](evidence/issue-8/rtm-validation-2026-12-02.txt). Integrated run record pending.
 
 #### TC-STO-002 — Reject the 20 O2 tampered-envelope or wrong-key inputs
@@ -237,7 +237,7 @@ The counts cover case specifications. The 27 O3 access-control scenarios and 10 
 - **Related user stories.** S2, S12
 - **Related use cases.** UC-03, UC-15
 - **Acceptance objectives.** O2
-- **Preconditions.** Select ten pinned valid versions with non-empty ciphertext bodies. Record digests and provide controlled retrieval and key-service fault injection.
+- **Preconditions.** Select ten pinned valid versions with non-empty ciphertext bodies. Record digests and provide controlled retrieval, key-service and registry fault injection with observable unwrap and decrypt calls.
 - **Test data or fixtures.** The committed [storage-negative manifest](../acceptance/fixtures/storage-negative-manifest.json) defines ST-X01–ST-X20. Bind each definition to the required runtime version and retain per-scenario setup evidence. The FHIR negative set is separate.
 
 **Execution steps**
@@ -245,11 +245,20 @@ The counts cover case specifications. The 27 O3 access-control scenarios and 10 
 1. Verify a successful control for each version. Substitute the changed envelope at retrieval for ST-X01–ST-X10, keeping registry digest unchanged.
 2. Restore each envelope. Substitute the designated incorrect key after a successful digest gate for ST-X11–ST-X20.
 3. For each variant, inspect gate, decrypt call, response and receipt and settlement side effects. Restore injected values.
+4. With the envelope and manifest held at the successful control, run the additional registry subcases below independently and restore the matching control between them.
+
+| Planned registry subcase | Isolated condition | Expected observation |
+| --- | --- | --- |
+| Incorrect registered digest | Keep the confirmed owner correct and provide a confirmed digest different from the exact envelope digest. | Integrity rejection at registry digest verification. |
+| Incorrect registered owner | Keep the confirmed digest correct and provide a confirmed owner different from the manifest owner. | Integrity rejection at registry owner verification. |
+| Blockchain unavailable | Make the blockchain connection unavailable during the registry lookup, after the successful manifest digest check. | Unavailable outcome before key unwrap or decryption. |
+
+For each registry subcase, observe zero unwrap and decrypt calls, no clinical output or key disclosure, and no release receipt or settlement. These checks are additional to the 20 storage-negative manifest cases.
 
 **Expected results.** Reject all 20 variants. A modified envelope fails before authenticated decryption. An incorrect key with the original envelope fails authenticated decryption without partial plaintext or key. No clinical response or eligible settlement is produced.
 
 - **Actual result.** Pending execution.
-- **Execution status.** Blocked. The 20 scenario definitions are available and verified. Live fault execution requires successful runtime registration, integrated retrieval and controlled key-service and retrieval faults.
+- **Execution status.** Blocked. The 20 scenario definitions are available and verified. Acceptance still needs live retrieval and controlled registry, retrieval and key-service faults against a successfully registered runtime baseline.
 - **Evidence reference.** [1 December permanent dataset verification](evidence/issue-8/permanent-dataset-2026-12-01.txt) · [2 December portable verification transcript](evidence/issue-8/rtm-validation-2026-12-02.txt). Live fault run record pending.
 
 #### TC-STO-003 — Restrict manifest and key-service access
@@ -984,11 +993,13 @@ These are scenario labels for future harness inputs. Select V01–V10 as the fir
 
 **Team-reported evidence.** The proposal work log reports verification of 48 registry/consent and 23 settlement tests. Treat these as reported contract-layer results pending linked logs and candidate reproduction. Existing frontend and backend test sources are reusable artefacts. This specification records no new execution or acceptance pass. [Proposal work log](../proposal/CareConsent_Patient-Controlled_Health_Data_and_Aud_proposal.json)
 
+**Component evidence reviewed on 6 December 2026.** PR #13 records 76/76 Foundry tests from the earlier contract verification, 199/199 default backend tests across 27 classes and 9/9 live Anvil tests (six adapter and three chain-anchored storage checks). The chain-anchored checks use fake Kubo. Use that evidence for the applicable component assertions in TC-STO-001, TC-STO-002, TC-VER-001 and TC-SEC-001. The new registry subcases and the real private-Kubo workload are pending execution. See the dated RTM section for both attributed frontend totals and their unresolved discrepancy. [Component evidence and provenance](requirements-traceability-matrix.md#component-evidence-on-6-december-2026)
+
 ## 7. Known Blockers and Unresolved Test Oracles
 
 | Blocker or decision | Effect on these specifications |
 | --- | --- |
-| Integrated stack and environment | The earlier planning checkout had placeholder routes. PR #10 introduced Clinician and Researcher component workspaces. The storage branch supplies storage components. Integrated runs still require authenticated gateway sessions, clinical request and query APIs, receipt verification, complete research approval and exports, plus Jena, the key service, private Kubo and local Anvil. [Demo runbook and pinned upstream sources](demo-script.md). |
+| Integrated stack and environment | The earlier planning checkout had placeholder routes. PR #10 introduced Clinician and Researcher component workspaces. Main includes the merged storage pipeline with manifest, key and EVM adapters. The live Anvil evidence covers the real chain with fake Kubo. Integrated runs still require authenticated gateway sessions, clinical request and query APIs, receipt verification, complete research approval and exports, plus Jena, the key service, private Kubo and local Anvil. [Demo runbook and pinned upstream sources](demo-script.md). |
 | Gateway interface and recovery | Confirm API paths, payloads, authenticated role resolution and error format. Confirm durable release identity, reconciliation and retry behaviour after uncertainty. Test semantic outcome classes with the agreed API rather than prescribing status codes. |
 | Query semantics | The fixed S6 timestamps and ten fixture results remain the baselines. Confirm general interval and status handling and the final projection with owners. QF04 is a controlled boundary fixture. |
 | Empty-result receipt | Confirm whether an authorised zero-row result requires anchoring. Continue to test correct empty status, consent enforcement and projection controls. |

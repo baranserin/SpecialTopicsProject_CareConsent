@@ -206,6 +206,8 @@ They define planned evaluation criteria, not achieved results.
 | O5 - Research settlement | 10 of 10 settlement cases matched, with exactly-once payment for approved releases | FR-22 to FR-25, NFR-14 |
 | O6 - Scope and reproducibility | Every merged feature aligned with a planned epic, synthetic acceptance fixtures only and no excluded integrations or real-money features | NFR-17 to NFR-20 |
 
+**O3 supporting requirements.** FR-02 covers the gateway wallet challenge. NFR-03 covers replay protection through a nonce, domain, chain identifier and short expiry. Exercise these controls in TC-AUTH-001 and TC-AUTH-002 under the existing O3 threshold. [Detailed acceptance cases](test-cases.md#authentication-and-role-control)
+
 Actual test results and supporting evidence will be recorded
 in the acceptance test report after execution.
 
