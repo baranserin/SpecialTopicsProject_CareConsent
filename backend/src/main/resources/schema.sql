@@ -33,3 +33,32 @@ CREATE TABLE IF NOT EXISTS scope_manifest (
 	version_ids_sealed VARBINARY(16384) NOT NULL,
 	created_at         TIMESTAMP(6) WITH TIME ZONE NOT NULL
 );
+
+-- Clinical (treatment) access requests (FR-10). Off-chain only: a clinician asks, the patient refuses or
+-- approves by signing grantAccess and linking the grant here. Holds opaque ids only, no clinical field.
+CREATE TABLE IF NOT EXISTS access_request (
+	request_id        BINARY(32)     NOT NULL PRIMARY KEY,
+	clinician_address CHAR(42)       NOT NULL,
+	patient_address   CHAR(42)       NOT NULL,
+	version_ids       VARBINARY(8192) NOT NULL,
+	requested_days    INT            NOT NULL,
+	requested_at      TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+	state             VARCHAR(16)    NOT NULL,
+	grant_id          BINARY(32)     UNIQUE,
+	decided_at        TIMESTAMP(6) WITH TIME ZONE
+);
+
+CREATE INDEX IF NOT EXISTS access_request_patient ON access_request (patient_address);
+CREATE INDEX IF NOT EXISTS access_request_clinician ON access_request (clinician_address);
+
+-- Research request terms (K3): the study purpose and approved fields of a request funded on chain, bound
+-- to its requestId and immutable once written. The version list is the scope manifest of scope_commitment.
+CREATE TABLE IF NOT EXISTS research_terms (
+	request_id         BINARY(32)    NOT NULL PRIMARY KEY,
+	researcher_address CHAR(42)      NOT NULL,
+	patient_address    CHAR(42)      NOT NULL,
+	scope_commitment   BINARY(32)    NOT NULL,
+	study_purpose      VARCHAR(500)  NOT NULL,
+	fields             VARCHAR(1000) NOT NULL,
+	created_at         TIMESTAMP(6) WITH TIME ZONE NOT NULL
+);

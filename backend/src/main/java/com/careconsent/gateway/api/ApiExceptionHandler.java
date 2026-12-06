@@ -11,6 +11,8 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import com.careconsent.gateway.access.NoSuchRequestException;
+import com.careconsent.gateway.access.TermsAlreadyFixedException;
 import com.careconsent.gateway.auth.AuthenticationFailedException;
 import com.careconsent.gateway.auth.ChallengeCapacityException;
 import com.careconsent.gateway.auth.UnsupportedAccountException;
@@ -40,6 +42,7 @@ import com.careconsent.gateway.storage.StorageUnavailableException;
  * <li>{@link ChallengeCapacityException} → 503 {@code UNAVAILABLE}</li>
  * <li>{@link ImportRejectedException} → 422 {@code VALIDATION_FAILED} with the rule/field list</li>
  * <li>{@link ForeignPatientException}, {@link NotYourVersionException} → 403 {@code DENIED}</li>
+ * <li>{@link NoSuchRequestException}, {@link TermsAlreadyFixedException} → 403 {@code DENIED}</li>
  * </ul>
  * Only validation messages reach the client; the others get a fixed text. Every case fails closed:
  * the handler runs instead of the normal response, so no partial result is sent.
@@ -121,6 +124,17 @@ public class ApiExceptionHandler {
 	@ExceptionHandler(NotYourVersionException.class)
 	ResponseEntity<ApiError> notYourVersion(NotYourVersionException ex) {
 		return respond(HttpStatus.FORBIDDEN, ApiError.DENIED, "no such version for this patient");
+	}
+
+	@ExceptionHandler(NoSuchRequestException.class)
+	ResponseEntity<ApiError> noSuchRequest(NoSuchRequestException ex) {
+		return respond(HttpStatus.FORBIDDEN, ApiError.DENIED, "no such request for this account");
+	}
+
+	@ExceptionHandler(TermsAlreadyFixedException.class)
+	ResponseEntity<ApiError> termsFixed(TermsAlreadyFixedException ex) {
+		return respond(HttpStatus.FORBIDDEN, ApiError.DENIED,
+				"the terms of this research request are already fixed and cannot change");
 	}
 
 	private static ResponseEntity<ApiError> respond(HttpStatus status, String code, String message) {
