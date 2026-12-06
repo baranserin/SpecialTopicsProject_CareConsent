@@ -1,13 +1,14 @@
 # CareConsent Gateway — HTTP API
 
 Base URL in development: `http://localhost:8080`. All bodies are JSON (`Content-Type: application/json`).
-This document grows with each backend phase; it currently covers health, wallet sign-in and the
-patient's records.
+This document grows with each backend phase; it currently covers health, wallet sign-in, the
+patient's records, and access requests with consent scopes.
 
 - [Conventions](#conventions)
 - [Health](#health)
 - [Wallet sign-in](#wallet-sign-in)
 - [Records](#records)
+- [Access requests and consent](#access-requests-and-consent)
 - [Connecting the frontend](#connecting-the-frontend)
 
 ## Conventions
@@ -290,6 +291,152 @@ Compares the chain with the gateway's manifest for one of the wallet's versions:
 
 An unknown versionId and another patient's versionId get the same 403 `DENIED`. A malformed or zero
 versionId is 422.
+
+## Access requests and consent
+
+A request is never a grant, and no endpoint in this section returns a health field (FR-14). Clinical
+data leaves the gateway only through the release path (phase 9), after the consent check below.
+
+### Flow
+
+**Treatment** requests live off-chain at the gateway:
+
+1. The clinician sends `POST /api/access-requests` → `pending`.
+2. The patient either refuses it (`POST /api/access-requests/{id}/refuse` → `refused`) or approves it:
+   1. `POST /api/scopes` with the versions to share. These may be fewer than were requested, but never
+      others. The response gives the `scopeCommitment`.
+   2. The wallet signs `ConsentManager.grantAccess(grantId, clinician, Treatment, scopeCommitment, expiresAt)`.
+   3. After confirmation, `POST /api/access-requests/{id}/grant` with `{ grantId }`.
+3. From then on, the request's status is the grant's on-chain status: `active`, `expired` or `revoked`.
+
+**Research** requests live on chain:
+
+1. The researcher funds the request with their own wallet (`fundResearchRequest`).
+2. The researcher fixes the terms with `POST /api/research-requests/{requestId}/terms`.
+3. The patient refuses on chain (`refuseResearchRequest`), or approves by signing a separate Research
+   grant over the same `scopeCommitment`.
+
+The gateway never signs either of these patient or researcher transactions.
+
+### `POST /api/scopes` — patient
+
+```json
+{ "versionIds": ["0x…", "0x…"] }
+```
+→ 200
+```json
+{ "scopeCommitment": "0x…", "patient": "0x3c44…93bc", "versionIds": ["0x…", "0x…"] }
+```
+
+- `scopeCommitment = keccak256(abi.encode(patient, sortedVersionIds))`. This is the same value the
+  frontend's `computeScopeCommitment` produces.
+- `versionIds` in the response are sorted the way they are committed.
+- Every version must be the wallet's own, registered on chain by the wallet with the stored digest, and
+  not retired.
+  - An unknown version or another patient's version → 403 `DENIED`.
+  - A version that is unregistered, has a mismatched digest or is retired → 422.
+- The gateway stores the list sealed under the KEK and never changes it. Registering the same list
+  again returns the same commitment.
+
+### `POST /api/access-requests` — clinician
+
+```json
+{ "patient": "0x3C44…93BC", "purpose": "treatment", "versionIds": ["0x…"], "requestedDays": 30 }
+```
+→ 201 with the request (shape below).
+
+- `purpose` may be omitted. It must not be research: research requests are funded on chain.
+- `patient` must be a patient account on this gateway.
+- `versionIds` must have 1–256 distinct, non-zero entries.
+- `requestedDays` must be 1–365.
+- Version ownership is not checked here, so a request reveals nothing about which versions exist.
+
+### `GET /api/access-requests` — any signed-in role
+
+Returns the caller's own requests:
+- **Patient:** treatment requests addressed to them, and research requests about them that have terms.
+- **Clinician:** the requests they made.
+- **Researcher:** their research requests that have terms.
+
+Each item extends `AccessRequestItem` from `frontend/src/api/requests.ts`:
+
+```json
+{ "requestId": "0x…", "kind": "treatment", "requester": "0x90f7…b906", "requesterLabel": "Clinician 0x90f7…b906",
+  "patient": "0x3c44…93bc", "purpose": 1, "versionIds": ["0x…"], "requestedAt": 1800000000,
+  "requestedDays": 30, "status": "pending", "grantId": null,
+  "scopeCommitment": null, "studyPurpose": null, "fields": null, "expiresAt": null, "fee": null }
+```
+
+| `kind` | `status` values | Extra fields |
+|---|---|---|
+| `treatment` | `pending`, `refused`, then the linked grant's `active`, `expired` or `revoked` | `requestedDays`, `grantId` |
+| `research` | The chain's `funded`, `refused`, `settled`, `refunded` or `expired` | `scopeCommitment`, `studyPurpose`, `fields`, `expiresAt`, `fee` (test credits, as a string) |
+
+Every time comes from the chain, never from the server clock. If the chain cannot be read, the response
+is 503.
+
+### `POST /api/access-requests/{requestId}/refuse` — patient
+
+Refuses one of the patient's own pending treatment requests and returns it as `refused`.
+- Another patient's request and an unknown request get the same 403 `DENIED`.
+- A request that is no longer pending → 422.
+
+### `POST /api/access-requests/{requestId}/grant` — patient
+
+Body: `{ "grantId": "0x…" }`. Links a confirmed grant to a pending request and returns the request with
+`status: "active"`.
+
+The grant must:
+- belong to this patient;
+- be a Treatment grant to the requesting clinician;
+- be active at the latest block;
+- have its scope registered at `/api/scopes`;
+- name only versions from the request.
+
+A grant can be linked to one request only. Any other case → 422.
+
+### `POST /api/research-requests/{requestId}/terms` — researcher
+
+```json
+{ "studyPurpose": "Synthetic medication-use study",
+  "fields": ["medicationCodeableConcept", "effectivePeriod"],
+  "versionIds": ["0x…"] }
+```
+→ 200 with the research item.
+
+This implements decision K3: the gateway binds the terms to the funded `requestId`.
+- The request must already be funded on chain by the caller and still be `funded`.
+- `scopeCommitment(patient, versionIds)` must equal the commitment the request was funded with. The list
+  then becomes that commitment's scope manifest.
+- `fields` must come from the research allowlist: `medicationCodeableConcept`, `effectivePeriod`,
+  `status`, `code`, `category`, `clinicalStatus`, `verificationStatus`, `onsetDateTime`,
+  `abatementDateTime`, `effectiveDateTime`, `valueQuantity`, `interpretation`, `criticality`.
+  Direct identifiers (`subject`, `identifier`, names, notes) are never allowed.
+- Terms cannot change once stored. Sending the same terms again is a no-op. Different terms → 403
+  `DENIED`.
+- Another researcher's request and an unknown request → 403 `DENIED`.
+
+### Consent check (gateway internal, used by the release path)
+
+`ConsentGuard.check(grantId, caller, purpose, patient, versionIds)` reads one chain snapshot. It stops
+at the first failing step:
+1. The request names at least one version and no version twice.
+2. The grant exists.
+3. The grantee is the caller.
+4. The purpose matches.
+5. The owner is the patient being asked about.
+6. The grant is neither revoked nor expired. The rule is `now < expiresAt`, with `now` taken from the
+   block.
+7. The stored scope recomputes to the grant's commitment over the **full** list.
+8. `isAccessAuthorized` agrees.
+9. Every requested version is in the list.
+10. Every requested version is still registered by the patient with the stored digest, and not retired.
+
+It reads no key and decrypts nothing. If the chain is unavailable, it throws and the call fails closed
+with 503. The TC-CON-002 rows are covered in `ConsentDecisionMatrixTest`:
+- C06–C21 are tested at the guard.
+- C22–C23 are tested over HTTP in `AccessEndpointsTest`.
+- C15a, C15b and C20's transmission boundary need the release path (phase 9).
 
 ## Connecting the frontend
 
