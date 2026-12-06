@@ -245,6 +245,20 @@ async function main() {
     check("the account menu says the session was verified by the gateway", /verified by the gateway/.test(acct), acct.replace(/\s+/g, " ").slice(0, 80));
     await click(".account-btn");
 
+    // ------------------------------------------------ live pages without a gateway endpoint yet
+    await waitFor("!!document.querySelector('.ov-records')", 15000);
+    await waitFor("!/Reading your records/.test(document.querySelector('.ov-records')?.innerText || 'Reading your records')", 30000);
+    const ovRecords = await text(".ov-records");
+    check("Overview counts the patient's gateway records, not synthetic ones", /Gateway/.test(ovRecords) && !/Synthetic|synthetic/.test(ovRecords), ovRecords.replace(/\s+/g, " ").slice(0, 70));
+    await nav("Requests");
+    await waitFor("/does not offer treatment access requests yet/.test(document.querySelector('main')?.innerText || '')");
+    const reqText = await text("main");
+    check("Requests says the gateway does not offer access requests yet (not an outage, no demo data)", /does not offer treatment access requests yet/.test(reqText) && !/Service unavailable/.test(reqText) && !/synthetic demo data/.test(reqText));
+    await nav("Activity");
+    await waitFor("/Receipt details are not available yet/.test(document.querySelector('main')?.innerText || '')", 30000);
+    const actText = await text("main");
+    check("Activity says receipt details are not available yet, so nothing is Verified", /Receipt details are not available yet/.test(actText), /Receipt details are not available yet/.test(actText) ? "" : actText.replace(/\s+/g, " ").slice(0, 300));
+
     // ------------------------------------------------ records from the gateway (S1)
     await nav("My records");
     await waitFor("/Gateway · signed in/.test(document.querySelector('.ph-marks')?.innerText || '')");
