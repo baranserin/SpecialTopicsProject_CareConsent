@@ -4,7 +4,7 @@
  */
 import { hexlify, randomBytes, type EventLog } from "ethers";
 import { getContract } from "./contracts";
-import { readChainTime } from "./grants";
+import { readChainTime, readNextBlockTime } from "./grants";
 import { chainNonce, runTransaction, type TxState } from "./transactions";
 import { EXPECTED_CHAIN_ID, getBrowserProvider } from "../wallet/wallet";
 import { USE_MOCK } from "../api/records";
@@ -113,7 +113,7 @@ export interface FundResearchInput {
   patient: Address;
   scopeCommitment: Bytes32;
   fee: bigint;
-  /** Seconds from the latest chain time until the request expires. */
+  /** Seconds from the chain time of the next block until the request expires. */
   durationSeconds: number;
 }
 
@@ -128,7 +128,7 @@ export async function fundResearch(
     "Fund research request",
     async () => {
       const signer = await getBrowserProvider().getSigner(input.researcher);
-      expiresAt = (await readChainTime()) + input.durationSeconds;
+      expiresAt = (await readNextBlockTime()) + input.durationSeconds;
       return getContract("ResearchSettlement", signer).fundResearchRequest(
         requestId,
         input.patient,

@@ -48,6 +48,7 @@ const GATEWAY = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8"; // account #1
 const CLINICIAN = "0x90F79bf6EB2c4f870365E785982E1f101E93b906"; // account #3
 const STRANGER = "0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc"; // account #5: not a known recipient
 const RESEARCHER = "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65"; // account #4
+const GRANT_CREATED_TOPIC = "0xd7de28a9a540a7464515c03ea598fcac35a7f2956fbe0a9056117ecb9320f485"; // GrantCreated(bytes32,address,address,uint8,bytes32,uint64,uint64)
 // Fresh-Anvil defaults for the other two contracts (same as the app's).
 const REG = env.RECORD_REGISTRY_ADDRESS ?? "0x5FbDB2315678afecb367f032d93F642f64180aa3";
 const RS = env.RESEARCH_SETTLEMENT_ADDRESS ?? "0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0";
@@ -293,10 +294,17 @@ async function main() {
     // it would number a transaction without a nonce 13 ahead of the chain. The app supplies the nonce.
     const nonceBefore = parseInt(await rpc("eth_getTransactionCount", [PATIENT, "pending"]), 16);
     await ev("window.__wallet.staleNonce = 13; window.__wallet.sent = []");
+    // The chain also sits idle for 3 hours first (no block is mined), like the manual chain between
+    // two actions: the grant must still last exactly the chosen duration from its own block.
+    await rpc("evm_increaseTime", [3 * 3600]);
     check("grant is confirmed on chain ('Permission created')", await (async () => { await click(".wizard-actions .btn", "Try again"); return waitFor("/Permission created/.test(document.querySelector('.modal')?.innerText||'')", 30000); })());
     const sentNonce = await ev("window.__wallet.sent[0]");
     check("the app sends the nonce the chain expects, so a stale wallet nonce cannot open a gap", sentNonce != null && Number(sentNonce) === nonceBefore && parseInt(await rpc("eth_getTransactionCount", [PATIENT, "latest"]), 16) === nonceBefore + 1, `sent ${sentNonce}, chain expected ${nonceBefore}`);
     check("nothing was left queued on the node", parseInt((await rpc("txpool_status")).queued, 16) === 0);
+    const created = (await rpc("eth_getLogs", [{ fromBlock: "latest", toBlock: "latest", address: CM, topics: [GRANT_CREATED_TOPIC] }]))[0];
+    const words = created ? created.data.slice(2).match(/.{64}/g).map((w) => BigInt("0x" + w)) : [];
+    const [expiresAt, grantedAt] = [Number(words[2] ?? 0), Number(words[3] ?? 0)];
+    check("after the chain sat idle the grant still lasts exactly 30 days from its own block (expiry counted from the next block, not the last one)", grantedAt > 0 && expiresAt - grantedAt === 30 * 86400, `granted ${grantedAt}, expires ${expiresAt}, ${(expiresAt - grantedAt) / 3600} h`);
     await ev("window.__wallet.staleNonce = 0");
     await sleep(1500);
     const block1 = await blockNow();
@@ -371,7 +379,7 @@ async function main() {
     await ev("window.__wallet.reject = false");
     await click(".modal .btn-outline", "Keep sharing");
 
-    castAs(PATIENT, CM, "grantAccess(bytes32,address,uint8,bytes32,uint64)", hex(0x5eed02), STRANGER, "1", hex(0x5c0be1), String(Math.floor(Date.now() / 1000) + 3600));
+    castAs(PATIENT, CM, "grantAccess(bytes32,address,uint8,bytes32,uint64)", hex(0x5eed02), STRANGER, "1", hex(0x5c0be1), String(Number(cast("block", "latest", "-f", "timestamp", "--rpc-url", RPC_URL)) + 3600)); // chain time, never the host clock
     await rpc("evm_increaseTime", [40 * 24 * 3600]); await rpc("evm_mine");
     await click(".panel-head .btn", "Refresh"); await sleep(1500);
     check("Expired group gained grants after the end date passed", (await count(2)) > base.expired, `expired ${base.expired} -> ${await count(2)}`);

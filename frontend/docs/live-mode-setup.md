@@ -86,6 +86,13 @@ MetaMask: the local network `http://127.0.0.1:8545`, chain ID `31337`, with Anvi
 records** and choose `semantic/fixtures/valid/p01.fhir.json`, then register the versions with MetaMask.
 To see a rejection, try `semantic/fixtures/invalid/N01.json`.
 
+### Chain clock
+
+The manual chain keeps real time across restarts: `npm run chain:manual` moves a clock that fell
+behind while the chain was stopped forward to UTC (one empty block, nothing earlier changes). An
+already running Anvil keeps the clock it had when it started; restart it through `chain:manual`
+(after `npm run chain:save`) to bring it up to date.
+
 ### Nonces
 
 MetaMask (13.59) numbers a transaction as the higher of the chain's next number and the end of the run

@@ -210,6 +210,11 @@ Notes:
     `frontend/.anvil/`, written every 5 seconds). A restart continues from the same block, nonces and
     grants. To move an Anvil that is already running onto this, run `npm run chain:save` (it only
     reads the chain), stop that Anvil, then `npm run chain:manual`.
+  - **Chain clock.** Anvil resumes a saved chain at the time of its last block, so the time the
+    chain was stopped would be missing (new grants dated days in the past). On start,
+    `chain:manual` moves the clock forward to the real UTC time with one empty block when it is more
+    than 60 seconds behind (`MANUAL_CHAIN_CLOCK_TOLERANCE`). Earlier blocks, dates, grants and nonces
+    are unchanged and the clock never moves back; the start message says what it did.
   - Whoever runs Anvil drops a queued transaction with
     `cast rpc anvil_dropTransaction <hash> --rpc-url http://127.0.0.1:8545`, so it is not confirmed later.
   - The end-to-end checks use their own chain on port 8546 and never touch 8545.
@@ -322,8 +327,8 @@ Two kinds of checks, both run from `frontend/`. `npm run build` also type-checks
 npm run build         # type check + production build
 npm run test:logic    # 75 logic tests (61 app rules + 14 gateway client), no chain or browser needed
 npm run test:gateway  # 47 checks against a REAL gateway (see below)
-npm run test:e2e      # 271 end-to-end checks on their own Anvil (port 8546, see prerequisites)
-npm run test:chain    # 8 checks that the manual chain survives save, restart and crash (ports 8547/8548)
+npm run test:e2e      # 272 end-to-end checks on their own Anvil (port 8546, see prerequisites)
+npm run test:chain    # 14 checks: the manual chain survives save, restart and crash, and its clock catches up (ports 8547/8548)
 ```
 
 **Logic tests** (`tests/logic.test.mjs`) bundle the real TypeScript sources with esbuild and run them
@@ -439,7 +444,10 @@ src/
 
 - `Purpose`, `GrantStatus` and `RequestStatus` use the same `uint8` values as the Solidity enums.
 - `grantStatusAt` applies the contract rule: revoked first, expired when `now >= expiresAt`,
-  where `now` is the chain time shown in the Network & contracts panel.
+  where `now` is the chain time shown in the Network & contracts panel (the latest confirmed block).
+- A new grant's or research request's expiry is the chosen duration added to the chain time of the
+  block it will be in (the node's pending block), not of the latest block, which on a local chain
+  can be hours old; otherwise every grant would be shortened by the time the chain sat idle.
 - `computeScopeCommitment(patient, versionIds)` = `keccak256(abi.encode(address, bytes32[]))`
   with version IDs sorted strictly ascending; empty lists, zero IDs and duplicates are rejected.
 - Mock `versionId`s follow `sha256("CareConsent:Version:v1:" || uuid)`. Mock `ciphertextDigest`s

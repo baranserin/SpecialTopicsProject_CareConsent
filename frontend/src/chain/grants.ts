@@ -34,11 +34,28 @@ export function newGrantId(): Bytes32 {
   return hexlify(randomBytes(32)) as Bytes32;
 }
 
-/** Latest block time. Expiry is always computed from chain time, never the browser clock. */
+/**
+ * Time of the latest confirmed block: the chain's "now" for statuses and countdowns, as the contract
+ * and the gateway decide expiry by it. Never the browser clock.
+ */
 export async function readChainTime(): Promise<UnixSeconds> {
   const block = await getBrowserProvider().getBlock("latest");
   if (!block) throw new Error("No block returned by the chain.");
   return block.timestamp;
+}
+
+/**
+ * Chain time of the block a transaction sent now will be in (the node's pending block), used to turn
+ * a chosen duration into an absolute expiry. The latest block can be much older on a local chain that
+ * mines only when a transaction arrives; counting from it would shorten every grant by the idle time.
+ * Falls back to the latest block if the node offers no pending block.
+ */
+export async function readNextBlockTime(): Promise<UnixSeconds> {
+  const latest = await readChainTime();
+  const pending = await getBrowserProvider()
+    .getBlock("pending")
+    .then((b) => b?.timestamp ?? null, () => null);
+  return pending !== null && pending > latest ? pending : latest;
 }
 
 export interface CreateGrantInput {
@@ -46,7 +63,7 @@ export interface CreateGrantInput {
   grantee: Address;
   purpose: Purpose;
   scopeCommitment: Bytes32;
-  /** Seconds from the latest chain time until expiry. */
+  /** Seconds from the chain time of the next block until expiry. */
   durationSeconds: number;
 }
 
@@ -67,7 +84,7 @@ export async function createGrant(
     "Create grant",
     async () => {
       const signer = await getBrowserProvider().getSigner(input.patient);
-      const chainTime = await readChainTime();
+      const chainTime = await readNextBlockTime();
       expiresAt = chainTime + input.durationSeconds;
       const consent = getContract("ConsentManager", signer);
       return consent.grantAccess(grantId, input.grantee, input.purpose, input.scopeCommitment, expiresAt, await chainNonce(signer));

@@ -10,7 +10,7 @@ checked against `origin/main` `7cd565e` (no conflicts).
 module · ⛔ cannot start before another module provides an endpoint or contract function ·
 — not a frontend requirement (shown for completeness). There is no ❌ row: no frontend-only work is left.
 
-Evidence: **L** = `npm run test:logic` (75), **E** = `npm run test:e2e` (271, synthetic setup on
+Evidence: **L** = `npm run test:logic` (75), **E** = `npm run test:e2e` (272, synthetic setup on
 Anvil 8546), **G** = `npm run test:gateway` (47, real gateway + IPFS + Anvil 8549).
 
 ## Functional requirements
