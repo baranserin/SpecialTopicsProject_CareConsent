@@ -7,8 +7,12 @@
  * unlocked, so no private key is needed anywhere. The test can set:
  *   window.__wallet.reject      = true -> the next sign/send is rejected (EIP-1193 error 4001)
  *   window.__wallet.failSend    = true -> sending a transaction fails with a generic JSON-RPC error
- *   window.__wallet.nonceOffset = n    -> transactions use (chain nonce + n), like MetaMask after
- *                                         the chain was rolled back under it (a nonce gap)
+ *   window.__wallet.nonceOffset = n    -> transactions use (chain nonce + n) whatever the site asks,
+ *                                         like a nonce edited by hand in MetaMask (a nonce gap)
+ *   window.__wallet.staleNonce = n     -> like MetaMask 13.59 with old unconfirmed transactions in its
+ *                                         own list: a transaction WITHOUT a nonce gets (chain nonce + n),
+ *                                         a nonce supplied by the site is used as given
+ *   window.__wallet.sent               -> the nonce each eth_sendTransaction carried from the site (or null)
  *   window.__wallet.nextAccount = addr -> the next wallet_requestPermissions (account picker) picks addr
  * sessionStorage "shim-permitted" (JSON list) adds accounts the site may also use, like MetaMask after
  * several accounts were connected once: eth_accounts lists the selected account first, then the others,
@@ -22,7 +26,7 @@
   const RPC = window.__SHIM_RPC || "http://127.0.0.1:8546";
   // Account #2 (patient) by default; a test switches account with sessionStorage "shim-account".
   let ACCT = sessionStorage.getItem("shim-account") || "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
-  const L = {}; const w = (window.__wallet = { reject: false, failSend: false, nonceOffset: 0, nextAccount: null, log: [] });
+  const L = {}; const w = (window.__wallet = { reject: false, failSend: false, nonceOffset: 0, staleNonce: 0, sent: [], nextAccount: null, log: [] });
   const rpc = (method, params) => fetch(RPC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method, params }) })
     .then(r => r.json()).then(j => { if (j.error) { const e = new Error(j.error.message); e.code = j.error.code; e.data = j.error.data; throw e; } return j.result; });
   const rejectErr = () => { const e = new Error("User rejected the request."); e.code = 4001; return e; };
@@ -57,9 +61,10 @@
         case "eth_sendTransaction":
           if (w.reject) throw rejectErr();
           if (w.failSend) { const e = new Error("Internal JSON-RPC error."); e.code = -32603; throw e; }
-          if (w.nonceOffset) {
+          w.sent.push(params[0]?.nonce ?? null);
+          if (w.nonceOffset || (w.staleNonce && params[0]?.nonce == null)) {
             const next = parseInt(await rpc("eth_getTransactionCount", [ACCT, "latest"]), 16);
-            return rpc(method, [{ ...params[0], from: ACCT, nonce: "0x" + (next + w.nonceOffset).toString(16) }]);
+            return rpc(method, [{ ...params[0], from: ACCT, nonce: "0x" + (next + (w.nonceOffset || w.staleNonce)).toString(16) }]);
           }
           return rpc(method, [{ ...params[0], from: fromOf(params[0]?.from) }]);
         default: return rpc(method, params);

@@ -5,7 +5,7 @@
  */
 import { hexlify, randomBytes, type EventLog } from "ethers";
 import { getContract } from "./contracts";
-import { runTransaction, type TxState } from "./transactions";
+import { chainNonce, runTransaction, type TxState } from "./transactions";
 import { getBrowserProvider } from "../wallet/wallet";
 import {
   type GrantStatus,
@@ -70,7 +70,7 @@ export async function createGrant(
       const chainTime = await readChainTime();
       expiresAt = chainTime + input.durationSeconds;
       const consent = getContract("ConsentManager", signer);
-      return consent.grantAccess(grantId, input.grantee, input.purpose, input.scopeCommitment, expiresAt);
+      return consent.grantAccess(grantId, input.grantee, input.purpose, input.scopeCommitment, expiresAt, await chainNonce(signer));
     },
     onState,
   );
@@ -129,7 +129,7 @@ export function revokeGrant(grantId: Bytes32, owner: Address, onState: (s: TxSta
     "Revoke grant",
     async () => {
       const signer = await getBrowserProvider().getSigner(owner);
-      return getContract("ConsentManager", signer).revokeGrant(grantId);
+      return getContract("ConsentManager", signer).revokeGrant(grantId, await chainNonce(signer));
     },
     onState,
   );

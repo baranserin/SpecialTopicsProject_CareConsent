@@ -5,7 +5,7 @@
 import { hexlify, randomBytes, type EventLog } from "ethers";
 import { getContract } from "./contracts";
 import { readChainTime } from "./grants";
-import { runTransaction, type TxState } from "./transactions";
+import { chainNonce, runTransaction, type TxState } from "./transactions";
 import { EXPECTED_CHAIN_ID, getBrowserProvider } from "../wallet/wallet";
 import { USE_MOCK } from "../api/records";
 import { MOCK_PATIENT, MOCK_RECORDS } from "../mocks/mockData";
@@ -102,7 +102,7 @@ export function refuseResearch(requestId: Bytes32, patient: Address, onState: (s
     "Refuse research request",
     async () => {
       const signer = await getBrowserProvider().getSigner(patient);
-      return getContract("ResearchSettlement", signer).refuseResearchRequest(requestId);
+      return getContract("ResearchSettlement", signer).refuseResearchRequest(requestId, await chainNonce(signer));
     },
     onState,
   );
@@ -135,6 +135,7 @@ export async function fundResearch(
         input.scopeCommitment,
         input.fee,
         expiresAt,
+        await chainNonce(signer),
       );
     },
     onState,
@@ -148,7 +149,7 @@ export function refundExpired(requestId: Bytes32, from: Address, onState: (s: Tx
     "Refund expired request",
     async () => {
       const signer = await getBrowserProvider().getSigner(from);
-      return getContract("ResearchSettlement", signer).refundExpiredRequest(requestId);
+      return getContract("ResearchSettlement", signer).refundExpiredRequest(requestId, await chainNonce(signer));
     },
     onState,
   );

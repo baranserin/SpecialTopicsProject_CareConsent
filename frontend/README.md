@@ -196,24 +196,20 @@ Notes:
 - Changing account or network ends the session; a sign-in that finishes after such a change is
   discarded. A session lasts 30 minutes.
 - **Disconnect** forgets the account and asks MetaMask to revoke this site's permission.
-- **Keep the MetaMask chain persistent and for manual use only.** MetaMask keeps its own list of
-  each account's transactions and numbers the next one after the highest it knows. If the chain is
-  restarted or rolled back (or a queued transaction is dropped from the node), MetaMask still counts
-  transactions the chain no longer has, so it numbers the next one too high and the node queues it
-  forever; the app then says "MetaMask numbered this transaction 15, but the chain expects number 1".
-  - **Prevent it:** start the manual chain with `npm run chain:manual` (Anvil on 8545 with its state
-    saved in `frontend/.anvil/`, written every 5 seconds). A restart, a closed terminal or a crash
-    continues from the same block, nonces and grants. To move an Anvil that is already running onto
-    this, run `npm run chain:save` (it only reads the chain), stop that Anvil, then `npm run chain:manual`.
-  - **Fix it once:** open MetaMask itself, select the affected account and, in MetaMask's **own**
-    network menu, the local network (chain 31337). MetaMask can connect a site to a different network
-    than the one the wallet shows, and the reset applies only to the selected account and the wallet's
-    selected network (MetaMask 13.59: "Only the current account and network will be affected"). Then
-    Settings › Developer tools › **Delete activity and nonce data** (older versions: Settings ›
-    Advanced › Clear activity tab data), close and reopen the browser. Retrying before that only
-    queues another transaction with an even higher number. If the next transaction still shows a high nonce, remove the
-    local network in MetaMask (network menu › the network › Delete), add it again (RPC
-    `http://127.0.0.1:8545`, chain ID `31337`, symbol ETH) and repeat the deletion for each account.
+- **Transaction numbers (nonces).** Before every transaction the app reads the account's next nonce
+  from the chain the wallet is connected to (`eth_getTransactionCount`, "pending") and passes it to
+  MetaMask (`chainNonce` in `src/chain/transactions.ts`). Without it MetaMask numbers a transaction
+  from its own list of unconfirmed transactions, which outlives a restarted chain or a dropped
+  transaction, even after "Delete activity and nonce data", so the node would queue the transaction
+  forever. MetaMask 13.59 uses a nonce the site supplies; only a nonce edited by hand in the
+  confirmation's advanced details overrides it. This was checked against an unmodified copy of
+  MetaMask 13.59 on an isolated chain: without a nonce it proposed 2 while the chain expected 0; with
+  the app's nonce the transaction was mined with 0. If a nonce is still edited by hand, the app says
+  "MetaMask numbered this transaction X, but the chain expects number Y" instead of waiting forever.
+  - Keep the manual chain persistent: `npm run chain:manual` (Anvil on 8545 with its state saved in
+    `frontend/.anvil/`, written every 5 seconds). A restart continues from the same block, nonces and
+    grants. To move an Anvil that is already running onto this, run `npm run chain:save` (it only
+    reads the chain), stop that Anvil, then `npm run chain:manual`.
   - Whoever runs Anvil drops a queued transaction with
     `cast rpc anvil_dropTransaction <hash> --rpc-url http://127.0.0.1:8545`, so it is not confirmed later.
   - The end-to-end checks use their own chain on port 8546 and never touch 8545.
@@ -234,8 +230,8 @@ Notes:
 | 10 | Deploy, Refresh | Three contracts "deployed", researcher #4 shows 1000 test credits |
 | 11 | Click Disconnect | Back to Connect wallet |
 
-Troubleshooting: after restarting Anvil, MetaMask may keep old nonces. Use MetaMask
-Settings → Advanced → **Clear activity tab data** for the account.
+Nonces: the app passes the chain's next nonce to MetaMask with every transaction, so old
+MetaMask activity after an Anvil restart does not block new transactions (see above).
 
 ## Application structure and routes
 
@@ -326,7 +322,7 @@ Two kinds of checks, both run from `frontend/`. `npm run build` also type-checks
 npm run build         # type check + production build
 npm run test:logic    # 75 logic tests (61 app rules + 14 gateway client), no chain or browser needed
 npm run test:gateway  # 47 checks against a REAL gateway (see below)
-npm run test:e2e      # 269 end-to-end checks on their own Anvil (port 8546, see prerequisites)
+npm run test:e2e      # 271 end-to-end checks on their own Anvil (port 8546, see prerequisites)
 npm run test:chain    # 8 checks that the manual chain survives save, restart and crash (ports 8547/8548)
 ```
 

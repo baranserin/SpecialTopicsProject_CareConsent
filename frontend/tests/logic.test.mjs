@@ -229,11 +229,10 @@ test("why a sent transaction is not confirmed", async (t) => {
     const m = health.stuckMessage({ kind: "nonce-gap", expected: 0 }, 7);
     assert.match(m, /numbered this transaction 7, but the chain expects number 0/);
     assert.match(m, /Nothing was changed/);
-    assert.match(m, /Clear activity tab data/);
-    assert.match(m, /Settings › Developer tools › Delete activity and nonce data/);
-    assert.match(m, /select this account and, in MetaMask's own network menu, the local network/);
-    assert.match(m, /wallet's selected network, which can differ from the network this site is connected to/);
-    assert.match(m, /Retrying before that only queues another transaction/);
+    assert.match(m, /CareConsent gives MetaMask the number the chain expects/);
+    assert.match(m, /custom nonce/);
+    assert.match(m, /Try again and leave the nonce as proposed/);
+    assert.doesNotMatch(m, /Delete activity and nonce data|Clear activity tab data/);
   });
   await t.test("the timeout message warns that it may still be confirmed", () => {
     assert.match(health.stuckMessage({ kind: "timeout" }, 0), /may still be confirmed later/);

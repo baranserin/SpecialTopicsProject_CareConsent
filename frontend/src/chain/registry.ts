@@ -5,7 +5,7 @@
 import type { Address, Bytes32 } from "../types/models";
 import { getBrowserProvider } from "../wallet/wallet";
 import { getContract } from "./contracts";
-import { runTransaction, type TxState } from "./transactions";
+import { chainNonce, runTransaction, type TxState } from "./transactions";
 
 export interface VersionToRegister {
   versionId: Bytes32;
@@ -20,7 +20,7 @@ export function registerVersion(v: VersionToRegister, owner: Address, onState: (
     "Register record version",
     async () => {
       const signer = await getBrowserProvider().getSigner(owner);
-      return getContract("RecordRegistry", signer).registerVersion(v.versionId, v.ciphertextDigest, v.replacesVersionId);
+      return getContract("RecordRegistry", signer).registerVersion(v.versionId, v.ciphertextDigest, v.replacesVersionId, await chainNonce(signer));
     },
     onState,
   );

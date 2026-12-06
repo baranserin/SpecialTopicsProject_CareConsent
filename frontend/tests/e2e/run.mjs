@@ -281,7 +281,7 @@ async function main() {
     await click(".wizard-actions .btn", "Try again");
     const gapShown = await waitFor("/numbered this transaction/.test(document.querySelector('.modal')?.innerText||'')", 15000);
     const gapText = await text(".modal");
-    check("a nonce gap ends the wait with a clear message instead of waiting forever", gapShown && /chain expects number \d+/.test(gapText) && /Nothing was changed/.test(gapText) && /Clear activity tab data/.test(gapText), gapText.match(/MetaMask numbered[^.]*\./)?.[0] ?? "no message");
+    check("a nonce gap ends the wait with a clear message instead of waiting forever", gapShown && /chain expects number \d+/.test(gapText) && /Nothing was changed/.test(gapText) && /leave the nonce as proposed/.test(gapText), gapText.match(/MetaMask numbered[^.]*\./)?.[0] ?? "no message");
     check("after a nonce gap the dialog is not stuck: it offers 'Try again' and shows no success", /Try again/.test(await text(".wizard-actions")) && !/Permission created/.test(gapText));
     check("the gapped transaction really was queued on the node (not mined)", parseInt((await rpc("txpool_status")).queued, 16) === parseInt(gapPool0.queued, 16) + 1);
     await shot("03b-nonce-gap");
@@ -289,7 +289,15 @@ async function main() {
     await rpc("anvil_dropAllTransactions");
 
     // ---------------------------------------------------------------- success, refresh, clearing
+    // The wallet now behaves like MetaMask 13.59 with 13 stale unconfirmed transactions in its own list:
+    // it would number a transaction without a nonce 13 ahead of the chain. The app supplies the nonce.
+    const nonceBefore = parseInt(await rpc("eth_getTransactionCount", [PATIENT, "pending"]), 16);
+    await ev("window.__wallet.staleNonce = 13; window.__wallet.sent = []");
     check("grant is confirmed on chain ('Permission created')", await (async () => { await click(".wizard-actions .btn", "Try again"); return waitFor("/Permission created/.test(document.querySelector('.modal')?.innerText||'')", 30000); })());
+    const sentNonce = await ev("window.__wallet.sent[0]");
+    check("the app sends the nonce the chain expects, so a stale wallet nonce cannot open a gap", sentNonce != null && Number(sentNonce) === nonceBefore && parseInt(await rpc("eth_getTransactionCount", [PATIENT, "latest"]), 16) === nonceBefore + 1, `sent ${sentNonce}, chain expected ${nonceBefore}`);
+    check("nothing was left queued on the node", parseInt((await rpc("txpool_status")).queued, 16) === 0);
+    await ev("window.__wallet.staleNonce = 0");
     await sleep(1500);
     const block1 = await blockNow();
     check("block number in the network bar refreshed after the transaction", block1 > block0, `block ${block0} -> ${block1}`);

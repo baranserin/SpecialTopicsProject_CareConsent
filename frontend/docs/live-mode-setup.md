@@ -91,15 +91,12 @@ To see a rejection, try `semantic/fixtures/invalid/N01.json`.
 MetaMask (13.59) numbers a transaction as the higher of the chain's next number and the end of the run
 of its own *unconfirmed* transactions for that account and chain ID. A transaction that never reaches
 a block (a stopped or different chain with the same chain ID, or one dropped from the node) stays
-unconfirmed in MetaMask, so every later transaction is numbered too high and the node queues it. The
-app then says "MetaMask numbered this transaction X, but the chain expects number Y".
-
-Fix it once, without touching the chain: open MetaMask itself, select the affected account and, in
-MetaMask's **own** network menu, the local network (the reset applies only to the selected account
-and the wallet's selected network, which can differ from the network a site is connected to), then
-Settings › Developer tools › **Delete activity and nonce data**, close and reopen the browser. Whoever
-runs Anvil drops the queued transaction with `cast rpc anvil_dropTransaction <hash>`. Retrying before
-the reset only queues another transaction.
+unconfirmed in MetaMask, and "Delete activity and nonce data" did not remove it here. So the app reads
+the account's next nonce from the chain before every transaction and passes it to MetaMask, which uses
+a nonce supplied by the site (checked with MetaMask 13.59 on an isolated chain). Only a nonce edited by
+hand in MetaMask's advanced details can still open a gap; the app then says "MetaMask numbered this
+transaction X, but the chain expects number Y". Whoever runs Anvil drops such a queued transaction with
+`cast rpc anvil_dropTransaction <hash>`.
 
 ## 7. Automated gateway checks (separate gateway on 8081)
 
