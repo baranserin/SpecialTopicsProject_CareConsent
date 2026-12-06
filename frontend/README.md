@@ -302,7 +302,7 @@ gateway exists, these parts run on **clearly labelled synthetic data** or stay d
 | Gateway (E2) | Health record API (records, versions, summaries), import, correction, registration check | **Connected** (live mode). Synthetic records in the synthetic setup |
 | Gateway (E2) | Treatment access-request API | Synthetic requests, labelled "Demo data". Refusing a request is not sent anywhere |
 | Gateway (E2) | Release receipt API (versions, outcome, time) | Not connected. Real `ReleaseRecorded` events are read from the chain; without receipt details they show **Not verified**. Synthetic receipts are labelled "Demo data" and are never shown as verified |
-| Gateway (E2) | Research request details (requested versions and fields) | Not available. Research requests are read from the chain (commitment only). **Approving a research request is disabled**, because the patient must see what they approve. Refusing works on chain |
+| Gateway (E2) | Research request details (requested versions and fields) | Not available. Research requests are read from the chain (commitment only). **Approving a research request is disabled**, because the patient must see what they approve. Refusing works on chain. Fees paid to the patient (balance and `ResearchSettled` history) are shown on Requests → Research payments |
 | Contracts (E3/E6) | `ConsentManager`, `RecordRegistry`, `ResearchSettlement`, ABIs | Used as they are, from `contracts/abi/`. No contract or ABI is modified here |
 | Gateway (E2) | Clinician request API (create, pending, refused) | Not connected. "Requests you sent" says so; **Send request is disabled** |
 | Gateway (E2) + semantic module (E4) | Query execution and results for T1 to T5 | Templates are listed from `semantic/queries/README.md`; **Run question is disabled**. No result is shown |
@@ -318,9 +318,9 @@ Two kinds of checks, both run from `frontend/`. `npm run build` also type-checks
 
 ```bash
 npm run build         # type check + production build
-npm run test:logic    # 68 logic tests (54 app rules + 14 gateway client), no chain or browser needed
+npm run test:logic    # 72 logic tests (58 app rules + 14 gateway client), no chain or browser needed
 npm run test:gateway  # 47 checks against a REAL gateway (see below)
-npm run test:e2e      # 262 end-to-end checks on their own Anvil (port 8546, see prerequisites)
+npm run test:e2e      # 266 end-to-end checks on their own Anvil (port 8546, see prerequisites)
 npm run test:chain    # 8 checks that the manual chain survives save, restart and crash (ports 8547/8548)
 ```
 
@@ -420,8 +420,8 @@ src/
     releases.ts            ReleaseRecorded events for the patient's grants or to a grantee
     receipts.ts            receipt digest and verification rule (verified / unverified / failed)
     research.ts            research requests (by patient or researcher), fund, refund, refuse, credits,
-                           versions registered by a patient
-    researchView.ts        pure helpers: test-credit ledger, refund rule, fee and patient validation
+                           versions registered by a patient, research fees paid to a patient (ResearchSettled)
+    researchView.ts        pure helpers: test-credit ledger, refund rule, fee and patient validation, patient payment summary
     txHealth.ts            why a sent transaction is not confirmed (nonce gap, slow, timeout)
   components/              record list, versions, selection bar, sharing dialog, grant list,
                            request inbox, research requests, activity, wallet controls, network bar

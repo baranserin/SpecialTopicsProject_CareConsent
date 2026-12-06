@@ -805,6 +805,24 @@ async function main() {
       check(`${role} then signs the challenge with that account and opens the ${role.toLowerCase()} workspace`, opened && path.startsWith(home) && acctText.toLowerCase().includes(acct.slice(0, 6).toLowerCase()), `${path} | ${acctText}`);
     }
 
+    // ---------------------------------------------------------------- S10: the patient sees the research payment
+    const patientCredits = BigInt(cast("call", RS, "creditBalances(address)(uint256)", PATIENT, "--rpc-url", RPC_URL).split(" ")[0]);
+    await nav("Requests");
+    await waitFor("!!document.querySelector('section[aria-labelledby=payments-heading] table, section[aria-labelledby=payments-heading] .state-empty')", 15000);
+    const payText = await text("section[aria-labelledby=payments-heading]");
+    const payRows = await ev(`[...document.querySelectorAll('section[aria-labelledby=payments-heading] tbody tr')].filter(r => r.querySelector('[title="${hex(0xf801)}"]') && r.querySelector('[title="${hex(0xe801)}"]')).length`);
+    check("the patient sees the settled research fee once, with its release, read from the chain", payRows === 1 && /30 test credits/.test(payText), payText.replace(/\s+/g, " ").slice(0, 160));
+    const balText = await ev("document.querySelector('section[aria-labelledby=payments-heading] dl dd')?.textContent || ''");
+    check("the patient's balance on the payments panel equals the chain balance", balText.startsWith(`${patientCredits} test credit`), `${balText} vs chain ${patientCredits}`);
+    await ev("document.getElementById('payments-heading').scrollIntoView({ block: 'start' })"); await sleep(300);
+    await shot("15-patient-payments");
+    await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(500);
+    await ev("document.getElementById('payments-heading').scrollIntoView({ block: 'start' })"); await sleep(300);
+    await shot("15b-patient-payments-390");
+    check("390 px: no horizontal overflow with the payments panel", (await ev("document.documentElement.scrollWidth - document.documentElement.clientWidth")) <= 1);
+    await send("Emulation.clearDeviceMetricsOverride"); await sleep(300);
+    await axeCheck("patient research payments");
+
     // ---------------------------------------------------------------- real MetaMask account order
     // MetaMask lists permitted accounts "most recently used first": after the picker adds the
     // clinician account, the patient account can still be listed first.

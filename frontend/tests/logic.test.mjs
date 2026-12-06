@@ -261,6 +261,23 @@ test("researcher ledger and form rules", async (t) => {
   });
 });
 
+test("patient research payments (S10)", async (t) => {
+  const pay = (req, fee, at) => ({ requestId: h(req), releaseId: h(req + 100), grantId: h(req + 200), researcher: OTHER, fee, settledAt: at, txHash: h(req + 300) });
+  await t.test("totals the fees and lists the newest payment first", () => {
+    const s = rview.summarizePayments([pay(1, 30n, 100), pay(2, 12n, 300), pay(3, 5n, 200)]);
+    assert.equal(s.total, 47n);
+    assert.deepEqual(s.payments.map((p) => p.settledAt), [300, 200, 100]);
+    assert.deepEqual(s.paidMoreThanOnce, []);
+  });
+  await t.test("no payments is an empty history with a zero total", () => {
+    assert.deepEqual(rview.summarizePayments([]), { payments: [], total: 0n, paidMoreThanOnce: [] });
+  });
+  await t.test("a request paid twice is reported, never hidden", () => {
+    const dup = { ...pay(1, 30n, 400), requestId: h(1).toUpperCase().replace("0X", "0x") };
+    assert.deepEqual(rview.summarizePayments([pay(1, 30n, 100), dup]).paidMoreThanOnce, [h(1).toLowerCase()]);
+  });
+});
+
 test("synthetic record versions for a research request are development-only", async (t) => {
   // The real source, built once per environment: synthetic setup on Anvil, gateway mode, another chain.
   const variant = async (name, env) => {

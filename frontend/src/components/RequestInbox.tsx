@@ -8,6 +8,7 @@ import { PURPOSE_LABEL, computeScopeCommitment, type Address, type Bytes32 } fro
 import { formatEpoch, shortHex } from "./format";
 import { GrantForm } from "./GrantForm";
 import { Modal } from "./Modal";
+import { ResearchPayments } from "./ResearchPayments";
 import { ResearchRequests } from "./ResearchRequests";
 import { EmptyState, Loading, ServiceUnavailable } from "./StatusMessage";
 
@@ -222,6 +223,7 @@ export function RequestInbox({ patient, live, signBlock, onGrantCreated }: Reque
       </section>
 
       <ResearchRequests patient={patient} live={live} signBlock={signBlock} />
+      <ResearchPayments patient={patient} live={live} />
     </div>
   );
 }

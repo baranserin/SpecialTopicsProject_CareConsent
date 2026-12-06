@@ -10,7 +10,7 @@ checked against `origin/main` `7cd565e` (no conflicts).
 module · ⛔ cannot start before another module provides an endpoint or contract function ·
 — not a frontend requirement (shown for completeness). There is no ❌ row: no frontend-only work is left.
 
-Evidence: **L** = `npm run test:logic` (68), **E** = `npm run test:e2e` (262, synthetic setup on
+Evidence: **L** = `npm run test:logic` (72), **E** = `npm run test:e2e` (266, synthetic setup on
 Anvil 8546), **G** = `npm run test:gateway` (47, real gateway + IPFS + Anvil 8549).
 
 ## Functional requirements
@@ -41,7 +41,7 @@ Anvil 8546), **G** = `npm run test:gateway` (47, real gateway + IPFS + Anvil 854
 | FR-22 | Research request: purpose, versions, fields, expiry, fee | 🟡 | Versions, expiry, fee, funding on chain ✅ (E). `fundResearchRequest` has no field for purpose or fields, so they must be stored by the gateway | ⛔ gateway research terms |
 | FR-23 | Separate research approval; no direct identifiers | 🟡 | Separate research section; refuse on chain ✅; approve disabled until the terms are readable | ⛔ gateway research terms/export |
 | FR-24 | Funded credits + trusted attestation before payment | 🟡 | Ledger, escrow, settled state from chain (E); `settleResearch` is called by the gateway | contracts ✅, gateway ⛔ |
-| FR-25 | No duplicate settlement; traceable event | 🟡 | Settlement event shown once (E); duplicate rule is contract | contracts ✅, gateway ⛔ |
+| FR-25 | No duplicate settlement; traceable event | 🟡 | Researcher and **patient** see the `ResearchSettled` event once, with request and release ids; a request paid twice would be flagged (L, E). Duplicate rule is contract | contracts ✅, gateway ⛔ |
 | FR-26 | Fail closed on storage/key/integrity/chain/audit failure | 🟡 | Unavailable ≠ empty ≠ denied ≠ not offered on every gateway page (G); the release path is gateway | ⛔ release API |
 | FR-27 | Distinguish empty, denied, unavailable; safe retry | 🟡 | Records: empty / denied / signed out / unavailable / rejected (G, E); query results pending | ⛔ query API |
 
@@ -83,7 +83,7 @@ Anvil 8546), **G** = `npm run test:gateway` (47, real gateway + IPFS + Anvil 854
 | S7 four templates | 🟡 UI ready, disabled | query API |
 | S8 receipts | 🟡 events + verification rule | receipts API + commitment rule |
 | S9 research request | 🟡 funding/refusal | research terms |
-| S10 fee once | 🟡 display | gateway attestation/settlement |
+| S10 fee once | 🟡 researcher ledger + patient payments (balance, `ResearchSettled` history, paid-once check) from chain | gateway attestation and `settleResearch` call |
 | S11 correction | ✅ | — |
 | S12 clear failure | 🟡 records ✅; release | release API |
 
@@ -104,7 +104,7 @@ Anvil 8546), **G** = `npm run test:gateway` (47, real gateway + IPFS + Anvil 854
 
 ## Completion
 
-**Independent frontend tasks: 20 / 20 = 100 %.** These are the tasks that need nobody else:
+**Independent frontend tasks: 21 / 21 = 100 %.** These are the tasks that need nobody else:
 
 | # | Task | Status |
 |---|---|---|
@@ -123,11 +123,12 @@ Anvil 8546), **G** = `npm run test:gateway` (47, real gateway + IPFS + Anvil 854
 | 13 | Research funding, refusal, refund, ledger on chain | ✅ |
 | 14 | Distinct states: loading, empty, denied, unavailable, signed out, not offered yet | ✅ |
 | 15 | Live Overview counts from the gateway | ✅ |
-| 16 | Responsive layouts and accessibility checks | ✅ |
-| 17 | Nothing sensitive on chain, in browser storage or in logs from the frontend | ✅ |
-| 18 | Logic, end-to-end and real-gateway tests | ✅ |
-| 19 | Documentation: README, this table, gateway requests, live-mode setup | ✅ |
-| 20 | Screen flow and wireframes | ✅ |
+| 16 | Patient research payments: balance and settlement history from the chain (S10) | ✅ |
+| 17 | Responsive layouts and accessibility checks | ✅ |
+| 18 | Nothing sensitive on chain, in browser storage or in logs from the frontend | ✅ |
+| 19 | Logic, end-to-end and real-gateway tests | ✅ |
+| 20 | Documentation: README, this table, gateway requests, live-mode setup | ✅ |
+| 21 | Screen flow and wireframes | ✅ |
 
 Not counted because they are your own actions, not work: push and PR (after your go), the work-log
 entry through the Proposal Workbench.
@@ -153,6 +154,14 @@ The remaining 25 % are the four gateway feature groups in [gateway-requests.md](
 
 Collecting study purpose or requested fields in the form without an endpoint would show something
 that is never sent or enforced, so the form keeps labelling them "not connected" instead.
+
+## Acceptance criteria still open (checked again after S10)
+
+Every open criterion of S3, S5–S10 and S12 needs data that only the gateway holds or an action only the
+gateway may take (requests, query results, receipt details, research terms, the release and the
+`settleResearch` call). Contract reads the frontend could still use were checked: `ConsentManager`
+(grants, releases) and `ResearchSettlement` (requests, balances, settlements) are all shown already.
+No further criterion can be completed in the frontend alone.
 
 ## Remaining tasks
 
