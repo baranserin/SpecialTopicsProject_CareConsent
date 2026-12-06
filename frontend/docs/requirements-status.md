@@ -11,7 +11,7 @@ module · ⛔ cannot start before another module provides an endpoint or contrac
 — not a frontend requirement (shown for completeness). There is no ❌ row: no frontend-only work is left.
 
 Evidence: **L** = `npm run test:logic` (75), **E** = `npm run test:e2e` (273, synthetic setup on
-Anvil 8546), **G** = `npm run test:gateway` (54, real gateway + IPFS + Anvil 8549).
+Anvil 8546), **G** = `npm run test:gateway` (62, real gateway + IPFS + Anvil 8549).
 
 ## Functional requirements
 
@@ -65,7 +65,7 @@ Anvil 8546), **G** = `npm run test:gateway` (54, real gateway + IPFS + Anvil 854
 | NFR-13 | Every release has a confirmed commitment | ⛔ | Receipts API |
 | NFR-14 | 10 settlement cases | — | Contracts |
 | NFR-15 | Responsive patient UI, desktop workspaces | ✅ | 390/768/820/1024 px and 200 % zoom (E); import/records screens at 390/768 px (G) |
-| NFR-16 | Success/empty/denied/unavailable distinct; consent screens show recipient, purpose, versions, expiry | ✅ | E, G |
+| NFR-16 | Success/empty/denied/unavailable distinct; consent screens show recipient, purpose, versions, expiry | ✅ | E, G. With the gateway connected, clinician and researcher pages say a missing feature is "not available yet", never "not connected" (G, fixed 2026-12-06) |
 | NFR-17 | Version control, owners | ✅ | Branch + PRs, module owner in README |
 | NFR-18 | Traceability to epics/stories, real evidence | ✅ | This table; test output in the PR |
 | NFR-19 | Second member can reproduce | ✅ (frontend) | `npm start` (synthetic), [live-mode-setup.md](live-mode-setup.md) (real gateway, step by step) |

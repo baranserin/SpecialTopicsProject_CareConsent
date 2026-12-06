@@ -444,6 +444,38 @@ async function main() {
     const after = await api("/api/records", { token: tokenInUse });
     check("changing the MetaMask account logs out on the gateway", loggedOut && (await ev("location.pathname")) === "/login");
     check("the old token no longer works on the gateway (401)", after.status === 401, `status ${after.status}`);
+
+    // ------------------------------------------------ clinician and researcher pages with the gateway connected
+    // Their missing features are not offered by the gateway yet; the gateway itself is connected, so no
+    // page may say it is "not connected" (that wording belongs to the synthetic setup only).
+    const liveWording = async (role, pages) => {
+      await waitFor("/Continue as/.test(document.querySelector('.login-cta')?.textContent || '') && !document.querySelector('.login-cta').disabled", 10000);
+      await click(".login-cta", "Continue as");
+      const signedIn = await waitFor(`location.pathname.startsWith('/${role}/')`, 15000);
+      check(`the ${role} signs in through the gateway with the ${role} role`, !!signedIn, await ev("location.pathname"));
+      for (const page of pages) {
+        await nav(page); await sleep(400);
+        await waitFor("!document.querySelector('main .skeleton')", 15000);
+        const said = await ev("(document.querySelector('.page-head')?.innerText || '') + ' ' + (document.querySelector('main')?.innerText || '') + ' ' + [...document.querySelectorAll('main [title]')].map(e => e.title).join(' ')");
+        const wrong = said.match(/[^.]*not connected[^.]*/i)?.[0]?.trim();
+        check(`${role} '${page}' does not call the connected gateway "not connected"`, !wrong, wrong?.slice(0, 140));
+      }
+    };
+    // An active treatment permission for the clinician, so Clinical queries shows its run step (test chain only).
+    const head = await rpc("eth_getBlockByNumber", ["latest", false]);
+    const grantId = "0x" + Date.now().toString(16).padStart(64, "0");
+    const consent = new Interface(["function grantAccess(bytes32,address,uint8,bytes32,uint64)"]);
+    await rpc("eth_sendTransaction", [{ from: PATIENT, to: "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512",
+      data: consent.encodeFunctionData("grantAccess", [grantId, CLINICIAN, 1, "0x" + "5c".repeat(32), parseInt(head.timestamp, 16) + 86400]) }]);
+    await liveWording("clinician", ["Patient access", "Clinical queries", "Request access"]);
+    await nav("Clinical queries");
+    await waitFor("!!document.querySelector('#run-why')", 15000);
+    check("Clinical queries says the gateway does not offer the query service yet, and Run stays disabled",
+      /does not offer the query service yet/.test(await text("main")) && /does not answer clinical questions yet/.test(await text("#run-why")) &&
+      (await ev("document.querySelector('[aria-describedby=run-why]').disabled")) === true, (await text(".notice-warn")).slice(0, 120));
+    await ev(`window.__wallet.permit([${JSON.stringify(RESEARCHER)}])`);
+    await waitFor("location.pathname === '/login'", 10000);
+    await liveWording("researcher", ["Research requests", "New request"]);
   } finally {
     try { ws?.close(); } catch { /* ignore */ }
     proc.kill();

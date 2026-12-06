@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { GATEWAY_GAP } from "../../api/records";
 import { useWorkspace } from "../../app/workspace";
 import { listGrantsReceived, type GrantRow } from "../../chain/grants";
 import { endingSoon, groupByStatus, timeLeft } from "../../chain/grantView";
@@ -236,7 +237,7 @@ export function ClinicianAccessPage() {
           </div>
         </header>
         <p className="notice notice-info">
-          Pending and refused requests are kept by the gateway, which is not connected yet, so none are listed. Once a
+          Pending and refused requests are kept by the gateway, {GATEWAY_GAP}, so none are listed. Once a
           patient approves a request, the permission appears in the table above.
         </p>
       </section>

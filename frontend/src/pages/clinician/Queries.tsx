@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { USE_MOCK } from "../../api/records";
 import { useWorkspace } from "../../app/workspace";
 import { CLINICAL_TEMPLATES, QUERY_SERVICE_CONNECTED, evaluationWindow, type TemplateId } from "../../api/clinicalQueries";
 import { listGrantsReceived, type GrantRow } from "../../chain/grants";
@@ -109,7 +110,7 @@ export function ClinicianQueriesPage() {
       {header}
       <div className="notice notice-warn notice-row" role="status">
         <p>
-          <strong>The query service is not connected yet.</strong> Choosing works; running a question needs the gateway.
+          <strong>{USE_MOCK ? "The query service is not connected yet." : "The gateway does not offer the query service yet."}</strong> Choosing works; running a question needs the gateway.
           Nothing has been requested, decrypted or released.
         </p>
         <InfoTip label="How a question runs">
@@ -208,7 +209,9 @@ export function ClinicianQueriesPage() {
             Run question
           </button>
           <span id="run-why" className="small muted">
-            Disabled: the gateway that checks the permission and answers the question is not connected yet.
+            {USE_MOCK
+              ? "Disabled: the gateway that checks the permission and answers the question is not connected yet."
+              : "Disabled: the gateway does not answer clinical questions yet."}
           </span>
         </div>
         <p className="small muted">

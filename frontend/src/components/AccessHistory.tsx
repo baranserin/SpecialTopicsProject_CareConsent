@@ -42,7 +42,7 @@ const VERIFICATION_TEXT: Record<string, { label: string; className: string; note
   "unverified:no-details": {
     label: "Not verified",
     className: "badge-neutral",
-    note: "The release is recorded on chain, but its receipt details are not available (the gateway is not connected).",
+    note: `The release is recorded on chain, but its receipt details are not available (${USE_MOCK ? "the gateway is not connected" : "the gateway does not offer them yet"}).`,
   },
   "failed:receipt-altered": {
     label: "Verification failed",

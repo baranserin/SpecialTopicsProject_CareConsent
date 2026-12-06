@@ -22,6 +22,13 @@ export { ServiceUnavailableError } from "./gateway";
 
 export const USE_MOCK = import.meta.env.VITE_USE_MOCK !== "false";
 
+/**
+ * Why a gateway feature is missing, for sentences like "kept by the gateway, which …". In the
+ * synthetic setup there is no gateway at all; with the gateway connected the feature is simply not
+ * offered by it yet, and saying "not connected" there would be wrong.
+ */
+export const GATEWAY_GAP = USE_MOCK ? "which is not connected yet" : "which does not offer this yet";
+
 /** Demo scenarios, so the empty and unavailable states (S12) can be checked by hand. */
 export type MockScenario = "normal" | "empty" | "unavailable";
 

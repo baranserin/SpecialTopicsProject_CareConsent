@@ -259,7 +259,7 @@ function LiveOverview() {
     recipient: r.grantee,
     purpose: r.purpose,
     time: r.recordedAt,
-    // Receipt details come from the gateway, which is not connected: without them nothing is "Verified".
+    // Receipt details come from the gateway, which does not offer them yet: without them nothing is "Verified".
     check: verifyRelease(r.receiptCommitment, undefined),
     demo: false,
   }));
