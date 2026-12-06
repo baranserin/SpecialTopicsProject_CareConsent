@@ -21,7 +21,7 @@ import com.careconsent.gateway.ids.EvmAddress;
  *
  * <p>Obtain one with {@link ChainClient#snapshot()}; take a fresh one for every decision.
  */
-public final class ChainSnapshot {
+public final class ChainSnapshot implements ConsentReads {
 
 	private final ChainRpc rpc;
 
@@ -39,6 +39,7 @@ public final class ChainSnapshot {
 	}
 
 	/** The block this snapshot reads from; its timestamp is "now". */
+	@Override
 	public ChainTime now() {
 		return time;
 	}
@@ -50,6 +51,7 @@ public final class ChainSnapshot {
 	}
 
 	/** The registered version, or empty if {@code versionId} was never registered. */
+	@Override
 	public Optional<AnchoredVersion> getVersion(Bytes32 versionId) {
 		List<Type> v;
 		try {
@@ -74,6 +76,7 @@ public final class ChainSnapshot {
 	// --- ConsentManager ------------------------------------------------------------------------
 
 	/** The stored grant, or empty if there is none with this id. */
+	@Override
 	public Optional<ConsentGrant> getGrant(Bytes32 grantId) {
 		List<Type> g;
 		try {
@@ -97,6 +100,7 @@ public final class ChainSnapshot {
 	 * The contract's own authorisation check: grant exists, not revoked, {@code now < expiresAt}, and
 	 * grantee, purpose and scope commitment all match.
 	 */
+	@Override
 	public boolean isAccessAuthorized(Bytes32 grantId, EvmAddress grantee, Purpose purpose, Bytes32 scopeCommitment) {
 		return bool(read(contracts.consent(), "isAccessAuthorized", AbiValues.bytes32(grantId), AbiValues.address(grantee),
 				AbiValues.purpose(purpose), AbiValues.bytes32(scopeCommitment)).get(0));
@@ -119,6 +123,7 @@ public final class ChainSnapshot {
 	// --- ResearchSettlement --------------------------------------------------------------------
 
 	/** The funded request with its effective status at this block, or empty if there is none. */
+	@Override
 	public Optional<ResearchRequest> getRequest(Bytes32 requestId) {
 		List<Type> r;
 		try {

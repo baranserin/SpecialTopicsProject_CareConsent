@@ -28,7 +28,7 @@ import com.careconsent.gateway.ids.EvmAddress;
  * the node is down or on another chain id, each call fails closed with {@link ChainUnavailableException}.
  */
 @Component
-public class ChainClient implements VersionAnchors {
+public class ChainClient implements VersionAnchors, ConsentChain {
 
 	private static final Logger log = LoggerFactory.getLogger(ChainClient.class);
 
@@ -72,6 +72,11 @@ public class ChainClient implements VersionAnchors {
 	public ChainSnapshot snapshot() {
 		Contracts contracts = contracts();
 		return new ChainSnapshot(rpc, contracts, rpc.latestBlock());
+	}
+
+	@Override
+	public ConsentReads reads() {
+		return snapshot();
 	}
 
 	/** {@code RecordRegistry.getVersion} at the latest block. */

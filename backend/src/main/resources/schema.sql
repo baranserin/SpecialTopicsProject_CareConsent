@@ -23,3 +23,13 @@ CREATE TABLE IF NOT EXISTS patient_binding (
 	patient_key    BINARY(32)     NOT NULL UNIQUE,
 	patient_sealed VARBINARY(256) NOT NULL
 );
+
+-- Immutable scope manifests (FR-11). A patient registers the exact version list before signing a grant;
+-- the key is the on-chain scopeCommitment = keccak256(abi.encode(patient, sortedVersionIds)). The list is
+-- stored only sealed under the KEK, bound to the commitment; a row is never updated.
+CREATE TABLE IF NOT EXISTS scope_manifest (
+	scope_commitment   BINARY(32)       NOT NULL PRIMARY KEY,
+	patient_address    CHAR(42)         NOT NULL,
+	version_ids_sealed VARBINARY(16384) NOT NULL,
+	created_at         TIMESTAMP(6) WITH TIME ZONE NOT NULL
+);
