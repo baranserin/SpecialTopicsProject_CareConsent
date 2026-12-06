@@ -43,7 +43,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 
 ### Work log
 
-44 entries; chain intact; head fingerprint 1e1a8c4de7a37554c99177534413bdadfaeffba31497c8d154e54d36929eb868.
+45 entries; chain intact; head fingerprint 094ac9d37c971639147536b11cae57ba45ec2f5f1856602d27c27abd47561ce2.
 
 | No. | Time (UTC) | Member | Process | Hours | What | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -91,6 +91,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 | 42 | 2026-12-06 20:07 | Elif Naz Akdora | Integration | 2.5 | Connected the frontend to the gateway API: wallet sign-in through the gateway, patient records with their on-chain registration status, and FHIR import with field-level validation errors. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/d6df1883a07a5b7b40c5eb02d3b402f981cb8a8f |
 | 43 | 2026-12-06 20:08 | Elif Naz Akdora | Implementation | 2 | Added wallet registration for imported record versions and a resumable "Register pending records" action, with one MetaMask confirmation per version and already registered versions skipped. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/0397246927d59bfbf5e1ef89c168709a0f075b62 |
 | 44 | 2026-12-06 20:11 | Elif Naz Akdora | Verification | 3 | Verified the live MetaMask and gateway integration, including 26 record versions, correction, access permissions, research refund and restart persistence. Fixed nonce, chain-clock and gateway status issues. Completed regression testing with 76 logic, 273 E2E, 62 gateway and 14 chain checks. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/16 |
+| 45 | 2026-12-06 21:06 | Bahattin Baran Serin | Implementation | 2 | Implemented clinical access requests, immutable scope manifests, research terms and a gateway consent guard verified by the TC-CON-002 decision matrix. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/9aa70eff59f8050fa83413121af7536b5acb52a5 |
 
 ## 1. Mission
 

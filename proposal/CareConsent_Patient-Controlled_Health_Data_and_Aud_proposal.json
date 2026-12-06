@@ -4,7 +4,7 @@
  "stage": "proposal",
  "stageLabel": "Proposal",
  "stageFills": "The plan: who the system is for, what it will do, how it will be built and checked, and who does what. Nothing is implemented yet: the Delivery and evidence part stays empty.",
- "saved": "2026-12-06T20:14:23.707Z",
+ "saved": "2026-12-06T21:07:21.788Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -775,6 +775,20 @@
     "ref": "",
     "prev": "985b0b986bfe12feb357021a028b1df879143890a4e77cdf93daed91f4f1a460",
     "hash": "1e1a8c4de7a37554c99177534413bdadfaeffba31497c8d154e54d36929eb868"
+   },
+   {
+    "seq": 45,
+    "ts": "2026-12-06T21:06:52.874Z",
+    "member": "Bahattin Baran Serin",
+    "process": "P07",
+    "story": "S3",
+    "hours": 2,
+    "description": "Implemented clinical access requests, immutable scope manifests, research terms and a gateway consent guard verified by the TC-CON-002 decision matrix.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/9aa70eff59f8050fa83413121af7536b5acb52a5",
+    "kind": "work",
+    "ref": "",
+    "prev": "1e1a8c4de7a37554c99177534413bdadfaeffba31497c8d154e54d36929eb868",
+    "hash": "094ac9d37c971639147536b11cae57ba45ec2f5f1856602d27c27abd47561ce2"
    }
   ],
   "customers": [],
