@@ -443,7 +443,7 @@ async function main() {
     await nav("My records"); await sleep(500);
     await ev("document.getElementById('record-search').focus()");
     await send("Input.insertText", { text: "diab" }); await sleep(250);
-    check("typing in the search box filters the list", /1 of 6 records shown/.test(await text(".toolbar + p")), await text(".toolbar + p"));
+    check("typing in the search box filters the list", /1 of 6 records shown/.test(await text(".records-actions p")), await text(".records-actions p"));
     check("a clear-search control is visible while a query exists", (await ev("!!document.querySelector('.search-clear')")) === true);
     await key("Escape", "Escape", 27); await sleep(250);
     check("Escape clears the search", (await ev("document.getElementById('record-search').value")) === "");
