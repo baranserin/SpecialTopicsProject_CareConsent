@@ -219,10 +219,10 @@ The counts cover case specifications. The 27 O3 access-control scenarios and 10 
 **Execution steps**
 
 1. Store each accepted version and have the owning patient sign its on-chain registration. Record the opaque ID, confirmed registry owner and digest, and verify CID association in the protected off-chain manifest.
-2. Fetch each envelope and independently compute SHA-256 over its exact stored bytes. In the matching-registration subcase, verify the computed digest against the manifest and confirmed registry digest and confirm the registry owner matches the manifest owner. Observe all checks completing before key unwrap and authenticated decryption.
+2. For each of the 1,000 covered record versions, retrieve the encrypted envelope and independently compute SHA-256 over the exact bytes retrieved. Verify that the computed digest matches both the manifest digest and the confirmed registry digest, and that the registered owner matches the manifest owner. Complete all three checks before unwrapping the record key and performing authenticated payload decryption.
 3. Compare recovered payload with accepted input. Inspect that the private object is ciphertext and use protected comparisons for key and nonce uniqueness.
 
-**Expected results.** All 1,000 covered versions round-trip. The matching-registration subcase confirms both digest comparisons and the owner check before key unwrap and decryption. AES-256-GCM uses a fresh key and nonce per version. Ciphertext remains on private IPFS and the CID is retained in the protected off-chain manifest. Complete TC-STO-002 and TC-SEC-001 for the remaining O2 evidence.
+**Expected results.** All 1,000 covered versions round-trip. For every version, the SHA-256 digest of the exact retrieved encrypted envelope matches both the manifest digest and the confirmed registry digest, and the registered owner matches the manifest owner. All three checks pass before record-key unwrap and authenticated payload decryption. AES-256-GCM uses a fresh key and nonce per version. Ciphertext remains on private IPFS and the CID is retained in the protected off-chain manifest. Complete TC-STO-002 and TC-SEC-001 for the remaining O2 evidence.
 
 - **Actual result.** Pending execution.
 - **Execution status.** Blocked. The 1,000 source resources are available and verified. Storage, key handling and the registry adapter have component evidence. Acceptance still needs a candidate run of the full workload through actual private Kubo and the registry.
