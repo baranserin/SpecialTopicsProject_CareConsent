@@ -4,7 +4,7 @@
  "stage": "proposal",
  "stageLabel": "Proposal",
  "stageFills": "The plan: who the system is for, what it will do, how it will be built and checked, and who does what. Nothing is implemented yet: the Delivery and evidence part stays empty.",
- "saved": "2026-12-05T21:29:05.888Z",
+ "saved": "2026-12-06T13:11:55.534Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -691,6 +691,48 @@
     "ref": "",
     "prev": "49b0a7bc49bf8c8e0a7743104d2ec20c4f74874a8b8785ca7762be092f62ec4e",
     "hash": "233c7d269f27f2b341fe1ec45cd6795aa94768146e8ba5e130c8f360ac5c41b6"
+   },
+   {
+    "seq": 39,
+    "ts": "2026-12-06T13:08:17.584Z",
+    "member": "Enes Malik Çolak",
+    "process": "P09",
+    "story": "",
+    "hours": 0.75,
+    "description": "Reconciled six acceptance documents with upstream component changes, reviewed cross-module consistency, clarified registry integrity and settlement boundaries, and executed all six Mode A verification checks successfully. Preserved 126 protected RTM rows, permanent fixtures and historical evidence. Completed documentation PR #14; human peer review and integrated acceptance remain pending. Hours estimated from active work on 6 December 2026.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/14",
+    "kind": "work",
+    "ref": "",
+    "prev": "233c7d269f27f2b341fe1ec45cd6795aa94768146e8ba5e130c8f360ac5c41b6",
+    "hash": "83f59c3c16e5255d50afec7f017f9749d3094e7761cd09454f0c7ba7a8a56c70"
+   },
+   {
+    "seq": 40,
+    "ts": "2026-12-06T13:09:38.967Z",
+    "member": "Enes Malik Çolak",
+    "process": "P04",
+    "story": "",
+    "hours": 1,
+    "description": "Prepared an academic related-work review comparing MedRec, FHIRChain, ConsentChain and recent dynamic-consent literature. Documented blockchain suitability, conventional database alternatives, hybrid architecture, smart contract responsibilities and trust assumptions. Linked architectural decisions to project requirements and acceptance objectives without claiming production decentralization or empirical superiority. Hours estimated from active work on 6 December 2026.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/9e2d3357acff69dad6ad750137e829df95a64cd3",
+    "kind": "work",
+    "ref": "",
+    "prev": "83f59c3c16e5255d50afec7f017f9749d3094e7761cd09454f0c7ba7a8a56c70",
+    "hash": "0d10b64e5a918d44d7780646ee4ded22af6b26bff19f7331896009841dcbc8fa"
+   },
+   {
+    "seq": 41,
+    "ts": "2026-12-06T13:10:31.632Z",
+    "member": "Enes Malik Çolak",
+    "process": "P03",
+    "story": "",
+    "hours": 0.5,
+    "description": "Prepared the ethics and privacy assessment covering GDPR, amended Turkish KVKK provisions, final EDPB blockchain guidelines and research ethics. Distinguished technical consent from legal consent, assessed metadata and erasure risks, documented 14 preliminary privacy risks and mapped relevant safeguards to project requirements and acceptance cases. Preserved the synthetic-data boundary without claiming legal compliance. Hours estimated from active work on 6 December 2026.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/0e161b5b9f55fba0c017beda79a87c1a7a58ce80",
+    "kind": "work",
+    "ref": "",
+    "prev": "0d10b64e5a918d44d7780646ee4ded22af6b26bff19f7331896009841dcbc8fa",
+    "hash": "32267a3a5415b8ed37ad55fcab62d40f573f8562c358019fbbbb42f596bc2b30"
    }
   ],
   "customers": [],

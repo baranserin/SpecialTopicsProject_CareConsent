@@ -43,7 +43,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 
 ### Work log
 
-38 entries; chain intact; head fingerprint 233c7d269f27f2b341fe1ec45cd6795aa94768146e8ba5e130c8f360ac5c41b6.
+41 entries; chain intact; head fingerprint 32267a3a5415b8ed37ad55fcab62d40f573f8562c358019fbbbb42f596bc2b30.
 
 | No. | Time (UTC) | Member | Process | Hours | What | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -85,6 +85,9 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 | 36 | 2026-12-04 16:03 | Hasan Samet Yurtbilir | Verification | 1.25 | Verified Epic E2 backend Web3j EVM adapter and cross-module Anvil integration tests across contracts, frontend, and gateway, updating docs/contracts-test-report.md. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/b097638d23d4493b166c81cf1faec39525272680 |
 | 37 | 2026-12-05 20:46 | Bahattin Baran Serin | Integration | 1 | Implemented single-use wallet challenge sign-in and role-based sessions matching the frontend's signed message format. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/5bb868d5ac3b7f74d9b1894c2d050a839f88addf |
 | 38 | 2026-12-05 21:28 | Bahattin Baran Serin | Implementation | 0.75 | Ported the R01–R13 FHIR validation and RDF mapping to Java with SHACL checks and exposed record import and listing endpoints. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/43cb9db61a7b28de0a11bd904be925ab1ceb47b1 |
+| 39 | 2026-12-06 13:08 | Enes Malik Çolak | Verification | 0.75 | Reconciled six acceptance documents with upstream component changes, reviewed cross-module consistency, clarified registry integrity and settlement boundaries, and executed all six Mode A verification checks successfully. Preserved 126 protected RTM rows, permanent fixtures and historical evidence. Completed documentation PR #14; human peer review and integrated acceptance remain pending. Hours estimated from active work on 6 December 2026. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/14 |
+| 40 | 2026-12-06 13:09 | Enes Malik Çolak | Architecture definition | 1 | Prepared an academic related-work review comparing MedRec, FHIRChain, ConsentChain and recent dynamic-consent literature. Documented blockchain suitability, conventional database alternatives, hybrid architecture, smart contract responsibilities and trust assumptions. Linked architectural decisions to project requirements and acceptance objectives without claiming production decentralization or empirical superiority. Hours estimated from active work on 6 December 2026. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/9e2d3357acff69dad6ad750137e829df95a64cd3 |
+| 41 | 2026-12-06 13:10 | Enes Malik Çolak | System/software requirements definition | 0.5 | Prepared the ethics and privacy assessment covering GDPR, amended Turkish KVKK provisions, final EDPB blockchain guidelines and research ethics. Distinguished technical consent from legal consent, assessed metadata and erasure risks, documented 14 preliminary privacy risks and mapped relevant safeguards to project requirements and acceptance cases. Preserved the synthetic-data boundary without claiming legal compliance. Hours estimated from active work on 6 December 2026. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/0e161b5b9f55fba0c017beda79a87c1a7a58ce80 |
 
 ## 1. Mission
 
