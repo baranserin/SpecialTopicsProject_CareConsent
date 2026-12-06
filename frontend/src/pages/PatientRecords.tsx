@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { USE_MOCK, ServiceUnavailableError, loadPatientRecords, type MockScenario } from "../api/records";
-import type { Address, FhirResourceType, HealthRecord } from "../types/models";
+import { GatewayAuthError } from "../api/gateway";
+import { checkRegistration } from "../api/records";
+import { registerVersion } from "../chain/registry";
+import type { TxState } from "../chain/transactions";
+import type { Address, FhirResourceType, HealthRecord, HealthRecordVersion } from "../types/models";
+import { ImportRecords } from "../components/ImportRecords";
+import { Modal } from "../components/Modal";
+import { TxProgress } from "../components/TxProgress";
 import { EmptyState, Loading, ServiceUnavailable } from "../components/StatusMessage";
 import { RecordList } from "../components/RecordList";
 import { VersionPanel } from "../components/VersionPanel";
@@ -12,7 +19,14 @@ import { Icon } from "../components/icons";
 type LoadState =
   | { kind: "loading" }
   | { kind: "ready"; records: HealthRecord[] }
-  | { kind: "unavailable"; detail: string };
+  | { kind: "unavailable"; detail: string }
+  | { kind: "signed-out" };
+
+/** Open dialog: import a bundle, correct one version, or register one pending version. */
+type Dialog =
+  | { kind: "import" }
+  | { kind: "correct"; record: HealthRecord; version: HealthRecordVersion }
+  | { kind: "register"; version: HealthRecordVersion };
 
 const SCENARIOS: { value: MockScenario; label: string }[] = [
   { value: "normal", label: "Records" },
@@ -45,6 +59,7 @@ export function PatientRecords({ patientAddress, signBlock, onGrantCreated }: Pa
   const [dialog, setDialog] = useState<null | "choose" | "review" | "done">(null);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<FhirResourceType | "all">("all");
+  const [open, setOpen] = useState<Dialog | null>(null);
   const step: 1 | 2 | 3 | 4 =
     dialog === "done" ? 4 : dialog === "review" ? 3 : dialog === "choose" || selected.size > 0 ? 2 : 1;
 
@@ -57,9 +72,13 @@ export function PatientRecords({ patientAddress, signBlock, onGrantCreated }: Pa
       const records = await loadPatientRecords(s);
       if (seq !== requestSeq.current) return;
       setLoad({ kind: "ready", records });
-      setActiveKey(records[0]?.recordKey ?? null);
+      setActiveKey((prev) => (prev && records.some((r) => r.recordKey === prev) ? prev : records[0]?.recordKey ?? null));
     } catch (e) {
       if (seq !== requestSeq.current) return;
+      if (e instanceof GatewayAuthError) {
+        setLoad({ kind: "signed-out" });
+        return;
+      }
       const detail =
         e instanceof ServiceUnavailableError ? e.message : "An unexpected error occurred while loading records.";
       setLoad({ kind: "unavailable", detail });
@@ -118,6 +137,14 @@ export function PatientRecords({ patientAddress, signBlock, onGrantCreated }: Pa
     });
 
   const filtering = query.trim() !== "" || category !== "all";
+  const reload = () => void fetchRecords(scenario);
+  // Import and correction exist only with the gateway (VITE_USE_MOCK=false).
+  const gateway = !USE_MOCK;
+  const importButton = gateway && (
+    <button type="button" className="btn" disabled={signBlock !== null} title={signBlock ?? undefined} onClick={() => setOpen({ kind: "import" })}>
+      Import records
+    </button>
+  );
 
   return (
     <>
@@ -127,11 +154,23 @@ export function PatientRecords({ patientAddress, signBlock, onGrantCreated }: Pa
         <ServiceUnavailable detail={load.detail} onRetry={() => void fetchRecords(scenario)} />
       )}
 
+      {load.kind === "signed-out" && (
+        <p className="notice notice-warn" role="alert">
+          Your gateway session ended, so your records are not shown. Sign in again with your wallet to continue.
+        </p>
+      )}
+
       {load.kind === "ready" && records.length === 0 && (
         <EmptyState
           title="No records yet"
-          detail="You have no imported health records. This is not an error: once records are imported, they appear here."
-        />
+          detail={
+            gateway
+              ? "You have no imported health records. This is not an error: import a synthetic FHIR bundle to add them."
+              : "You have no imported health records. This is not an error: once records are imported, they appear here."
+          }
+        >
+          {importButton || undefined}
+        </EmptyState>
       )}
 
       {load.kind === "ready" && records.length > 0 && (
@@ -181,10 +220,13 @@ export function PatientRecords({ patientAddress, signBlock, onGrantCreated }: Pa
             </div>
           </div>
 
-          <p className="small muted" aria-live="polite">
-            {filtering ? `${visible.length} of ${records.length} records shown` : `${records.length} records`}
-            {hiddenSelected > 0 && ` · ${hiddenSelected} selected ${hiddenSelected === 1 ? "version is" : "versions are"} hidden by the filter but still selected`}
-          </p>
+          <div className="row records-actions">
+            <p className="small muted" aria-live="polite">
+              {filtering ? `${visible.length} of ${records.length} records shown` : `${records.length} records`}
+              {hiddenSelected > 0 && ` · ${hiddenSelected} selected ${hiddenSelected === 1 ? "version is" : "versions are"} hidden by the filter but still selected`}
+            </p>
+            {importButton}
+          </div>
 
           {visible.length === 0 ? (
             <EmptyState
@@ -200,7 +242,20 @@ export function PatientRecords({ patientAddress, signBlock, onGrantCreated }: Pa
                 onOpen={setActiveKey}
               />
               {activeRecord ? (
-                <VersionPanel record={activeRecord} selected={selected} onToggle={toggle} />
+                <VersionPanel
+                  record={activeRecord}
+                  selected={selected}
+                  onToggle={toggle}
+                  actions={
+                    gateway
+                      ? {
+                          disabledReason: signBlock,
+                          onRegister: (version) => setOpen({ kind: "register", version }),
+                          onCorrect: (version) => setOpen({ kind: "correct", record: activeRecord, version }),
+                        }
+                      : undefined
+                  }
+                />
               ) : (
                 <EmptyState title="Select a record" detail="Choose a record to see its versions." />
               )}
@@ -229,6 +284,22 @@ export function PatientRecords({ patientAddress, signBlock, onGrantCreated }: Pa
         </details>
       )}
 
+      {open?.kind === "import" && (
+        <ImportRecords owner={patientAddress} signBlock={signBlock} onClose={() => setOpen(null)} onChanged={reload} />
+      )}
+      {open?.kind === "correct" && (
+        <ImportRecords
+          owner={patientAddress}
+          signBlock={signBlock}
+          correcting={{ versionId: open.version.versionId, title: open.record.title, resourceType: open.record.resourceType }}
+          onClose={() => setOpen(null)}
+          onChanged={reload}
+        />
+      )}
+      {open?.kind === "register" && (
+        <RegisterDialog version={open.version} owner={patientAddress} onClose={() => setOpen(null)} onChanged={reload} />
+      )}
+
       {/* Last on purpose: its spacer must be the final element so the fixed bar never hides content. */}
       {load.kind === "ready" && records.length > 0 && (
         <SelectionSummary
@@ -244,5 +315,73 @@ export function PatientRecords({ patientAddress, signBlock, onGrantCreated }: Pa
         />
       )}
     </>
+  );
+}
+
+/** Registers one pending gateway version on chain with the patient's wallet, then asks the gateway to compare. */
+function RegisterDialog({
+  version,
+  owner,
+  onClose,
+  onChanged,
+}: {
+  version: HealthRecordVersion;
+  owner: Address;
+  onClose: () => void;
+  onChanged: () => void;
+}) {
+  const [tx, setTx] = useState<TxState>({ phase: "idle" });
+  const [check, setCheck] = useState<"matches" | "differs" | "unreadable" | null>(null);
+  const busy = tx.phase === "awaiting-signature" || tx.phase === "pending";
+
+  const run = async () => {
+    setCheck(null);
+    const result = await registerVersion(version, owner, setTx);
+    if (result.phase !== "confirmed") return;
+    try {
+      const c = await checkRegistration(version.versionId);
+      setCheck(c.registered && c.ownerMatches && c.digestMatches ? "matches" : "differs");
+    } catch {
+      setCheck("unreadable");
+    }
+    onChanged();
+  };
+
+  return (
+    <Modal title="Register this version on the chain" onClose={onClose} locked={busy}>
+      <div className="stack">
+        <h3>Register this version on the chain</h3>
+        <p className="small muted">
+          Your wallet records the encrypted version's digest and an opaque ID on the chain. No clinical text goes on the chain.
+          Until it is registered, this version cannot be shared.
+        </p>
+        {tx.phase !== "idle" && <TxProgress state={tx} />}
+        {check === "matches" && (
+          <p className="notice notice-ok" role="status">
+            Registered. The gateway confirms the chain record matches its encrypted copy.
+          </p>
+        )}
+        {check === "differs" && (
+          <p className="notice notice-error" role="alert">
+            Registered, but the gateway reports that the chain record does not match its copy. This version will not be shared.
+          </p>
+        )}
+        {check === "unreadable" && (
+          <p className="notice notice-warn" role="status">
+            Registered on the chain. The gateway's comparison could not be read right now; the record list shows the current state.
+          </p>
+        )}
+        <div className="wizard-actions">
+          <button type="button" className="btn btn-outline" disabled={busy} onClick={onClose}>
+            Close
+          </button>
+          {tx.phase !== "confirmed" && (
+            <button type="button" className="btn" disabled={busy} onClick={() => void run()}>
+              {tx.phase === "idle" ? "Register with MetaMask" : "Try again"}
+            </button>
+          )}
+        </div>
+      </div>
+    </Modal>
   );
 }
