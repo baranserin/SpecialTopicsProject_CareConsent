@@ -1,13 +1,19 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { pageIcon } from "../app/nav";
+import { useSession } from "../app/session";
 import { useWorkspace } from "../app/workspace";
+import { USE_MOCK } from "../api/records";
 import { TX_CONFIRMED_EVENT } from "../chain/transactions";
 import { getBrowserProvider } from "../wallet/wallet";
 import { Icon } from "./icons";
 
-/** Where a page's data comes from. Each becomes one status mark in the header. */
-export type HeaderSource = "chain" | "gateway" | "synthetic";
+/**
+ * Where a page's data comes from. Each becomes one status mark in the header.
+ * - `gateway-live`: the page reads or writes through a gateway endpoint that exists
+ * - `gateway`: the page needs a gateway endpoint that does not exist yet (features disabled)
+ */
+export type HeaderSource = "chain" | "gateway" | "gateway-live" | "synthetic";
 
 interface PageHeaderProps {
   title: string;
@@ -66,6 +72,36 @@ function ChainMark({ live }: { live: boolean }) {
   );
 }
 
+const CLOCK_FMT = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
+
+/** Gateway session state for pages that use a real gateway endpoint. */
+function GatewayMark() {
+  const { wallet } = useSession();
+  const s = wallet.session;
+  if (USE_MOCK) {
+    return (
+      <li className="ph-mark ph-mark-warn" title="This setup uses synthetic records (VITE_USE_MOCK). Nothing is sent to a gateway.">
+        <span className="ph-dot" aria-hidden="true" />
+        Gateway · not connected (synthetic setup)
+      </li>
+    );
+  }
+  if (s?.verifiedBy !== "gateway") {
+    return (
+      <li className="ph-mark ph-mark-bad">
+        <span className="ph-dot" aria-hidden="true" />
+        Gateway · not signed in
+      </li>
+    );
+  }
+  return (
+    <li className="ph-mark ph-mark-ok" title="Signed in on the gateway with your wallet signature. The session lasts 30 minutes; sign in again after it ends.">
+      <span className="ph-dot" aria-hidden="true" />
+      <span className="num">Gateway · signed in until {CLOCK_FMT.format(s.expiresAt)}</span>
+    </li>
+  );
+}
+
 /**
  * The page's title band: the menu icon in the workspace colour, one h1, a one-line description, the
  * page actions, and status marks for the data sources the page really uses (chain head, gateway
@@ -99,12 +135,19 @@ export function PageHeader({ title, description, actions, sources = [] }: PageHe
                 Records · synthetic
               </li>
             )}
-            {sources.includes("gateway") && (
-              <li className="ph-mark ph-mark-warn" title="The gateway API is not connected yet. Features that need it are disabled and labelled.">
-                <span className="ph-dot" aria-hidden="true" />
-                Gateway · not connected
-              </li>
-            )}
+            {!demo && sources.includes("gateway-live") && <GatewayMark />}
+            {sources.includes("gateway") &&
+              (USE_MOCK || demo ? (
+                <li className="ph-mark ph-mark-warn" title="The gateway API is not connected in this setup. Features that need it are disabled and labelled.">
+                  <span className="ph-dot" aria-hidden="true" />
+                  Gateway · not connected
+                </li>
+              ) : (
+                <li className="ph-mark ph-mark-warn" title="The gateway does not offer this feature yet. Actions that need it are disabled and labelled.">
+                  <span className="ph-dot" aria-hidden="true" />
+                  Gateway · feature not available yet
+                </li>
+              ))}
           </ul>
         )}
       </div>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getAddress } from "ethers";
+import { onGatewaySessionExpired } from "../api/gateway";
 import { USE_MOCK } from "../api/records";
 import type { Address } from "../types/models";
 import {
@@ -10,7 +11,8 @@ import {
   chooseWalletAccount,
   resetBrowserProvider,
   disconnectWallet,
-  gatewayChallengeService,
+  createGatewayChallengeService,
+  gatewayLogout,
   getInjectedProvider,
   isExpectedChain,
   readWalletState,
@@ -65,7 +67,7 @@ export function useWallet(enabled = true): UseWallet {
   const [session, setSession] = useState<WalletSession | null>(null);
   const [busy, setBusy] = useState<WalletBusy>(null);
   const [error, setError] = useState<string | null>(null);
-  const service = useRef(USE_MOCK ? createMockChallengeService() : gatewayChallengeService);
+  const service = useRef(USE_MOCK ? createMockChallengeService() : createGatewayChallengeService());
   // Latest account/chain, so a sign-in that finishes after a MetaMask change is discarded.
   const latest = useRef<{ address: Address | null; chainId: bigint | null }>({ address: null, chainId: null });
   latest.current = { address, chainId };
@@ -110,6 +112,15 @@ export function useWallet(enabled = true): UseWallet {
       eth.removeListener?.("chainChanged", onChain);
     };
   }, [enabled]);
+
+  // A gateway session ends with the UI session: account or network change, sign-out, expiry. The
+  // gateway cannot see wallet changes itself, so the browser logs out (TC-AUTH-001 step 3).
+  useEffect(() => {
+    if (!session) void gatewayLogout();
+  }, [session]);
+
+  // The gateway refused the token (expired, restarted, logged out elsewhere): end the session here too.
+  useEffect(() => onGatewaySessionExpired(() => setSession(null)), []);
 
   // End the session when it expires.
   useEffect(() => {
