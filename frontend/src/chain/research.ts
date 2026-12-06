@@ -4,12 +4,13 @@
  */
 import { hexlify, randomBytes, type EventLog } from "ethers";
 import { getContract } from "./contracts";
-import { readChainTime } from "./grants";
-import { runTransaction, type TxState } from "./transactions";
+import { readChainTime, readNextBlockTime } from "./grants";
+import { chainNonce, runTransaction, type TxState } from "./transactions";
 import { EXPECTED_CHAIN_ID, getBrowserProvider } from "../wallet/wallet";
 import { USE_MOCK } from "../api/records";
 import { MOCK_PATIENT, MOCK_RECORDS } from "../mocks/mockData";
 import type { Address, Bytes32, RequestStatus, UnixSeconds } from "../types/models";
+import { summarizePayments, type PaymentSummary } from "./researchView";
 
 export interface ResearchRequestRow {
   requestId: Bytes32;
@@ -71,13 +72,37 @@ export async function loadResearcherLedger(
   return { rows, balance: BigInt(balance), chainTime };
 }
 
+/**
+ * The patient's test-credit balance and the research fees paid to them: every `ResearchSettled`
+ * event that names the patient (the patient is not an indexed field, so events are filtered here).
+ */
+export async function loadPatientPayments(patient: Address): Promise<PaymentSummary & { balance: bigint }> {
+  const settlement = getContract("ResearchSettlement", getBrowserProvider());
+  const [events, balance] = await Promise.all([
+    settlement.queryFilter(settlement.filters.ResearchSettled()),
+    settlement.creditBalances(patient) as Promise<bigint>,
+  ]);
+  const mine = (events as EventLog[])
+    .filter((e) => String(e.args.patient).toLowerCase() === patient.toLowerCase())
+    .map((e) => ({
+      requestId: e.args.requestId as string,
+      releaseId: e.args.releaseId as string,
+      grantId: e.args.grantId as string,
+      researcher: e.args.researcher as Address,
+      fee: BigInt(e.args.fee),
+      settledAt: Number(e.args.settledAt),
+      txHash: e.transactionHash,
+    }));
+  return { ...summarizePayments(mine), balance: BigInt(balance) };
+}
+
 /** The named patient refuses a funded request; the fee returns to the researcher on chain. */
 export function refuseResearch(requestId: Bytes32, patient: Address, onState: (s: TxState) => void): Promise<TxState> {
   return runTransaction(
     "Refuse research request",
     async () => {
       const signer = await getBrowserProvider().getSigner(patient);
-      return getContract("ResearchSettlement", signer).refuseResearchRequest(requestId);
+      return getContract("ResearchSettlement", signer).refuseResearchRequest(requestId, await chainNonce(signer));
     },
     onState,
   );
@@ -88,7 +113,7 @@ export interface FundResearchInput {
   patient: Address;
   scopeCommitment: Bytes32;
   fee: bigint;
-  /** Seconds from the latest chain time until the request expires. */
+  /** Seconds from the chain time of the next block until the request expires. */
   durationSeconds: number;
 }
 
@@ -103,13 +128,14 @@ export async function fundResearch(
     "Fund research request",
     async () => {
       const signer = await getBrowserProvider().getSigner(input.researcher);
-      expiresAt = (await readChainTime()) + input.durationSeconds;
+      expiresAt = (await readNextBlockTime()) + input.durationSeconds;
       return getContract("ResearchSettlement", signer).fundResearchRequest(
         requestId,
         input.patient,
         input.scopeCommitment,
         input.fee,
         expiresAt,
+        await chainNonce(signer),
       );
     },
     onState,
@@ -123,7 +149,7 @@ export function refundExpired(requestId: Bytes32, from: Address, onState: (s: Tx
     "Refund expired request",
     async () => {
       const signer = await getBrowserProvider().getSigner(from);
-      return getContract("ResearchSettlement", signer).refundExpiredRequest(requestId);
+      return getContract("ResearchSettlement", signer).refundExpiredRequest(requestId, await chainNonce(signer));
     },
     onState,
   );

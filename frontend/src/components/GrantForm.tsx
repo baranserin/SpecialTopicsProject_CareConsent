@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { getAddress, isAddress } from "ethers";
 import { ANVIL_ACCOUNTS } from "../mocks/mockData";
-import { EXPIRY_PRESETS, createGrant, readChainTime, readGrant } from "../chain/grants";
+import { EXPIRY_PRESETS, createGrant, readGrant, readNextBlockTime } from "../chain/grants";
 import type { TxState } from "../chain/transactions";
 import { PURPOSE_LABEL, Purpose, type Address, type Bytes32 } from "../types/models";
 import { formatEpoch, shortHex } from "./format";
@@ -73,7 +73,7 @@ export function GrantForm({
       return;
     }
     let cancelled = false;
-    readChainTime().then(
+    readNextBlockTime().then(
       (t) => !cancelled && setChainNow(t),
       () => !cancelled && setChainNow(null),
     );

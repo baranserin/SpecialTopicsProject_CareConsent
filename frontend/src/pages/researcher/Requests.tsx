@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { GATEWAY_GAP } from "../../api/records";
 import { useWorkspace } from "../../app/workspace";
 import { timeLeft } from "../../chain/grantView";
 import { loadResearcherLedger, refundExpired, type ResearchRequestRow } from "../../chain/research";
@@ -164,7 +165,7 @@ export function ResearcherRequestsPage() {
             <span className="row-tools">
               <InfoTip align="end">
                 <p>The chain stores the patient, the fee, the expiry and a commitment to the requested record versions.</p>
-                <p>The study purpose, the requested fields and the export itself are handled by the gateway, which is not connected yet.</p>
+                <p>The study purpose, the requested fields and the export itself are handled by the gateway, {GATEWAY_GAP}.</p>
               </InfoTip>
               <SourceChip source="chain" />
             </span>
@@ -261,7 +262,7 @@ export function ResearcherRequestsPage() {
           </div>
         </header>
         <p className="notice notice-info">
-          Approved exports are delivered by the gateway, which is not connected yet, so none are listed. A settled request
+          Approved exports are delivered by the gateway, {GATEWAY_GAP}, so none are listed. A settled request
           above shows only what the chain recorded: the fee was paid once for one gateway-attested release.
         </p>
       </section>

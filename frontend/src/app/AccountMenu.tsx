@@ -64,7 +64,7 @@ export function AccountMenu() {
                 <p className="mono small" title={session.address}>{shortHex(session.address, 10, 8)}</p>
                 <p className="small muted">
                   Session ends {session.expiresAt.toLocaleTimeString()}
-                  {session.verifiedBy === "mock" ? " · mock check (no gateway yet)" : ""}
+                  {session.verifiedBy === "mock" ? " · checked in this browser only (synthetic setup)" : " · verified by the gateway"}
                 </p>
               </div>
             )

@@ -19,6 +19,7 @@
  * Optional environment variables:
  *   APP_URL, RPC_URL (an Anvil to reuse; 8545 is refused unless E2E_ALLOW_MANUAL_CHAIN=1),
  *   BROWSER_PATH, CAST_PATH, ANVIL_PATH, FORGE_PATH, DEBUG_PORT, E2E_SHOTS (folder for screenshots),
+ *   E2E_CPU_THROTTLE (e.g. 4: the page runs on a CPU that many times slower, to find timing-dependent checks),
  *   CONSENT_MANAGER_ADDRESS
  */
 import { spawn, execFileSync } from "node:child_process";
@@ -48,6 +49,7 @@ const GATEWAY = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8"; // account #1
 const CLINICIAN = "0x90F79bf6EB2c4f870365E785982E1f101E93b906"; // account #3
 const STRANGER = "0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc"; // account #5: not a known recipient
 const RESEARCHER = "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65"; // account #4
+const GRANT_CREATED_TOPIC = "0xd7de28a9a540a7464515c03ea598fcac35a7f2956fbe0a9056117ecb9320f485"; // GrantCreated(bytes32,address,address,uint8,bytes32,uint64,uint64)
 // Fresh-Anvil defaults for the other two contracts (same as the app's).
 const REG = env.RECORD_REGISTRY_ADDRESS ?? "0x5FbDB2315678afecb367f032d93F642f64180aa3";
 const RS = env.RESEARCH_SETTLEMENT_ADDRESS ?? "0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0";
@@ -145,9 +147,22 @@ async function main() {
     ws = new WebSocket(pages.find((t) => t.type === "page").webSocketDebuggerUrl);
     await new Promise((r) => (ws.onopen = r));
     let id = 0; const pending = new Map();
-    ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); } };
+    // The last browser events, printed when a DevTools call times out, so a hang can be explained.
+    const recent = [];
+    ws.onmessage = (m) => {
+      const d = JSON.parse(m.data);
+      if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); return; }
+      if (d.method && /^(Page\.(frameStartedLoading|frameNavigated|loadEventFired|javascriptDialogOpening|frameRequestedNavigation)|Inspector\.|Runtime\.executionContext(Destroyed|Created|sCleared))/.test(d.method)) {
+        recent.push(`${new Date().toISOString().slice(11, 23)} ${d.method} ${JSON.stringify(d.params ?? {}).slice(0, 140)}`);
+        if (recent.length > 25) recent.shift();
+      }
+    };
     const send = (method, params = {}) => new Promise((resolve, reject) => {
-      const i = ++id; const to = setTimeout(() => reject(new Error(`timeout ${method}`)), 20000);
+      const i = ++id; const to = setTimeout(() => {
+        console.log(`  DevTools ${method} did not answer in 20 s (${new Date().toISOString().slice(11, 23)}): ${JSON.stringify(params).slice(0, 200)}`);
+        console.log(`  last browser events:\n    ${recent.join("\n    ") || "(none)"}`);
+        reject(new Error(`timeout ${method}`));
+      }, 20000);
       pending.set(i, (d) => { clearTimeout(to); resolve(d); });
       ws.send(JSON.stringify({ id: i, method, params }));
     });
@@ -217,19 +232,37 @@ async function main() {
     };
 
     await send("Page.enable");
+    await send("Runtime.enable");
+    if (Number(env.E2E_CPU_THROTTLE) > 1) {
+      await send("Emulation.setCPUThrottlingRate", { rate: Number(env.E2E_CPU_THROTTLE) });
+      console.log(`  CPU throttled ${env.E2E_CPU_THROTTLE}x`);
+    }
     await send("DOMDebugger.enable").catch(() => undefined);
     await send("Page.addScriptToEvaluateOnNewDocument", { source: shim });
     await go(APP_URL);
     await axeCheck("the sign-in page");
 
     // ---------------------------------------------------------------- sign-in and chrome
-    check("signs in as the patient on Anvil (sidebar visible)", await signIn());
+    // The wallet answers the page's first read late; the person presses Connect before that answer
+    // arrives. The old answer ("no account") must not undo the connection.
+    await ev("sessionStorage.setItem('shim-slow-start', '1')");
+    await send("Page.navigate", { url: APP_URL });
+    await waitFor("!!document.querySelector('.login-cta') && !document.querySelector('.login-account')");
+    await click(".login-cta");
+    await waitFor("!!document.querySelector('.login-account')");
+    await sleep(3600); // the late first answer has arrived by now
+    const stillConnected = await ev("!!document.querySelector('.login-account')");
+    const firstSignIn = await signIn();
+    const connectRequests = await ev("window.__wallet.log.filter(m => m === 'eth_requestAccounts').length");
+    await ev("sessionStorage.removeItem('shim-slow-start')");
+    check("signs in as the patient on Anvil (sidebar visible)", firstSignIn);
+    check("a slow first wallet read does not undo a connect made meanwhile (still connected, one connect, then sign-in)", stillConnected === true && firstSignIn && connectRequests === 1, `connected after the late answer: ${stillConnected}, ${connectRequests} connect request(s)`);
     await sleep(1200); await shot("01-home");
     const chipHeight = await ev("document.querySelector('.netstatus-chip')?.getBoundingClientRect().height");
     check("network status is a compact chip in the topbar (<= 40px)", chipHeight && chipHeight <= 40, `height ${chipHeight}`);
     check("network chip shows the chain and block number", /Anvil \(local\) · block \d+/.test(await text(".netstatus-label")), await text(".netstatus-label"));
     check("after sign-in the patient lands on the Overview", (await ev("document.querySelector('.sidebar .nav-link[aria-current=page]')?.textContent.trim()")) === "Overview" && /Overview/.test(await text("h1")));
-    await waitFor("document.querySelectorAll('.stat-card .skeleton').length === 0");
+    await waitFor("document.querySelectorAll('.stat-card').length === 4 && document.querySelectorAll('.stat-card .skeleton').length === 0");
     check("Overview has four summary cards, each labelled as chain data", (await ev("document.querySelectorAll('.stat-card .source-chain').length")) === 4);
     await waitFor("/block [0-9]+/.test(document.querySelector('.ph-mark-ok')?.textContent || '')");
     const headBlock = parseInt(String(await text(".ph-mark-ok")).match(/block (\d+)/)?.[1] ?? "-1", 10);
@@ -281,7 +314,7 @@ async function main() {
     await click(".wizard-actions .btn", "Try again");
     const gapShown = await waitFor("/numbered this transaction/.test(document.querySelector('.modal')?.innerText||'')", 15000);
     const gapText = await text(".modal");
-    check("a nonce gap ends the wait with a clear message instead of waiting forever", gapShown && /chain expects number \d+/.test(gapText) && /Nothing was changed/.test(gapText) && /Clear activity tab data/.test(gapText), gapText.match(/MetaMask numbered[^.]*\./)?.[0] ?? "no message");
+    check("a nonce gap ends the wait with a clear message instead of waiting forever", gapShown && /chain expects number \d+/.test(gapText) && /Nothing was changed/.test(gapText) && /leave the nonce as proposed/.test(gapText), gapText.match(/MetaMask numbered[^.]*\./)?.[0] ?? "no message");
     check("after a nonce gap the dialog is not stuck: it offers 'Try again' and shows no success", /Try again/.test(await text(".wizard-actions")) && !/Permission created/.test(gapText));
     check("the gapped transaction really was queued on the node (not mined)", parseInt((await rpc("txpool_status")).queued, 16) === parseInt(gapPool0.queued, 16) + 1);
     await shot("03b-nonce-gap");
@@ -289,7 +322,22 @@ async function main() {
     await rpc("anvil_dropAllTransactions");
 
     // ---------------------------------------------------------------- success, refresh, clearing
+    // The wallet now behaves like MetaMask 13.59 with 13 stale unconfirmed transactions in its own list:
+    // it would number a transaction without a nonce 13 ahead of the chain. The app supplies the nonce.
+    const nonceBefore = parseInt(await rpc("eth_getTransactionCount", [PATIENT, "pending"]), 16);
+    await ev("window.__wallet.staleNonce = 13; window.__wallet.sent = []");
+    // The chain also sits idle for 3 hours first (no block is mined), like the manual chain between
+    // two actions: the grant must still last exactly the chosen duration from its own block.
+    await rpc("evm_increaseTime", [3 * 3600]);
     check("grant is confirmed on chain ('Permission created')", await (async () => { await click(".wizard-actions .btn", "Try again"); return waitFor("/Permission created/.test(document.querySelector('.modal')?.innerText||'')", 30000); })());
+    const sentNonce = await ev("window.__wallet.sent[0]");
+    check("the app sends the nonce the chain expects, so a stale wallet nonce cannot open a gap", sentNonce != null && Number(sentNonce) === nonceBefore && parseInt(await rpc("eth_getTransactionCount", [PATIENT, "latest"]), 16) === nonceBefore + 1, `sent ${sentNonce}, chain expected ${nonceBefore}`);
+    check("nothing was left queued on the node", parseInt((await rpc("txpool_status")).queued, 16) === 0);
+    const created = (await rpc("eth_getLogs", [{ fromBlock: "latest", toBlock: "latest", address: CM, topics: [GRANT_CREATED_TOPIC] }]))[0];
+    const words = created ? created.data.slice(2).match(/.{64}/g).map((w) => BigInt("0x" + w)) : [];
+    const [expiresAt, grantedAt] = [Number(words[2] ?? 0), Number(words[3] ?? 0)];
+    check("after the chain sat idle the grant still lasts exactly 30 days from its own block (expiry counted from the next block, not the last one)", grantedAt > 0 && expiresAt - grantedAt === 30 * 86400, `granted ${grantedAt}, expires ${expiresAt}, ${(expiresAt - grantedAt) / 3600} h`);
+    await ev("window.__wallet.staleNonce = 0");
     await sleep(1500);
     const block1 = await blockNow();
     check("block number in the network bar refreshed after the transaction", block1 > block0, `block ${block0} -> ${block1}`);
@@ -305,19 +353,22 @@ async function main() {
     check("Active group gained the new grant", (await count(1)) === base.active + 1, `active ${base.active} -> ${await count(1)}`);
     check("Shared with others shows the known recipient by name", /Dr\. Clinician/.test(await text(".item-grant-active")));
     const peopleDom = await ev("new Set([...document.querySelectorAll('.item-grant-active .recipient')].map(e => e.title.split(' · ').pop().toLowerCase())).size");
-    await nav("Overview"); await waitFor("document.querySelectorAll('.stat-card .skeleton').length === 0");
+    await nav("Overview"); await waitFor("document.querySelectorAll('.stat-card').length === 4 && document.querySelectorAll('.stat-card .skeleton').length === 0");
     check("Overview shows the new grant without a reload", (await stat("Active permissions")) === ovActive0 + 1, `overview ${ovActive0} -> ${await stat("Active permissions")}`);
     check("People with access equals the distinct recipients of active permissions", (await stat("People with access")) === peopleDom, `overview ${await stat("People with access")}, permissions page ${peopleDom}`);
     await nav("Shared with others"); await waitFor("!!document.querySelector('.group')");
     const activeText = await text(".item-grant-active");
     check("active grant lists purpose, items and expiry", /Treatment/.test(activeText) && /version/.test(activeText) && /Expires/.test(activeText));
+    const sharedTitle = await ev("(document.querySelector('.item-grant-active .plain-list li')?.textContent || '').split(' · ')[0]");
+    const stored = await ev(`JSON.stringify(Object.entries({...localStorage, ...sessionStorage}).filter(([k]) => !k.startsWith('shim-')))`);
+    check("privacy: the shared item list is not written to browser storage (no titles, no grant memory)", sharedTitle.length > 0 && !stored.includes(sharedTitle) && !/careconsent-grant-memory/.test(stored), `title "${sharedTitle}", storage ${stored.slice(0, 120)}`);
     await shot("05-active");
     const [grantId, scope] = JSON.parse(await ev("JSON.stringify([...document.querySelectorAll('.item-grant-active details.tech dd.mono')].map(e=>e.getAttribute('title')))"));
 
     castAs(GATEWAY, CM, "recordRelease(bytes32,bytes32,address,uint8,bytes32,bytes32)", hex(0xabc01), grantId, CLINICIAN, "1", scope, hex(0xdef01));
     await nav("Activity"); await waitFor("!!document.querySelector('.item-list')"); await sleep(800);
     const realRow = await ev("[...document.querySelectorAll('.item')].find(i=>!i.innerText.includes('Demo data'))?.innerText ?? ''");
-    await nav("Overview"); await waitFor("document.querySelectorAll('.stat-card .skeleton').length === 0"); await sleep(400);
+    await nav("Overview"); await waitFor("document.querySelectorAll('.stat-card').length === 4 && document.querySelectorAll('.stat-card .skeleton').length === 0"); await sleep(400);
     check("Overview counts the real gateway release", (await stat("Releases recorded")) === ovReleases0 + 1, `releases ${ovReleases0} -> ${await stat("Releases recorded")}`);
     check("Overview recent activity shows it as not verified, never verified", /Not verified/.test(await text(".ov-activity")) && !/\bVerified\b/.test((await text(".ov-activity")).replace(/Not verified/g, "")));
     await nav("Activity"); await waitFor("!!document.querySelector('.item-list')"); await sleep(400);
@@ -360,7 +411,7 @@ async function main() {
     await ev("window.__wallet.reject = false");
     await click(".modal .btn-outline", "Keep sharing");
 
-    castAs(PATIENT, CM, "grantAccess(bytes32,address,uint8,bytes32,uint64)", hex(0x5eed02), STRANGER, "1", hex(0x5c0be1), String(Math.floor(Date.now() / 1000) + 3600));
+    castAs(PATIENT, CM, "grantAccess(bytes32,address,uint8,bytes32,uint64)", hex(0x5eed02), STRANGER, "1", hex(0x5c0be1), String(Number(cast("block", "latest", "-f", "timestamp", "--rpc-url", RPC_URL)) + 3600)); // chain time, never the host clock
     await rpc("evm_increaseTime", [40 * 24 * 3600]); await rpc("evm_mine");
     await click(".panel-head .btn", "Refresh"); await sleep(1500);
     check("Expired group gained grants after the end date passed", (await count(2)) > base.expired, `expired ${base.expired} -> ${await count(2)}`);
@@ -369,7 +420,10 @@ async function main() {
     await shot("09-expired");
 
     // ---------------------------------------------------------------- page refresh
+    // A record title an earlier version left in localStorage must be removed when the app starts.
+    await ev(`localStorage.setItem("careconsent-grant-memory-v1", JSON.stringify({ x: { labels: ["Penicillin allergy · version 1"] } }))`);
     await go(APP_URL); await sleep(800);
+    check("privacy: record titles left in localStorage by an earlier version are removed on start", (await ev(`localStorage.getItem("careconsent-grant-memory-v1")`)) === null);
     const afterReload = await ev("({badge: !!document.querySelector('.login-account'), shell: !!document.querySelector('.sidebar'), signin: location.pathname === '/login'})");
     check("after a reload the wallet is restored but sign-in is required again", afterReload.badge && !afterReload.shell && afterReload.signin, JSON.stringify(afterReload));
     // Sign-in with role selection: a choice states intent; the wallet decides what opens.
@@ -411,7 +465,8 @@ async function main() {
     await signIn(); await sleep(800);
     check("after signing in again the selection is empty and the page is the Overview", (await ev("!document.querySelector('.sharebar')")) === true && (await ev("document.querySelector('.sidebar .nav-link[aria-current=page]')?.textContent.trim()")) === "Overview");
     await nav("Shared with others"); await waitFor("!!document.querySelector('.group')");
-    check("the item list of a grant survives a reload (browser copy matches the chain)", /version/.test(await text(".item-grant-revoked")));
+    check("privacy: after the session ended, the shared item list is gone; the page says it is kept only for the session", !/· version/.test(await text(".item-grant-revoked")) && /only for the session in which you shared/.test(await text(".item-grant-revoked")));
+    check("privacy: nothing about grants or records is left in browser storage after sign-out and sign-in", (await ev(`JSON.stringify(Object.entries({...localStorage, ...sessionStorage}).filter(([k]) => !k.startsWith('shim-')))`)) === "[]", await ev(`JSON.stringify(Object.entries({...localStorage, ...sessionStorage}).filter(([k]) => !k.startsWith('shim-')))`));
 
     // ---------------------------------------------------------------- sign-in page and demo isolation
     await ev("document.querySelector('.account-btn').click()"); await sleep(200);
@@ -443,7 +498,7 @@ async function main() {
     await nav("My records"); await sleep(500);
     await ev("document.getElementById('record-search').focus()");
     await send("Input.insertText", { text: "diab" }); await sleep(250);
-    check("typing in the search box filters the list", /1 of 6 records shown/.test(await text(".toolbar + p")), await text(".toolbar + p"));
+    check("typing in the search box filters the list", /1 of 6 records shown/.test(await text(".records-actions p")), await text(".records-actions p"));
     check("a clear-search control is visible while a query exists", (await ev("!!document.querySelector('.search-clear')")) === true);
     await key("Escape", "Escape", 27); await sleep(250);
     check("Escape clears the search", (await ev("document.getElementById('record-search').value")) === "");
@@ -489,7 +544,7 @@ async function main() {
         await ev("document.querySelector('.menu-btn').click()"); await sleep(300);
         await nav("Requests"); await sleep(500);
         check("mobile: choosing a page closes the drawer and shows that page", (await ev("!document.querySelector('.sidebar').classList.contains('is-open') && /Requests/.test(document.querySelector('h1')?.textContent||'')")) === true);
-        await nav("Overview"); await waitFor("document.querySelectorAll('.stat-card .skeleton').length === 0"); await sleep(500);
+        await nav("Overview"); await waitFor("document.querySelectorAll('.stat-card').length === 4 && document.querySelectorAll('.stat-card .skeleton').length === 0"); await sleep(500);
         check("mobile: the account button keeps its name (role and address) although its text is hidden visually", (await ev("(()=>{const b=document.querySelector('.account-btn');const t=b.querySelector('.account-text');return getComputedStyle(t).display!=='none' && t.getBoundingClientRect().width<=1 && b.querySelector('.account-role').textContent.trim().length > 0 && /account menu/.test(b.querySelector('.sr-only').textContent) && !b.hasAttribute('aria-label')})()")) === true);
         check("mobile: the topbar has no breadcrumb that could be clipped", (await ev("getComputedStyle(document.querySelector('.crumbs')).display")) === "none");
         check("mobile: the Overview activity table stacks into labelled rows", (await ev("getComputedStyle(document.querySelector('.table-stack td')).display")) === "flex");
@@ -556,7 +611,7 @@ async function main() {
     check("a signed-in clinician opening a patient page is sent to the clinician workspace", (await ev("location.pathname")) === "/clinician/access", await ev("location.pathname"));
     check("the patient records were never rendered for the clinician", (await ev("!document.querySelector('.record-item')")) === true);
     await waitFor("!!document.querySelector('.perm-table, .state-empty')", 10000);
-    await waitFor("document.querySelectorAll('.stat-card .skeleton').length === 0");
+    await waitFor("document.querySelectorAll('.stat-card').length === 4 && document.querySelectorAll('.stat-card .skeleton').length === 0");
 
     const filterCount = (label) => ev(`parseInt([...document.querySelectorAll('.filters button')].find(b=>b.textContent.startsWith(${JSON.stringify(label)}))?.querySelector('.count').textContent ?? '-1', 10)`);
     const cBase = { active: await stat("Active permissions"), expired: await stat("Expired"), revoked: await stat("Revoked") };
@@ -572,7 +627,7 @@ async function main() {
     castAs(PATIENT, CM, "grantAccess(bytes32,address,uint8,bytes32,uint64)", hex(0xc1a3), STRANGER, "1", hex(0x5c03), String(now + 30 * 86400));
     castAs(GATEWAY, CM, "recordRelease(bytes32,bytes32,address,uint8,bytes32,bytes32)", hex(0xc1e1), hex(0xc1a1), CLINICIAN, "1", hex(0x5c01), hex(0xc1d1));
     await click(".page-head-actions .btn", "Refresh"); await sleep(1500);
-    await waitFor("document.querySelectorAll('.stat-card .skeleton').length === 0");
+    await waitFor("document.querySelectorAll('.stat-card').length === 4 && document.querySelectorAll('.stat-card .skeleton').length === 0");
     check("a new permission appears as Active and a revoked one as Revoked", (await stat("Active permissions")) === cBase.active + 1 && (await stat("Revoked")) === cBase.revoked + 1,
       `active ${await stat("Active permissions")}, revoked ${await stat("Revoked")}`);
     check("a permission given to someone else is not listed", (await ev(`!document.querySelector('[title="${hex(0xc1a3)}"]')`)) === true);
@@ -804,6 +859,24 @@ async function main() {
       const acctText = (await text(".account-btn")).replace(/\s+/g, " ");
       check(`${role} then signs the challenge with that account and opens the ${role.toLowerCase()} workspace`, opened && path.startsWith(home) && acctText.toLowerCase().includes(acct.slice(0, 6).toLowerCase()), `${path} | ${acctText}`);
     }
+
+    // ---------------------------------------------------------------- S10: the patient sees the research payment
+    const patientCredits = BigInt(cast("call", RS, "creditBalances(address)(uint256)", PATIENT, "--rpc-url", RPC_URL).split(" ")[0]);
+    await nav("Requests");
+    await waitFor("!!document.querySelector('section[aria-labelledby=payments-heading] table, section[aria-labelledby=payments-heading] .state-empty')", 15000);
+    const payText = await text("section[aria-labelledby=payments-heading]");
+    const payRows = await ev(`[...document.querySelectorAll('section[aria-labelledby=payments-heading] tbody tr')].filter(r => r.querySelector('[title="${hex(0xf801)}"]') && r.querySelector('[title="${hex(0xe801)}"]')).length`);
+    check("the patient sees the settled research fee once, with its release, read from the chain", payRows === 1 && /30 test credits/.test(payText), payText.replace(/\s+/g, " ").slice(0, 160));
+    const balText = await ev("document.querySelector('section[aria-labelledby=payments-heading] dl dd')?.textContent || ''");
+    check("the patient's balance on the payments panel equals the chain balance", balText.startsWith(`${patientCredits} test credit`), `${balText} vs chain ${patientCredits}`);
+    await ev("document.getElementById('payments-heading').scrollIntoView({ block: 'start' })"); await sleep(300);
+    await shot("15-patient-payments");
+    await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(500);
+    await ev("document.getElementById('payments-heading').scrollIntoView({ block: 'start' })"); await sleep(300);
+    await shot("15b-patient-payments-390");
+    check("390 px: no horizontal overflow with the payments panel", (await ev("document.documentElement.scrollWidth - document.documentElement.clientWidth")) <= 1);
+    await send("Emulation.clearDeviceMetricsOverride"); await sleep(300);
+    await axeCheck("patient research payments");
 
     // ---------------------------------------------------------------- real MetaMask account order
     // MetaMask lists permitted accounts "most recently used first": after the picker adds the

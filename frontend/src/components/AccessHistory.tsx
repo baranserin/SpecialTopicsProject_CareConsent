@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { NotOfferedError } from "../api/gateway";
 import { USE_MOCK } from "../api/records";
 import { loadReceipts } from "../api/receipts";
 import { listGrants } from "../chain/grants";
@@ -41,7 +42,7 @@ const VERIFICATION_TEXT: Record<string, { label: string; className: string; note
   "unverified:no-details": {
     label: "Not verified",
     className: "badge-neutral",
-    note: "The release is recorded on chain, but its receipt details are not available (the gateway is not connected).",
+    note: `The release is recorded on chain, but its receipt details are not available (${USE_MOCK ? "the gateway is not connected" : "the gateway does not offer them yet"}).`,
   },
   "failed:receipt-altered": {
     label: "Verification failed",
@@ -76,8 +77,11 @@ export function AccessHistory({ patient, live }: { patient: Address; live: boole
     let gatewayNote: string | null = null;
     try {
       receipts = await loadReceipts();
-    } catch {
-      gatewayNote = "Receipt details are unavailable because the gateway receipt service is not connected.";
+    } catch (e) {
+      gatewayNote =
+        e instanceof NotOfferedError
+          ? "Receipt details are not available yet: the gateway does not offer them. Without them no release can be marked Verified."
+          : "Receipt details could not be loaded from the gateway. Without them no release can be marked Verified.";
     }
     const byRelease = new Map(receipts.map((r) => [r.releaseId.toLowerCase(), r]));
 

@@ -1,10 +1,16 @@
+import { USE_MOCK } from "../api/records";
 import { Icon, type IconName } from "./icons";
 
-/** Where a figure comes from. Gateway data is labelled "not connected" until the gateway exists. */
-export type Source = "chain" | "gateway" | "demo";
+/**
+ * Where a figure comes from. `gateway` = a gateway feature that is not available (labelled "not
+ * connected" in the synthetic setup, "not available yet" when the gateway is connected);
+ * `gateway-live` = read from the connected gateway.
+ */
+export type Source = "chain" | "gateway" | "gateway-live" | "demo";
 
 export function SourceChip({ source }: { source: Source }) {
-  const text = source === "chain" ? "Chain" : source === "gateway" ? "Gateway · not connected" : "Demo data";
+  const text =
+    source === "chain" ? "Chain" : source === "gateway" ? (USE_MOCK ? "Gateway · not connected" : "Gateway · not available yet") : source === "gateway-live" ? "Gateway" : "Demo data";
   return <span className={`source source-${source}`}>{text}</span>;
 }
 

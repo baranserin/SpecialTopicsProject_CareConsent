@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { GATEWAY_GAP } from "../../api/records";
 import { useWorkspace } from "../../app/workspace";
 import { EXPIRY_PRESETS } from "../../chain/grants";
 import { SourceChip } from "../../components/DataCards";
@@ -55,7 +56,7 @@ export function ClinicianRequestPage() {
           </div>
         </header>
         <p className="notice notice-warn" role="status">
-          Sending requests needs the gateway&rsquo;s request API, which is not connected yet. Nothing on this page is stored
+          Sending requests needs the gateway&rsquo;s request API, {GATEWAY_GAP}. Nothing on this page is stored
           or sent.
         </p>
         <dl className="summary">

@@ -1,5 +1,7 @@
+import { clearGrantMemory } from "../chain/grantMemory";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getAddress } from "ethers";
+import { onGatewaySessionExpired } from "../api/gateway";
 import { USE_MOCK } from "../api/records";
 import type { Address } from "../types/models";
 import {
@@ -10,7 +12,8 @@ import {
   chooseWalletAccount,
   resetBrowserProvider,
   disconnectWallet,
-  gatewayChallengeService,
+  createGatewayChallengeService,
+  gatewayLogout,
   getInjectedProvider,
   isExpectedChain,
   readWalletState,
@@ -65,11 +68,13 @@ export function useWallet(enabled = true): UseWallet {
   const [session, setSession] = useState<WalletSession | null>(null);
   const [busy, setBusy] = useState<WalletBusy>(null);
   const [error, setError] = useState<string | null>(null);
-  const service = useRef(USE_MOCK ? createMockChallengeService() : gatewayChallengeService);
+  const service = useRef(USE_MOCK ? createMockChallengeService() : createGatewayChallengeService());
   // Latest account/chain, so a sign-in that finishes after a MetaMask change is discarded.
   const latest = useRef<{ address: Address | null; chainId: bigint | null }>({ address: null, chainId: null });
   latest.current = { address, chainId };
   const sessionRef = useRef<WalletSession | null>(null);
+  /** Bumped by every newer wallet update (connect, account picker, MetaMask events), so a slower, older read is ignored. */
+  const walletSeq = useRef(0);
   sessionRef.current = session;
 
   // Restore an existing connection (no prompt) and follow MetaMask account/chain changes.
@@ -77,8 +82,12 @@ export function useWallet(enabled = true): UseWallet {
   useEffect(() => {
     const eth = getInjectedProvider();
     if (!enabled || !eth) return;
+    // The first read can answer after the person already connected (or MetaMask reported a change);
+    // its older answer ("no account") must not undo that, so it applies only if nothing changed since.
+    const seq = ++walletSeq.current;
     readWalletState()
       .then((s) => {
+        if (seq !== walletSeq.current) return;
         setAddress(s.address);
         setAccounts(s.accounts);
         setChainId(s.chainId);
@@ -86,6 +95,7 @@ export function useWallet(enabled = true): UseWallet {
       .catch(() => undefined);
 
     const onAccounts = (...args: unknown[]) => {
+      walletSeq.current++;
       resetBrowserProvider();
       const list = ((args[0] as string[] | undefined) ?? []).map((a) => getAddress(a) as Address);
       setAccounts(list);
@@ -99,6 +109,7 @@ export function useWallet(enabled = true): UseWallet {
       setSession(null);
     };
     const onChain = (...args: unknown[]) => {
+      walletSeq.current++;
       resetBrowserProvider();
       setChainId(BigInt(args[0] as string));
       setSession(null);
@@ -110,6 +121,18 @@ export function useWallet(enabled = true): UseWallet {
       eth.removeListener?.("chainChanged", onChain);
     };
   }, [enabled]);
+
+  // A gateway session ends with the UI session: account or network change, sign-out, expiry. The
+  // gateway cannot see wallet changes itself, so the browser logs out (TC-AUTH-001 step 3).
+  useEffect(() => {
+    if (!session) {
+      void gatewayLogout();
+      clearGrantMemory();
+    }
+  }, [session]);
+
+  // The gateway refused the token (expired, restarted, logged out elsewhere): end the session here too.
+  useEffect(() => onGatewaySessionExpired(() => setSession(null)), []);
 
   // End the session when it expires.
   useEffect(() => {
@@ -135,6 +158,7 @@ export function useWallet(enabled = true): UseWallet {
     () =>
       run("connecting", async () => {
         const s = await connectWallet();
+        walletSeq.current++;
         resetBrowserProvider();
         setAddress(s.address);
         setAccounts(s.accounts);
@@ -148,6 +172,7 @@ export function useWallet(enabled = true): UseWallet {
       run("choosing", async () => {
         setSession(null);
         const s = await chooseWalletAccount(wanted ? (a) => devRoleFor(a) === wanted : undefined);
+        walletSeq.current++;
         resetBrowserProvider();
         setAddress(s.address);
         setAccounts(s.accounts);
