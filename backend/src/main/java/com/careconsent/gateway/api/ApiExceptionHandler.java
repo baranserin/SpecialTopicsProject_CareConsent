@@ -19,6 +19,7 @@ import com.careconsent.gateway.auth.UnsupportedAccountException;
 import com.careconsent.gateway.chain.ChainRevertException;
 import com.careconsent.gateway.records.ForeignPatientException;
 import com.careconsent.gateway.records.NotYourVersionException;
+import com.careconsent.gateway.release.ReleaseDeniedException;
 import com.careconsent.gateway.semantic.ImportRejectedException;
 import com.careconsent.gateway.semantic.ImportRejectedException.ImportError;
 import com.careconsent.gateway.chain.ChainUnavailableException;
@@ -43,6 +44,7 @@ import com.careconsent.gateway.storage.StorageUnavailableException;
  * <li>{@link ImportRejectedException} → 422 {@code VALIDATION_FAILED} with the rule/field list</li>
  * <li>{@link ForeignPatientException}, {@link NotYourVersionException} → 403 {@code DENIED}</li>
  * <li>{@link NoSuchRequestException}, {@link TermsAlreadyFixedException} → 403 {@code DENIED}</li>
+ * <li>{@link ReleaseDeniedException} → 403 {@code DENIED} (consent check or release eligibility failed)</li>
  * </ul>
  * Only validation messages reach the client; the others get a fixed text. Every case fails closed:
  * the handler runs instead of the normal response, so no partial result is sent.
@@ -135,6 +137,12 @@ public class ApiExceptionHandler {
 	ResponseEntity<ApiError> termsFixed(TermsAlreadyFixedException ex) {
 		return respond(HttpStatus.FORBIDDEN, ApiError.DENIED,
 				"the terms of this research request are already fixed and cannot change");
+	}
+
+	@ExceptionHandler(ReleaseDeniedException.class)
+	ResponseEntity<ApiError> releaseDenied(ReleaseDeniedException ex) {
+		log.info("Release refused: {}", ex.reason());
+		return respond(HttpStatus.FORBIDDEN, ApiError.DENIED, "the release is not permitted; nothing was released");
 	}
 
 	private static ResponseEntity<ApiError> respond(HttpStatus status, String code, String message) {
