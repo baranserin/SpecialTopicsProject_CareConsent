@@ -4,7 +4,7 @@
  "stage": "proposal",
  "stageLabel": "Proposal",
  "stageFills": "The plan: who the system is for, what it will do, how it will be built and checked, and who does what. Nothing is implemented yet: the Delivery and evidence part stays empty.",
- "saved": "2026-12-07T18:47:08.406Z",
+ "saved": "2026-12-07T19:43:15.693Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -845,6 +845,20 @@
     "ref": "",
     "prev": "f04f945373ce995b50c472773fbaeeecc0648f42d0b07edf493d908abe4301d9",
     "hash": "1cbd23e849b4056485adb3b16b40a64b0a87b3f751afc83e7b13b1b36e71c592"
+   },
+   {
+    "seq": 50,
+    "ts": "2026-12-07T19:42:55.141Z",
+    "member": "Bahattin Baran Serin",
+    "process": "P09",
+    "story": "S2",
+    "hours": 1.5,
+    "description": "Ran the O2 storage acceptance on the real stack with one thousand encrypted round trips and the twenty ST-X tamper and wrong-key variants, plus a privacy marker scan and the 100-request latency run, and documented the results.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/7681a0b",
+    "kind": "work",
+    "ref": "",
+    "prev": "1cbd23e849b4056485adb3b16b40a64b0a87b3f751afc83e7b13b1b36e71c592",
+    "hash": "685316a2c42ef607517fa4c9aab25b5529496767c7803ceb80dbbbbdd7839e0f"
    }
   ],
   "customers": [],
