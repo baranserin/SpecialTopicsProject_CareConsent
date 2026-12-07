@@ -93,6 +93,8 @@ public class SecurityConfig {
 				.addFilterBefore(new BearerTokenFilter(sessions), AuthorizationFilter.class)
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers(HttpMethod.GET, "/api/health", "/actuator/health").permitAll()
+						// The OpenAPI description; it exists only when springdoc.api-docs.enabled (dev profile).
+						.requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/auth/challenge", "/api/auth/verify").permitAll()
 						.anyRequest().authenticated());
 		return http.build();

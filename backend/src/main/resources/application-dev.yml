@@ -4,6 +4,10 @@ spring:
     # Persistent local database (git-ignored). Holds the protected storage manifest in later phases.
     url: ${CC_DB_URL:jdbc:h2:file:./data/careconsent;AUTO_SERVER=FALSE}
 
+springdoc:
+  api-docs:
+    enabled: true
+
 careconsent:
   keys:
     # Development default; a random KEK is generated here on first use (dev profile only).

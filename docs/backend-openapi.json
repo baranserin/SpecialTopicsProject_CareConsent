@@ -1,0 +1,1049 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "CareConsent gateway API",
+    "description" : "Trusted gateway of CareConsent: wallet sign-in, record import, consent scopes, clinical template queries, research exports and release receipts. Synthetic data only. Examples and error codes: docs/backend-api.md.",
+    "version" : "0.1"
+  },
+  "servers" : [ {
+    "url" : "http://localhost",
+    "description" : "Generated server url"
+  } ],
+  "security" : [ {
+    "wallet-session" : [ ]
+  } ],
+  "paths" : {
+    "/api/scopes" : {
+      "post" : {
+        "tags" : [ "scope-controller" ],
+        "operationId" : "register",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ScopeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScopeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/research/exports" : {
+      "post" : {
+        "tags" : [ "release-controller" ],
+        "operationId" : "export",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
+    "/api/research/exports/{releaseId}/settlement" : {
+      "post" : {
+        "tags" : [ "release-controller" ],
+        "operationId" : "settle",
+        "parameters" : [ {
+          "name" : "releaseId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SettlementView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/research-requests/{requestId}/terms" : {
+      "post" : {
+        "tags" : [ "access-request-controller" ],
+        "operationId" : "attachTerms",
+        "parameters" : [ {
+          "name" : "requestId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TermsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RequestView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/records/versions/{versionId}/corrections" : {
+      "post" : {
+        "tags" : [ "records-controller" ],
+        "operationId" : "correct",
+        "parameters" : [ {
+          "name" : "versionId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/JsonNode"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportedVersionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/records/import" : {
+      "post" : {
+        "tags" : [ "records-controller" ],
+        "operationId" : "importBundle",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/JsonNode"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ImportedVersionResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/queries/{templateId}" : {
+      "post" : {
+        "tags" : [ "release-controller" ],
+        "operationId" : "query",
+        "parameters" : [ {
+          "name" : "templateId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
+    "/api/auth/verify" : {
+      "post" : {
+        "tags" : [ "auth-controller" ],
+        "operationId" : "verify",
+        "parameters" : [ {
+          "name" : "Origin",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/VerifyRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout" : {
+      "post" : {
+        "tags" : [ "auth-controller" ],
+        "operationId" : "logout",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/auth/challenge" : {
+      "post" : {
+        "tags" : [ "auth-controller" ],
+        "operationId" : "challenge",
+        "parameters" : [ {
+          "name" : "Origin",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChallengeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ChallengeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/access-requests" : {
+      "get" : {
+        "tags" : [ "access-request-controller" ],
+        "operationId" : "list",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/RequestView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "access-request-controller" ],
+        "operationId" : "create",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RequestView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/access-requests/{requestId}/refuse" : {
+      "post" : {
+        "tags" : [ "access-request-controller" ],
+        "operationId" : "refuse",
+        "parameters" : [ {
+          "name" : "requestId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RequestView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/access-requests/{requestId}/grant" : {
+      "post" : {
+        "tags" : [ "access-request-controller" ],
+        "operationId" : "approve",
+        "parameters" : [ {
+          "name" : "requestId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ApproveRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RequestView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/records" : {
+      "get" : {
+        "tags" : [ "records-controller" ],
+        "operationId" : "list_1",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/RecordView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/records/versions/{versionId}/registration" : {
+      "get" : {
+        "tags" : [ "records-controller" ],
+        "operationId" : "registration",
+        "parameters" : [ {
+          "name" : "versionId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RegistrationView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/receipts" : {
+      "get" : {
+        "tags" : [ "release-controller" ],
+        "operationId" : "receipts",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ReceiptView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health" : {
+      "get" : {
+        "tags" : [ "health-controller" ],
+        "operationId" : "health",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/session" : {
+      "get" : {
+        "tags" : [ "auth-controller" ],
+        "operationId" : "session",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "ScopeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "versionIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "ScopeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "scopeCommitment" : {
+            "type" : "string"
+          },
+          "patient" : {
+            "type" : "string"
+          },
+          "versionIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "SettlementView" : {
+        "type" : "object",
+        "properties" : {
+          "releaseId" : {
+            "type" : "string"
+          },
+          "requestId" : {
+            "type" : "string"
+          },
+          "deliveryStatus" : {
+            "type" : "string"
+          },
+          "settlement" : {
+            "type" : "string"
+          },
+          "transactionHash" : {
+            "type" : "string"
+          }
+        }
+      },
+      "TermsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "studyPurpose" : {
+            "type" : "string"
+          },
+          "fields" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "versionIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "RequestView" : {
+        "type" : "object",
+        "properties" : {
+          "requestId" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "requester" : {
+            "type" : "string"
+          },
+          "requesterLabel" : {
+            "type" : "string"
+          },
+          "patient" : {
+            "type" : "string"
+          },
+          "purpose" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "versionIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "requestedAt" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "requestedDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "grantId" : {
+            "type" : "string"
+          },
+          "scopeCommitment" : {
+            "type" : "string"
+          },
+          "studyPurpose" : {
+            "type" : "string"
+          },
+          "fields" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "expiresAt" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "fee" : {
+            "type" : "string"
+          }
+        }
+      },
+      "JsonNode" : {
+        "type" : "object",
+        "properties" : {
+          "array" : {
+            "type" : "boolean"
+          },
+          "empty" : {
+            "type" : "boolean"
+          },
+          "null" : {
+            "type" : "boolean"
+          },
+          "float" : {
+            "type" : "boolean"
+          },
+          "container" : {
+            "type" : "boolean"
+          },
+          "floatingPointNumber" : {
+            "type" : "boolean"
+          },
+          "int" : {
+            "type" : "boolean"
+          },
+          "textual" : {
+            "type" : "boolean",
+            "deprecated" : true
+          },
+          "binary" : {
+            "type" : "boolean"
+          },
+          "long" : {
+            "type" : "boolean"
+          },
+          "boolean" : {
+            "type" : "boolean"
+          },
+          "double" : {
+            "type" : "boolean"
+          },
+          "pojo" : {
+            "type" : "boolean"
+          },
+          "object" : {
+            "type" : "boolean"
+          },
+          "short" : {
+            "type" : "boolean"
+          },
+          "bigInteger" : {
+            "type" : "boolean"
+          },
+          "nodeType" : {
+            "type" : "string",
+            "enum" : [ "ARRAY", "BINARY", "BOOLEAN", "MISSING", "NULL", "NUMBER", "OBJECT", "POJO", "STRING" ]
+          },
+          "bigDecimal" : {
+            "type" : "boolean"
+          },
+          "integralNumber" : {
+            "type" : "boolean"
+          },
+          "valueNode" : {
+            "type" : "boolean"
+          },
+          "missingNode" : {
+            "type" : "boolean"
+          },
+          "number" : {
+            "type" : "boolean"
+          },
+          "string" : {
+            "type" : "boolean"
+          },
+          "embeddedValue" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ImportedVersionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "versionId" : {
+            "type" : "string"
+          },
+          "ciphertextDigest" : {
+            "type" : "string"
+          },
+          "replacesVersionId" : {
+            "type" : "string"
+          },
+          "resourceType" : {
+            "type" : "string"
+          },
+          "sourceResource" : {
+            "type" : "string"
+          }
+        }
+      },
+      "VerifyRequest" : {
+        "type" : "object",
+        "properties" : {
+          "nonce" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "signature" : {
+            "type" : "string"
+          },
+          "challengeToken" : {
+            "type" : "string"
+          }
+        }
+      },
+      "SessionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "token" : {
+            "type" : "string"
+          },
+          "tokenType" : {
+            "type" : "string"
+          },
+          "address" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "chainId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "signedInAt" : {
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ChallengeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "address" : {
+            "type" : "string"
+          },
+          "chainId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "ChallengeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "message" : {
+            "type" : "string"
+          },
+          "nonce" : {
+            "type" : "string"
+          },
+          "domain" : {
+            "type" : "string"
+          },
+          "uri" : {
+            "type" : "string"
+          },
+          "address" : {
+            "type" : "string"
+          },
+          "chainId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "issuedAt" : {
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "type" : "string"
+          },
+          "challengeToken" : {
+            "type" : "string"
+          }
+        }
+      },
+      "CreateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "patient" : {
+            "type" : "string"
+          },
+          "purpose" : {
+            "type" : "string"
+          },
+          "versionIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "requestedDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ApproveRequest" : {
+        "type" : "object",
+        "properties" : {
+          "grantId" : {
+            "type" : "string"
+          }
+        }
+      },
+      "RecordView" : {
+        "type" : "object",
+        "properties" : {
+          "recordKey" : {
+            "type" : "string"
+          },
+          "resourceType" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "versions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/VersionView"
+            }
+          }
+        }
+      },
+      "VersionView" : {
+        "type" : "object",
+        "properties" : {
+          "versionId" : {
+            "type" : "string"
+          },
+          "owner" : {
+            "type" : "string"
+          },
+          "ciphertextDigest" : {
+            "type" : "string"
+          },
+          "replacesVersionId" : {
+            "type" : "string"
+          },
+          "registeredAt" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "retired" : {
+            "type" : "boolean"
+          },
+          "resourceType" : {
+            "type" : "string"
+          },
+          "recordedAt" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "summary" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "registration" : {
+            "type" : "string"
+          }
+        }
+      },
+      "RegistrationView" : {
+        "type" : "object",
+        "properties" : {
+          "versionId" : {
+            "type" : "string"
+          },
+          "resourceType" : {
+            "type" : "string"
+          },
+          "ciphertextDigest" : {
+            "type" : "string"
+          },
+          "replacesVersionId" : {
+            "type" : "string"
+          },
+          "registered" : {
+            "type" : "boolean"
+          },
+          "ownerMatches" : {
+            "type" : "boolean"
+          },
+          "digestMatches" : {
+            "type" : "boolean"
+          },
+          "retired" : {
+            "type" : "boolean"
+          },
+          "registeredAt" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "Details" : {
+        "type" : "object",
+        "properties" : {
+          "versionIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "releasedAt" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "templateId" : {
+            "type" : "string"
+          },
+          "requestId" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ReceiptView" : {
+        "type" : "object",
+        "properties" : {
+          "releaseId" : {
+            "type" : "string"
+          },
+          "grantId" : {
+            "type" : "string"
+          },
+          "gateway" : {
+            "type" : "string"
+          },
+          "grantee" : {
+            "type" : "string"
+          },
+          "purpose" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "receiptCommitment" : {
+            "type" : "string"
+          },
+          "recordedAt" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "encryptedReceipt" : {
+            "type" : "string"
+          },
+          "details" : {
+            "$ref" : "#/components/schemas/Details"
+          },
+          "deliveryStatus" : {
+            "type" : "string"
+          },
+          "settlement" : {
+            "type" : "string"
+          },
+          "verification" : {
+            "type" : "string"
+          },
+          "notice" : {
+            "type" : "string"
+          }
+        }
+      }
+    },
+    "securitySchemes" : {
+      "wallet-session" : {
+        "type" : "http",
+        "description" : "Session token from POST /api/auth/verify (signed wallet challenge)",
+        "scheme" : "bearer"
+      }
+    }
+  }
+}

@@ -33,6 +33,12 @@ management:
     health:
       show-details: never
 
+springdoc:
+  # The OpenAPI description (/v3/api-docs) is off by default and switched on by the dev profile only.
+  api-docs:
+    enabled: false
+  packages-to-scan: com.careconsent.gateway
+
 careconsent:
   chain:
     rpc-url: ${CC_CHAIN_RPC_URL:http://127.0.0.1:8545}
