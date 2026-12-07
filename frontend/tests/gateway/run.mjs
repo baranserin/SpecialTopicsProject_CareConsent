@@ -261,9 +261,14 @@ async function main() {
     const reqText = await text("main");
     check("Requests says the gateway does not offer access requests yet (not an outage, no demo data)", /does not offer treatment access requests yet/.test(reqText) && !/Service unavailable/.test(reqText) && !/synthetic demo data/.test(reqText));
     await nav("Activity");
-    await waitFor("/Receipt details are not available yet/.test(document.querySelector('main')?.innerText || '')", 30000);
+    // A gateway with GET /api/receipts (IR-03) is read; an older one is named as not offering it. The
+    // receipt verification itself is checked in tests/gateway/receipts.mjs.
+    await waitFor("!!document.querySelector('main li[data-release-id], main .state-empty') || /Receipt details are not available yet/.test(document.querySelector('main')?.innerText || '')", 30000);
     const actText = await text("main");
-    check("Activity says receipt details are not available yet, so nothing is Verified", /Receipt details are not available yet/.test(actText), /Receipt details are not available yet/.test(actText) ? "" : actText.replace(/\s+/g, " ").slice(0, 300));
+    const readReceipts = requests.some((r) => r.url === "/api/receipts" && /^Bearer /.test(r.auth ?? ""));
+    check("Activity reads GET /api/receipts with the session token (or says the gateway does not offer it), and loads it",
+      (readReceipts && !/could not be loaded/.test(actText)) || /Receipt details are not available yet/.test(actText),
+      readReceipts ? "read /api/receipts" : actText.replace(/\s+/g, " ").slice(0, 200));
 
     // ------------------------------------------------ records from the gateway (S1)
     await nav("My records");
