@@ -2,13 +2,15 @@
 
 Base URL in development: `http://localhost:8080`. All bodies are JSON (`Content-Type: application/json`).
 This document grows with each backend phase; it currently covers health, wallet sign-in, the
-patient's records, and access requests with consent scopes.
+patient's records, access requests with consent scopes, and the release path (clinical queries,
+research exports, settlement and receipts).
 
 - [Conventions](#conventions)
 - [Health](#health)
 - [Wallet sign-in](#wallet-sign-in)
 - [Records](#records)
 - [Access requests and consent](#access-requests-and-consent)
+- [Releases: queries, research exports and receipts](#releases-queries-research-exports-and-receipts)
 - [Connecting the frontend](#connecting-the-frontend)
 
 ## Conventions
@@ -40,7 +42,7 @@ exception details, stored content, CIDs or other users' identifiers.
 | 422 | `VALIDATION_FAILED` | Missing or malformed input (the message names the field); a rejected FHIR import also lists `errors` |
 | 409 | `INTEGRITY_FAILURE` | Stored data failed an integrity check; nothing was released |
 | 503 | `UNAVAILABLE` | A dependency (IPFS, key service, database, chain) is unavailable, or too many sign-ins are pending |
-| 200 | `NO_MATCH` | (Query endpoints, later phase) the request was allowed but nothing matched |
+| 200 | `NO_MATCH` | (Query endpoint) the request was allowed but nothing matched; sent as `code` in a normal 200 body, with a release id and an anchored receipt |
 
 ### CORS
 
@@ -436,7 +438,164 @@ It reads no key and decrypts nothing. If the chain is unavailable, it throws and
 with 503. The TC-CON-002 rows are covered in `ConsentDecisionMatrixTest`:
 - C06–C21 are tested at the guard.
 - C22–C23 are tested over HTTP in `AccessEndpointsTest`.
-- C15a, C15b and C20's transmission boundary need the release path (phase 9).
+- C15a, C15b and C20's transmission boundary are covered on the release path in `QueryReleaseEndpointsTest`
+  (expiry and revocation between the checks, and the contract's own check at `recordRelease`).
+
+The release path also uses two variants: `checkWholeScope` (the grant's full list is the request, as a
+template needs) and `checkResearch` (the funded request and the Research grant read at the same block).
+
+## Releases: queries, research exports and receipts
+
+Every release follows the proposal's state machine. A failure at any step stops the release and nothing
+clinical is sent:
+
+```
+Requested → Checked → Prepared → Rechecked → ReceiptConfirmed → ResponseAttempted
+```
+
+| Step | What the gateway does | On failure |
+|---|---|---|
+| Checked | Consent check over the grant's whole scope at one chain snapshot. No key is read. | 403 `DENIED`, 503 if the chain cannot be read |
+| Prepared | Fetches each scoped version from private IPFS and checks its digest against the manifest **and** the chain, then decrypts it. Runs the template on a new in-memory Jena dataset (clinical) or projects the approved fields (research). The dataset is closed in every outcome. | 409 `INTEGRITY_FAILURE`, 503 `UNAVAILABLE` |
+| Rechecked | The same consent check again at a fresh block. A grant revoked or expired meanwhile discards the prepared answer. | 403 `DENIED` |
+| ReceiptConfirmed | Seals the private receipt under the KEK and stores it. Then sends `recordRelease(releaseId, grantId, grantee, purpose, scopeCommitment, sha256(encryptedReceipt))` and waits until it is mined. The contract checks the grant again, atomically. | contract refused → 403 `DENIED`; no confirmation in time → 503 `UNAVAILABLE` |
+| ResponseAttempted | Sends the body. If the write completes, the delivery status is `released`. If the connection breaks after sending started, it is `delivery-unconfirmed`, because some bytes may have arrived. | — |
+
+An anchored receipt records an authorised release **attempt**. It does not prove delivery, that anyone
+read the data, or that the data was not shared further. Every response and receipt carries this notice.
+
+### `POST /api/queries/{templateId}` — clinician
+
+`templateId` is `T1` … `T5` (`semantic/queries/README.md`). The body accepts **only** these fields. Any
+other field, for example `query`, `sparql` or `update`, is rejected with 422 before anything runs:
+
+```json
+{ "grantId": "0x…", "patient": "0x3C44…93BC", "windowEnd": "2026-12-01T00:00:00Z" }
+```
+
+- `grantId`: the patient's confirmed **Treatment** grant to the caller. The query covers the grant's
+  whole version list and nothing else.
+- `windowEnd` (optional; T1, T4, T5 only): a UTC day start that is not later than the current chain day.
+  It exists for fixed-date acceptance runs. Without it, the window follows decision K2:
+  `end` = start of the UTC day of the latest confirmed block, `start` = the same date one year earlier.
+  This matches `evaluationWindow()` in `frontend/src/api/clinicalQueries.ts`, including its 29 February
+  roll-over (`QueryWindowTest`). A client can never send a window start.
+
+→ 200, sent only after the receipt is mined:
+
+```json
+{ "code": "OK",
+  "releaseId": "0x…", "templateId": "T1", "grantId": "0x…", "patient": "0x3C44…93BC",
+  "window": { "start": "2025-12-01T00:00:00Z", "end": "2026-12-01T00:00:00Z" },
+  "columns": ["version", "code", "label", "status", "periodStart", "periodEnd", "recordedAt"],
+  "rows": [ { "version": "0x…", "code": "J01CA04", "label": "Amoxicillin", "status": "active",
+              "periodStart": "2026-11-20T00:00:00Z", "recordedAt": "2026-11-20T09:00:00Z" } ],
+  "provenance": { "activity": "urn:careconsent:release:0x…", "type": "cc:QueryActivity",
+                  "used": ["0x…"], "wasDerivedFrom": ["0x…"] },
+  "receipt": { "receiptCommitment": "0x…", "anchorBlock": 812, "transactionHash": "0x…" },
+  "notice": "A receipt records an authorised gateway release attempt. …" }
+```
+
+- `rows` hold only the template's SELECT columns. `version` is the opaque source versionId. A value that
+  is not recorded is left out of its row, for example `periodEnd` for ongoing use. Units are as recorded.
+- `provenance` uses PROV-O terms. The release `prov:used` every decrypted version, and row *i*
+  `prov:wasDerivedFrom` `wasDerivedFrom[i]`.
+- If the grant allowed the query but nothing matched, the answer is `"code": "NO_MATCH"` with empty
+  `rows`. It is still anchored: decision K4 is open, and until it is decided the safer side applies. The
+  same checks run either way.
+- Errors: unknown template, extra field, bad id or date → 422; grant not valid for this clinician,
+  patient or purpose, or revoked or expired at either check → 403; IPFS, key service or chain unavailable,
+  or anchoring not confirmed → 503; stored bytes failing verification → 409.
+
+### `POST /api/research/exports` — researcher
+
+```json
+{ "requestId": "0x…", "grantId": "0x…",
+  "studyPurpose": "optional, must equal the fixed terms",
+  "fields": ["optional, must equal the fixed terms"],
+  "versionIds": ["optional, must equal the funded scope"] }
+```
+
+The export is allowed only when all of these hold, read at the same block:
+- The caller funded `requestId` on chain and fixed its terms at `/api/research-requests/{id}/terms`.
+- The request is `funded` and `now < expiresAt`.
+- `grantId` is the patient's separate **Research** grant to the caller. A Treatment grant never qualifies.
+- The grant's scope commitment equals the request's.
+
+If `studyPurpose`, `fields` or `versionIds` is sent, it must match the stored terms exactly. Otherwise
+→ 403, which covers TC-RES-002 P02–P04.
+
+→ 200:
+
+```json
+{ "code": "OK", "releaseId": "0x…", "requestId": "0x…", "grantId": "0x…",
+  "studyPurpose": "Synthetic antibiotic exposure study",
+  "fields": ["effectivePeriod", "medicationCodeableConcept", "status"],
+  "records": [ { "version": "0x…", "resourceType": "MedicationStatement", "status": "completed",
+                 "medicationCodeableConcept": { "coding": [ { "system": "http://www.whocc.no/atc", "code": "J01XE01" } ] },
+                 "effectivePeriod": { "start": "2026-03-02T00:00:00Z", "end": "2026-03-09T23:59:59Z" } } ],
+  "provenance": { … }, "receipt": { … }, "settlement": "pending", "notice": "…" }
+```
+
+- Only the approved top-level elements are exported. Inside them, every object holding a `reference`
+  is dropped, as are `id`, `text`, `note`, `extension`, `modifierExtension`, `identifier`, `contained` and
+  `meta` at any depth. A direct identifier planted in the source therefore never leaves the gateway.
+- **Settlement (K4).** The gateway calls `settleResearch(requestId, releaseId)` only **after** the
+  response was written completely. If the write broke, delivery is `delivery-unconfirmed` and settlement
+  is `withheld`; nothing is paid (TC-ERR-003). The contract pays at most once per release and per
+  request. A settled request cannot be exported again: it is no longer `funded` (R10).
+
+### `POST /api/research/exports/{releaseId}/settlement` — researcher
+
+This is a safe retry when the settlement outcome is unknown (TC-ERR-002). The gateway reads the chain
+first:
+- If the release is already settled, the gateway only records it and sends no transaction.
+- If it is not settled, the release must have been anchored and delivered (`released`); otherwise → 403.
+- Only then is `settleResearch` sent.
+
+→ 200 `{ releaseId, requestId, deliveryStatus, settlement, transactionHash }`. `settlement` is one of
+`pending`, `settled`, `withheld`, `failed` or `uncertain`.
+
+### `GET /api/receipts` — patient
+
+This lists the caller's own release attempts that reached the chain step, newest first, in the
+representation agreed for K1:
+
+```json
+[ { "releaseId": "0x…", "grantId": "0x…", "gateway": "0x7099…79C8", "grantee": "0x90F7…b906",
+    "purpose": 1, "receiptCommitment": "0x…", "recordedAt": 1796644800,
+    "encryptedReceipt": "base64…",
+    "details": { "versionIds": ["0x…"], "releasedAt": 1796644800, "kind": "query",
+                 "templateId": "T1", "requestId": null },
+    "deliveryStatus": "released", "settlement": null,
+    "verification": "verified", "notice": "A receipt records …" } ]
+```
+
+- **Browser check:** `sha256(base64Decode(encryptedReceipt)) == receiptCommitment == commitment in the
+  ReleaseRecorded event`. `details`, `deliveryStatus` and `settlement` are **not** part of the hashed
+  bytes. The delivery outcome is only known after anchoring, and the anchored bytes never change.
+- `encryptedReceipt` is the receipt JSON sealed under the gateway KEK, with the releaseId as AAD. Only
+  the gateway can open it. `details` is what the gateway reads from it.
+- `deliveryStatus` is `released`, `delivery-unconfirmed`, or `not-sent` (the anchor was not confirmed,
+  so nothing was sent).
+- `verification` is the gateway's own reconciliation:
+  - `verified`: the chain holds exactly this commitment.
+  - `mismatch`: a different commitment, or the stored bytes do not open.
+  - `no-chain-event`: no release with this id on chain.
+  - `unavailable`: the chain could not be read; nothing is claimed (TC-AUD-002 H05).
+- A receipt whose anchor timed out but was mined after all is found here and recorded as anchored
+  (TC-ERR-002).
+- Another patient's receipts are never listed. Clinicians and researchers get 403.
+
+### Test coverage
+
+| Test | Cases |
+|---|---|
+| `QueryServiceTest` | TC-QRY-001 QF01–QF10 exactly, at the template boundary; TC-QRY-003 dataset contents and closing |
+| `QueryWindowTest` | K2 window, the same values as the frontend (computed with Node.js) |
+| `QueryReleaseEndpointsTest` | TC-QRY-001 through the gateway: QF01–03 and QF05–08. QF04, QF09 and QF10 use shorter windows that the API cannot express. Also TC-QRY-002 Q01–Q08, revoke before the final check, TC-AUD-001, and TC-ERR-001 F01/F02/F04/F06/F07/F08 |
+| `ResearchExportEndpointsTest` | TC-RES-001 R01, R03, R04a/b, R05–R07, R09a/b, R10. R02 and R08 have no gateway path: they stay contract tests. Also TC-RES-002 P01–P05, TC-ERR-002 settlement and TC-ERR-003 |
+| `ReceiptsEndpointTest` | TC-AUD-002 H01–H08 and the TC-ERR-002 uncertain anchor |
 
 ## Connecting the frontend
 
@@ -456,6 +615,20 @@ with 503. The TC-CON-002 rows are covered in `ConsentDecisionMatrixTest`:
 4. Send `Authorization: Bearer <token>` on every other API call. On 401, sign in again.
 5. When MetaMask reports `accountsChanged` or `chainChanged`, call `POST /api/auth/logout` and drop the
    token. The gateway cannot see wallet changes itself (TC-AUTH-001 step 3).
+
+### Releases (phase 9)
+
+- **Queries.** Set `QUERY_SERVICE_CONNECTED` and call `POST /api/queries/{T1…T5}` with
+  `{ grantId, patient }`. Show `window` from the response; the gateway computes it from chain time with
+  the same rule as `evaluationWindow()`. Treat `code: "NO_MATCH"` as "no matching records", which is not
+  a denial.
+- **Receipts (K1).** `loadReceipts()` can map `GET /api/receipts` straight to `AccessReceipt`. The
+  verification input changes from `receiptDigest(details)` to
+  `sha256(base64Decode(encryptedReceipt))`, compared with the `ReleaseRecorded` commitment. `details` no
+  longer has `outcome`; the delivery outcome is `deliveryStatus` (`released`, `delivery-unconfirmed`,
+  `not-sent`), which is not hashed.
+- **Research.** After the patient's Research grant, the researcher calls `POST /api/research/exports`.
+  The patient's credit appears on chain only after a completed response (S10).
 
 Quick manual check with curl (no browser, so the default origin is used):
 
