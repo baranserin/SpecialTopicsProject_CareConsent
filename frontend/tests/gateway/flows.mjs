@@ -200,6 +200,125 @@ async function main() {
     const asPatient = await api("/api/queries/T1", { method: "POST", body: { grantId: broad, patient: PATIENT }, token: p1 });
     check("another clinician is refused (403) on this grant and gets no rows; a patient session cannot run queries (403)",
       other.status === 403 && !other.body?.rows && asPatient.status === 403, `${other.status} ${asPatient.status}`);
+
+    // ============================================================ treatment requests C01–C05 (TC-CON-001, IR-02, S3, S5)
+    const meds = records.filter((r) => r.versions.at(-1).resourceType === "MedicationStatement").map((r) => ({ id: r.versions.at(-1).versionId, title: r.title }));
+    const a01 = allergies[0];
+    const [ms04, ms05] = [meds[0], meds[1]];
+    const clinicianRequests = async () => (await api("/api/access-requests", { token: cq })).body ?? [];
+    const findReq = async (id) => (await clinicianRequests()).find((r) => lc(r.requestId) === lc(id));
+
+    // C01: the clinician sends a request from the interface.
+    await b.nav("Request access");
+    await b.waitFor("!!document.querySelector('#ar-patient-input')", 20000);
+    await b.type("#ar-patient-input", PATIENT);
+    await b.waitFor("document.querySelectorAll('.pick-list input[type=checkbox]').length > 0", 30000);
+    for (const v of [ms04.id, ms05.id]) await b.ev(`document.querySelector('.pick-list input[value="${v}"]')?.click()`);
+    await sleep(200);
+    await b.click("button.btn", "Send request");
+    const sent = await b.waitFor("document.querySelector('[data-request-id]')?.dataset.requestId", 20000);
+    const c01 = sent ? await findReq(sent) : null;
+    check("C01: the clinician sends a treatment request from the interface; the gateway lists it as pending with exactly the chosen versions",
+      c01 && c01.status === "pending" && c01.versionIds.length === 2 && [ms04.id, ms05.id].every((v) => c01.versionIds.map(lc).includes(lc(v))) && c01.requestedDays === 30,
+      JSON.stringify(c01)?.slice(0, 200));
+    const statusJson = JSON.stringify(await clinicianRequests());
+    check("C01: the request status answer carries no clinical fields (no titles, codes or values)",
+      !records.some((r) => statusJson.includes(r.title)) && !/J01|valueQuantity|medicationCodeableConcept/.test(statusJson));
+    await b.shot(SHOTS, "c01-request-sent");
+
+    // C02: the patient refuses it in the interface.
+    check("the patient signs in again", await b.signInAs(PATIENT));
+    await b.nav("Requests");
+    await b.waitFor(`!!document.querySelector('li[data-request-id="${lc(sent)}"]')`, 30000);
+    // Readable names come from the patient's own records, loaded next to the requests.
+    await b.waitFor(`(document.querySelector('li[data-request-id="${lc(sent)}"]')?.innerText || '').includes(${JSON.stringify(ms04.title)})`, 15000);
+    const itemText = await b.text(`li[data-request-id="${lc(sent)}"]`);
+    check("the patient's Requests page lists the real request with readable record names and no 'Demo data' label, header shows the live gateway",
+      itemText.includes(ms04.title) && itemText.includes(ms05.title) && !/Demo data/.test(itemText) && /Gateway · signed in/.test(await b.text(".ph-marks")), itemText.slice(0, 160));
+    await b.ev(`[...document.querySelectorAll('li[data-request-id="${lc(sent)}"] button')].find(x=>x.textContent.includes('Refuse'))?.click()`);
+    await b.waitFor("!!document.querySelector('.modal')");
+    await b.click(".modal .btn", "Refuse request");
+    const refusedShown = await b.waitFor(`document.querySelector('[data-request-id="${lc(sent)}"]')?.dataset.status === 'refused'`, 20000);
+    check("C02: refusing in the interface moves the request to 'Refused'; the gateway reports refused and no grant exists",
+      refusedShown && (await findReq(sent))?.status === "refused" && !(await findReq(sent))?.grantId);
+
+    // C03 + C04: a second request; the patient removes one version, approves, the chain holds the transaction.
+    const r2 = (await api("/api/access-requests", { method: "POST", body: { patient: PATIENT, purpose: "treatment", versionIds: [ms04.id, ms05.id], requestedDays: 30 }, token: cq })).body;
+    await b.click(".panel-head .btn", "Refresh");
+    await b.waitFor(`!!document.querySelector('li[data-request-id="${lc(r2.requestId)}"] .btn')`, 20000);
+    await b.ev(`[...document.querySelectorAll('li[data-request-id="${lc(r2.requestId)}"] button')].find(x=>x.textContent.includes('Review'))?.click()`);
+    await b.waitFor(`[...document.querySelectorAll('.modal .check')].some(l => l.textContent.includes(${JSON.stringify(ms05.title)}))`, 15000);
+    await b.ev(`[...document.querySelectorAll('.modal .check')].find(l=>l.textContent.includes(${JSON.stringify(ms05.title)}))?.querySelector('input').click()`);
+    await sleep(200);
+    await b.click(".wizard-actions .btn", "Continue");
+    await sleep(200);
+    b.stub((path, m) => path.endsWith("/grant") && m === "POST", { status: 503, body: { code: "UNAVAILABLE" } });
+    await rpc("evm_setAutomine", [false]);
+    const holdStart = Date.now();
+    await b.click(".wizard-actions .btn", "Confirm in MetaMask");
+    const inPool = await (async () => { for (let i = 0; i < 80; i++) { if (parseInt((await rpc("txpool_status")).pending, 16) > 0) return true; await sleep(150); } return false; })();
+    const held = await findReq(r2.requestId);
+    check("C03: while the approval waits for confirmation the dialog shows no success and the request is still pending without a grant",
+      inPool && !/Permission created/.test(await b.text(".modal")) && held.status === "pending" && !held.grantId, `pool ${inPool}, ${held.status}`);
+    const heldFor = Math.ceil((Date.now() - holdStart) / 1000) + 2;
+    await rpc("evm_mine");
+    await rpc("evm_setAutomine", [true]);
+    await b.waitFor("/Permission created/.test(document.querySelector('.modal')?.innerText || '')", 30000);
+    const linkFailed = await b.waitFor("!!document.querySelector('.modal [data-link=failed]')", 20000);
+    check("IR-02: when linking fails after confirmation the dialog says the permission is on the chain and offers 'Try linking again'; the request is not yet linked",
+      linkFailed && /Try linking again/.test(await b.text(".modal")) && !(await findReq(r2.requestId)).grantId);
+    b.unstub();
+    await b.click(".modal .btn", "Try linking again");
+    const linked = await b.waitFor("!!document.querySelector('.modal [data-link=linked]')", 20000);
+    const r2now = await findReq(r2.requestId);
+    const g2 = r2now?.grantId ? await consentCall("getGrant", [r2now.grantId]) : null;
+    // The 30-day option: the app sets the expiry from the next block's time when it sends the transaction;
+    // here the block was held for `heldFor` seconds on purpose, so the grant can be up to that much shorter.
+    const span = g2 ? Number(g2.expiresAt) - Number(g2.grantedAt) : -1;
+    const parts = {
+      linked: !!linked, active: r2now?.status === "active", onlyKept: !!g2 && lc(g2.scopeCommitment) === lc(scopeOf(PATIENT, [ms04.id])),
+      grantee: !!g2 && lc(g2.grantee) === lc(CLINICIAN), treatment: !!g2 && Number(g2.purpose) === 1, thirtyDays: span <= 30 * 86400 && span >= 30 * 86400 - heldFor,
+    };
+    check("C04: after the retry the request is Active and linked to a grant that names only the kept version, to this clinician, for Treatment, the 30-day option",
+      Object.values(parts).every(Boolean), JSON.stringify({ ...parts, span, heldFor }));
+    await b.shot(SHOTS, "c04-approved-linked");
+    await b.click(".wizard-actions .btn", "Done");
+
+    // C04: a grant naming a version that was not requested cannot be linked (a new request is needed).
+    const r3 = (await api("/api/access-requests", { method: "POST", body: { patient: PATIENT, purpose: "treatment", versionIds: [ms04.id], requestedDays: 7 }, token: cq })).body;
+    const g3 = await apiGrant(p1, PATIENT, CLINICIAN, [ms04.id, a01]);
+    const link3 = await api(`/api/access-requests/${r3.requestId}/grant`, { method: "POST", body: { grantId: g3 }, token: p1 });
+    check("C04: linking a grant that adds an unrequested version is refused (422); the request stays pending", link3.status === 422 && (await findReq(r3.requestId)).status === "pending", `${link3.status}`);
+
+    // C05 and revocation as the clinician sees them.
+    const r4 = (await api("/api/access-requests", { method: "POST", body: { patient: PATIENT, purpose: "treatment", versionIds: [a01], requestedDays: 1 }, token: cq })).body;
+    const g4 = await apiGrant(p1, PATIENT, CLINICIAN, [a01], { seconds: 120 });
+    await api(`/api/access-requests/${r4.requestId}/grant`, { method: "POST", body: { grantId: g4 }, token: p1 });
+    const r5 = (await api("/api/access-requests", { method: "POST", body: { patient: PATIENT, purpose: "treatment", versionIds: [a01], requestedDays: 1 }, token: cq })).body;
+    const g5 = await apiGrant(p1, PATIENT, CLINICIAN, [a01]);
+    await api(`/api/access-requests/${r5.requestId}/grant`, { method: "POST", body: { grantId: g5 }, token: p1 });
+    await revoke(PATIENT, g5);
+    await rpc("evm_increaseTime", [180]);
+    await rpc("evm_mine");
+    const q4 = await api("/api/queries/T3", { method: "POST", body: { grantId: g4, patient: PATIENT }, token: cq });
+    check("C05: the expired request's grant releases nothing (403, no rows)", q4.status === 403 && !q4.body?.rows, `${q4.status}`);
+
+    check("the clinician signs in again", await b.signInAs(CLINICIAN));
+    await b.nav("Patient access");
+    await b.waitFor("document.querySelectorAll('.sent-table tbody tr').length >= 5", 30000);
+    const states = await b.ev("Object.fromEntries([...document.querySelectorAll('.sent-table tbody tr')].map(tr => [tr.dataset.requestId, tr.dataset.status + '|' + tr.querySelector('.badge').textContent]))");
+    const st = (id) => states[lc(id)] ?? "";
+    check("S5: 'Requests you sent' shows Pending, Refused, Active, Expired and Revoked from the gateway, each worded",
+      /^refused\|Refused$/.test(st(sent)) && /^active\|Active$/.test(st(r2.requestId)) && /^pending\|Pending$/.test(st(r3.requestId)) && /^expired\|Expired$/.test(st(r4.requestId)) && /^revoked\|Revoked$/.test(st(r5.requestId)),
+      JSON.stringify(states).slice(0, 300));
+    const sentText = await b.text(".sent-table");
+    check("S5: the clinician's request list shows no clinical fields", !records.some((r) => sentText.includes(r.title)) && /Gateway · signed in/.test(await b.text(".ph-marks")));
+    const axeSent = await b.axe();
+    check("a11y: Patient access with the request list has no axe WCAG 2.1 A/AA violations", axeSent.length === 0, axeSent.slice(0, 3).join("; "));
+    const narrow = await b.viewport(390);
+    await b.shot(SHOTS, "s5-sent-requests-390");
+    await b.viewport(1300);
+    check("the request list fits at 390 px", narrow === false);
   } finally {
     b.close();
     app.kill();

@@ -41,6 +41,7 @@ const ENTRIES = {
   models: "src/types/models.ts",
   scopes: "src/api/scopes.ts",
   queries: "src/api/clinicalQueries.ts",
+  requests: "src/api/requests.ts",
 };
 before(async () => {
   dir = mkdtempSync(join(tmpdir(), "careconsent-integration-logic-"));
@@ -189,4 +190,72 @@ test("query failures are told apart: revoked, expired, denied, unavailable, inte
 
 test("the query service counts as connected only with a real gateway", () => {
   assert.equal(M.queries.QUERY_SERVICE_CONNECTED, true);
+});
+
+// ---------------------------------------------------------------------------
+// Access requests (S3, S5, FR-10, FR-14, IR-02)
+// ---------------------------------------------------------------------------
+
+const CLIN = "0x90f79bf6eb2c4f870365e785982e1f101e93b906";
+const treatmentItem = (over = {}) => ({
+  requestId: h(0xa0), kind: "treatment", requester: CLIN, requesterLabel: "Clinician 0x90f7…b906",
+  patient: PATIENT.toLowerCase(), purpose: 1, versionIds: [h(1), h(2)], requestedAt: 1800000000, requestedDays: 30,
+  status: "pending", grantId: null, scopeCommitment: null, studyPurpose: null, fields: null, expiresAt: null, fee: null, ...over,
+});
+const researchItem = (over = {}) => ({
+  requestId: h(0xb0), kind: "research", requester: "0x15d34aaf54267db7d7c367839aaf71a00a2c6a65", requesterLabel: "Researcher 0x15d3…6a65",
+  patient: PATIENT.toLowerCase(), purpose: 2, versionIds: [h(1)], requestedAt: 1800000000, requestedDays: null,
+  status: "funded", grantId: null, scopeCommitment: h(0xc0), studyPurpose: "Synthetic antibiotic exposure study",
+  fields: ["effectivePeriod", "medicationCodeableConcept"], expiresAt: 1800600000, fee: "50", ...over,
+});
+
+test("GET /api/access-requests is read with the session; treatment and research items keep their own fields", async () => {
+  calls = [];
+  M.gw.setGatewayToken("tok-req");
+  reply = () => ({ status: 200, body: [treatmentItem(), researchItem()] });
+  const [t, r] = await M.requests.loadAccessRequests();
+  assert.equal(calls[0].url, `${GW}/api/access-requests`);
+  assert.equal(calls[0].headers.Authorization, "Bearer tok-req");
+  assert.equal(t.kind, "treatment");
+  assert.equal(t.requestedDays, 30);
+  assert.equal(t.fee, null);
+  assert.equal(r.kind, "research");
+  assert.equal(r.fee, 50n, "the fee is read as an exact integer of test credits");
+  assert.equal(r.requestedDays, null);
+  assert.deepEqual(r.fields, ["effectivePeriod", "medicationCodeableConcept"]);
+});
+
+test("every treatment state from the gateway is accepted: pending, refused, active, expired, revoked", () => {
+  for (const status of ["pending", "refused", "active", "expired", "revoked"]) {
+    assert.equal(M.requests.parseAccessRequests([treatmentItem({ status })])[0].status, status);
+  }
+});
+
+test("an unreadable request refuses the whole list (never a partial list)", () => {
+  const bad = [
+    {}, [treatmentItem({ kind: "other" })], [treatmentItem({ status: "approved" })], [treatmentItem({ versionIds: [] })],
+    [treatmentItem({ requester: "0x12" })], [treatmentItem({ purpose: 2 })], [researchItem({ status: "pending" })],
+    [researchItem({ fee: "-5" })], [treatmentItem({ requestedDays: 0 })], [treatmentItem({ grantId: "0x1" })],
+  ];
+  for (const b of bad) assert.throws(() => M.requests.parseAccessRequests(b), M.gw.ServiceUnavailableError, JSON.stringify(b).slice(0, 80));
+});
+
+test("send, refuse and link call the documented endpoints with only the documented fields", async () => {
+  M.gw.setGatewayToken("tok-req");
+  calls = [];
+  reply = () => ({ status: 201, body: treatmentItem() });
+  await M.requests.createTreatmentRequest(PATIENT, [h(1), h(2)], 7);
+  assert.equal(calls[0].url, `${GW}/api/access-requests`);
+  assert.deepEqual(calls[0].body, { patient: PATIENT, purpose: "treatment", versionIds: [h(1), h(2)], requestedDays: 7 });
+  calls = [];
+  reply = () => ({ status: 200, body: treatmentItem({ status: "refused" }) });
+  assert.equal((await M.requests.refuseRequest(h(0xa0))).status, "refused");
+  assert.equal(calls[0].url, `${GW}/api/access-requests/${h(0xa0)}/refuse`);
+  assert.equal(calls[0].method, "POST");
+  calls = [];
+  reply = () => ({ status: 200, body: treatmentItem({ status: "active", grantId: h(0x6a) }) });
+  const linked = await M.requests.linkGrantToRequest(h(0xa0), h(0x6a));
+  assert.equal(calls[0].url, `${GW}/api/access-requests/${h(0xa0)}/grant`);
+  assert.deepEqual(calls[0].body, { grantId: h(0x6a) });
+  assert.equal(linked.status, "active");
 });
