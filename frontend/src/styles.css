@@ -135,6 +135,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .kv-row { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 0.5rem; font-size: 0.9rem; }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; overflow-wrap: anywhere; }
+/* Released version ids in an Activity entry (S8): wrap, never overflow. */
+.version-ids { list-style: none; margin: var(--s-1) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); }
 @media (max-width: 680px) { .kv-row { grid-template-columns: minmax(0, 1fr); gap: 0; } }
 
 /* ---------- guide, search, filters ---------- */

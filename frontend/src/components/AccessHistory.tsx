@@ -231,7 +231,21 @@ export function AccessHistory({ patient, live, demo = false }: { patient: Addres
                     <dt>Time</dt>
                     <dd>{r.recordedAt === null ? "Not available" : formatEpoch(r.recordedAt)}</dd>
                     <dt>Versions</dt>
-                    <dd>{r.receipt?.details ? `${r.receipt.details.versionIds.length} record version(s)` : "Not available"}</dd>
+                    <dd>
+                      {r.receipt?.details ? (
+                        <>
+                          {r.receipt.details.versionIds.length} record version(s)
+                          {/* S8: which versions were released, by their opaque version ids (full id on hover). */}
+                          <ul className="version-ids" aria-label="Released record version ids">
+                            {r.receipt.details.versionIds.map((v) => (
+                              <li key={v} className="mono" title={v}>{shortHex(v, 10, 8)}</li>
+                            ))}
+                          </ul>
+                        </>
+                      ) : (
+                        "Not available"
+                      )}
+                    </dd>
                     <dt>Result</dt>
                     <dd>
                       {delivery === "delivery-unconfirmed"
