@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
+import { sha256, toUtf8Bytes } from "ethers";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const h = (n) => "0x" + n.toString(16).padStart(64, "0");
@@ -25,7 +26,7 @@ globalThis.localStorage = {
   removeItem: (k) => void store.delete(k),
 };
 
-let receipts, models, memory, roles, view, queries, health, rview, dir;
+let receipts, models, memory, roles, view, queries, health, rview, rapi, dir;
 before(async () => {
   dir = mkdtempSync(join(tmpdir(), "careconsent-logic-"));
   await build({
@@ -39,6 +40,7 @@ before(async () => {
       queries: "src/api/clinicalQueries.ts",
       health: "src/chain/txHealth.ts",
       rview: "src/chain/researchView.ts",
+      rapi: "src/api/receipts.ts",
     },
     bundle: true,
     platform: "node",
@@ -46,44 +48,102 @@ before(async () => {
     outdir: dir,
     outExtension: { ".js": ".mjs" },
     logLevel: "silent",
+    // Synthetic mode (the default): src/api/receipts.ts serves its labelled demo receipts.
+    define: { "import.meta.env": "{}" },
   });
   const load = (name) => import(pathToFileURL(join(dir, `${name}.mjs`)).href);
-  [receipts, models, memory, roles, view, queries, health, rview] = await Promise.all(
-    ["receipts", "models", "memory", "roles", "view", "queries", "health", "rview"].map(load),
+  [receipts, models, memory, roles, view, queries, health, rview, rapi] = await Promise.all(
+    ["receipts", "models", "memory", "roles", "view", "queries", "health", "rview", "rapi"].map(load),
   );
 });
 after(() => dir && rmSync(dir, { recursive: true, force: true }));
 
-const details = { versionIds: [h(1), h(2)], releasedAt: 1000, outcome: "released" };
-const mkReceipt = (commitment) => ({
+// Receipt verification (IR-03): receiptCommitment = sha256(exact encrypted receipt bytes).
+const B64 = "AQID"; // bytes 01 02 03
+const B64_DIGEST = "0x039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81";
+const details = { versionIds: [h(1), h(2)], releasedAt: 1000 };
+const mkReceipt = (commitment, extra = {}) => ({
   releaseId: h(9), grantId: h(8), gateway: PATIENT, grantee: OTHER, purpose: 1,
-  receiptCommitment: commitment, recordedAt: 1000, details,
+  receiptCommitment: commitment, recordedAt: 1000, encryptedReceipt: B64, details, deliveryStatus: "released", ...extra,
 });
+const failed = (reason) => ({ kind: "failed", reason });
+const unverified = (reason) => ({ kind: "unverified", reason });
 
-test("receipt verification", async (t) => {
-  const commitment = () => receipts.receiptDigest(details);
-  await t.test("verified only when the chain commitment equals the receipt digest", () => {
-    assert.equal(receipts.verifyRelease(commitment(), mkReceipt(commitment())).kind, "verified");
+test("receipt verification hashes the exact encrypted receipt bytes", async (t) => {
+  await t.test("fixed vector: base64 AQID (01 02 03) hashes to the known SHA-256", () => {
+    assert.equal(receipts.encryptedReceiptDigest(B64), B64_DIGEST);
+  });
+  await t.test("malformed or non-standard base64 gives no digest and does not throw", () => {
+    for (const bad of ["", "AQI", "AQID=", "A?ID", "AQ ID", "AQ==AQID", "-_8=", "AQ\nID"]) {
+      assert.equal(receipts.encryptedReceiptDigest(bad), null, JSON.stringify(bad));
+    }
+  });
+  await t.test("verified only when the chain commitment equals sha256 of the encrypted bytes", () => {
+    assert.deepEqual(receipts.verifyRelease(B64_DIGEST, mkReceipt(B64_DIGEST)), { kind: "verified" });
+  });
+  await t.test("a different commitment on chain fails as chain-mismatch", () => {
+    assert.deepEqual(receipts.verifyRelease(h(777), mkReceipt(B64_DIGEST)), failed("chain-mismatch"));
+  });
+  await t.test("bytes changed after the commitment was issued fail as receipt-altered, with or without a chain event", () => {
+    const altered = mkReceipt(B64_DIGEST, { encryptedReceipt: "AQIE" });
+    assert.deepEqual(receipts.verifyRelease(B64_DIGEST, altered), failed("receipt-altered"));
+    assert.deepEqual(receipts.verifyRelease(null, altered), failed("receipt-altered"));
+  });
+  await t.test("malformed base64 fails as receipt-altered", () => {
+    assert.deepEqual(receipts.verifyRelease(B64_DIGEST, mkReceipt(B64_DIGEST, { encryptedReceipt: "AQI" })), failed("receipt-altered"));
+    assert.deepEqual(receipts.verifyRelease(null, mkReceipt(B64_DIGEST, { encryptedReceipt: "%%%%" })), failed("receipt-altered"));
   });
   await t.test("no chain event is unverified, never verified", () => {
-    assert.deepEqual(receipts.verifyRelease(null, mkReceipt(commitment())), { kind: "unverified", reason: "no-chain-event" });
+    assert.deepEqual(receipts.verifyRelease(null, mkReceipt(B64_DIGEST)), unverified("no-chain-event"));
   });
-  await t.test("chain event without a receipt is unverified (no-details)", () => {
-    assert.deepEqual(receipts.verifyRelease(commitment(), undefined), { kind: "unverified", reason: "no-details" });
+  await t.test("a chain event without a receipt, or a receipt without encrypted bytes, is unverified (no-details)", () => {
+    assert.deepEqual(receipts.verifyRelease(B64_DIGEST, undefined), unverified("no-details"));
+    assert.deepEqual(receipts.verifyRelease(B64_DIGEST, mkReceipt(B64_DIGEST, { encryptedReceipt: undefined })), unverified("no-details"));
   });
-  await t.test("a receipt without details is unverified (no-details)", () => {
-    assert.deepEqual(receipts.verifyRelease(commitment(), { ...mkReceipt(commitment()), details: undefined }), { kind: "unverified", reason: "no-details" });
+  await t.test("decrypted details are not hashed: missing or different details do not change the result", () => {
+    assert.deepEqual(receipts.verifyRelease(B64_DIGEST, mkReceipt(B64_DIGEST, { details: undefined })), { kind: "verified" });
+    assert.deepEqual(receipts.verifyRelease(B64_DIGEST, mkReceipt(B64_DIGEST, { details: { versionIds: [h(3)], releasedAt: 5 } })), { kind: "verified" });
   });
-  await t.test("altered receipt details fail verification", () => {
-    const altered = { ...mkReceipt(commitment()), details: { ...details, versionIds: [h(1)] } };
-    assert.deepEqual(receipts.verifyRelease(commitment(), altered), { kind: "failed", reason: "receipt-altered" });
-    assert.deepEqual(receipts.verifyRelease(null, altered), { kind: "failed", reason: "receipt-altered" });
+  await t.test("deliveryStatus is not hashed: released and delivery-unconfirmed verify the same way", () => {
+    for (const chain of [B64_DIGEST, h(777), null]) {
+      const a = receipts.verifyRelease(chain, mkReceipt(B64_DIGEST, { deliveryStatus: "released" }));
+      const b = receipts.verifyRelease(chain, mkReceipt(B64_DIGEST, { deliveryStatus: "delivery-unconfirmed" }));
+      assert.deepEqual(a, b);
+    }
+    assert.deepEqual(receipts.verifyRelease(B64_DIGEST, mkReceipt(B64_DIGEST, { deliveryStatus: "delivery-unconfirmed" })), { kind: "verified" });
   });
-  await t.test("a different commitment on chain fails verification", () => {
-    assert.deepEqual(receipts.verifyRelease(h(777), mkReceipt(commitment())), { kind: "failed", reason: "chain-mismatch" });
+  await t.test("the old JSON-of-details hash no longer verifies", () => {
+    const old = sha256(toUtf8Bytes(JSON.stringify({ versionIds: details.versionIds, releasedAt: 1000, outcome: "released" })));
+    assert.notEqual(receipts.verifyRelease(old, mkReceipt(old)).kind, "verified");
+    assert.deepEqual(receipts.verifyRelease(old, mkReceipt(B64_DIGEST)), failed("chain-mismatch"));
   });
   await t.test("hex comparison is case-insensitive", () => {
-    assert.equal(receipts.verifyRelease(commitment().toUpperCase().replace("0X", "0x"), mkReceipt(commitment())).kind, "verified");
+    const upper = B64_DIGEST.toUpperCase().replace("0X", "0x");
+    assert.deepEqual(receipts.verifyRelease(upper, mkReceipt(upper)), { kind: "verified" });
+  });
+});
+
+test("synthetic demo receipts", async (t) => {
+  const list = () => rapi.demoReceipts();
+  const byStatus = (s) => list().filter((r) => r.deliveryStatus === s);
+  await t.test("stand-in bytes are base64 of the labelled UTF-8 text and the commitment is their SHA-256", () => {
+    const r = list().find((x) => x.deliveryStatus === "released" && receipts.encryptedReceiptDigest(x.encryptedReceipt) === x.receiptCommitment);
+    assert.ok(r);
+    assert.match(Buffer.from(r.encryptedReceipt, "base64").toString("utf8"), /^demo-encrypted-receipt:[a-z]$/);
+    assert.equal(r.receiptCommitment, sha256(Buffer.from(r.encryptedReceipt, "base64")));
+  });
+  await t.test("one receipt was altered after its commitment and fails as receipt-altered", () => {
+    const altered = list().filter((r) => receipts.verifyRelease(null, r).kind === "failed");
+    assert.equal(altered.length, 1);
+    assert.deepEqual(receipts.verifyRelease(altered[0].receiptCommitment, altered[0]), failed("receipt-altered"));
+  });
+  await t.test("the delivery-unconfirmed receipt is intact: it verifies against its own commitment", () => {
+    const [r] = byStatus("delivery-unconfirmed");
+    assert.ok(r);
+    assert.deepEqual(receipts.verifyRelease(r.receiptCommitment, r), { kind: "verified" });
+  });
+  await t.test("without a chain (demo) nothing is verified", () => {
+    for (const r of list()) assert.notEqual(receipts.verifyRelease(null, r).kind, "verified");
   });
 });
 

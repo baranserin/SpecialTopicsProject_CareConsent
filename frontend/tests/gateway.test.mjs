@@ -39,12 +39,19 @@ globalThis.fetch = async (url, init = {}) => {
   return new Response(r.status === 204 ? null : JSON.stringify(r.body ?? {}), { status: r.status, headers: { "content-type": "application/json" } });
 };
 
-let gw, records, models, wallet, dir;
+let gw, records, models, wallet, receiptsApi, verifier, dir;
 before(async () => {
   dir = mkdtempSync(join(tmpdir(), "careconsent-gateway-logic-"));
   await build({
     absWorkingDir: root,
-    entryPoints: { gw: "src/api/gateway.ts", records: "src/api/records.ts", models: "src/types/models.ts", wallet: "src/wallet/wallet.ts" },
+    entryPoints: {
+      gw: "src/api/gateway.ts",
+      records: "src/api/records.ts",
+      models: "src/types/models.ts",
+      wallet: "src/wallet/wallet.ts",
+      receiptsApi: "src/api/receipts.ts",
+      verifier: "src/chain/receipts.ts",
+    },
     bundle: true,
     // One shared copy of each module (the session token lives in src/api/gateway.ts).
     splitting: true,
@@ -56,7 +63,9 @@ before(async () => {
     define: { "import.meta.env": JSON.stringify({ VITE_USE_MOCK: "false", VITE_GATEWAY_URL: GW + "/" }) },
   });
   const load = (name) => import(pathToFileURL(join(dir, `${name}.mjs`)).href);
-  [gw, records, models, wallet] = await Promise.all([load("gw"), load("records"), load("models"), load("wallet")]);
+  [gw, records, models, wallet, receiptsApi, verifier] = await Promise.all(
+    ["gw", "records", "models", "wallet", "receiptsApi", "verifier"].map(load),
+  );
 });
 after(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -331,4 +340,85 @@ test("logout tells the gateway and forgets the token", async () => {
   assert.equal(calls[0].headers.Authorization, "Bearer tok-logout");
   await wallet.gatewayLogout();
   assert.equal(calls.length, 1, "nothing to log out the second time");
+});
+
+// ---------------------------------------------------------------------------
+// GET /api/receipts (IR-03)
+// ---------------------------------------------------------------------------
+
+const AQID_DIGEST = "0x039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81";
+const GATEWAY_ADDR = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
+const gatewayReceipt = (extra = {}) => ({
+  releaseId: h(0xa1).toUpperCase().replace("0X", "0x"),
+  grantId: h(0xb1),
+  gateway: GATEWAY_ADDR,
+  grantee: OTHER,
+  purpose: 1,
+  receiptCommitment: AQID_DIGEST,
+  recordedAt: 1796000000,
+  encryptedReceipt: "AQID",
+  details: { versionIds: [h(1)], releasedAt: 1796000000, kind: "clinical-query", templateId: "T1", requestId: null },
+  deliveryStatus: "released",
+  // Fields the gateway adds that the browser does not rely on.
+  settlement: null,
+  verification: "verified",
+  notice: "A receipt records an authorised gateway release attempt.",
+  ...extra,
+});
+
+test("GET /api/receipts is called with the patient session and maps onto AccessReceipt", async () => {
+  calls = [];
+  gw.setGatewayToken("tok-rcpt");
+  reply = () => ({ status: 200, body: [gatewayReceipt()] });
+  const [r] = await receiptsApi.loadReceipts();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, `${GW}/api/receipts`);
+  assert.equal(calls[0].method, "GET");
+  assert.equal(calls[0].headers.Authorization, "Bearer tok-rcpt");
+  assert.equal(r.releaseId, h(0xa1));
+  assert.equal(r.encryptedReceipt, "AQID");
+  assert.equal(r.deliveryStatus, "released");
+  assert.deepEqual(r.details, { versionIds: [h(1)], releasedAt: 1796000000 });
+  assert.equal("verification" in r, false, "the gateway's own verdict is not taken over");
+  assert.deepEqual(verifier.verifyRelease(AQID_DIGEST, r), { kind: "verified" });
+});
+
+test("receipts the gateway cannot fully describe keep null fields as absent, never invented", () => {
+  const [r] = receiptsApi.parseGatewayReceipts([
+    gatewayReceipt({ details: null, recordedAt: null, gateway: null, deliveryStatus: "not-sent" }),
+  ]);
+  assert.equal(r.details, undefined);
+  assert.equal(r.recordedAt, 0);
+  assert.equal(r.gateway, "0x" + "0".repeat(40));
+  assert.equal(r.deliveryStatus, "not-sent");
+  // The check still runs on the bytes alone.
+  assert.deepEqual(verifier.verifyRelease(AQID_DIGEST, r), { kind: "verified" });
+});
+
+test("a malformed encryptedReceipt string reaches the verifier and fails there", () => {
+  const [r] = receiptsApi.parseGatewayReceipts([gatewayReceipt({ encryptedReceipt: "AQI" })]);
+  assert.deepEqual(verifier.verifyRelease(AQID_DIGEST, r), { kind: "failed", reason: "receipt-altered" });
+});
+
+test("a malformed receipts answer is refused as unavailable, never shown partly", () => {
+  for (const body of [
+    {},
+    [gatewayReceipt({ releaseId: "0x12" })],
+    [gatewayReceipt({ purpose: 3 })],
+    [gatewayReceipt({ deliveryStatus: "delivered" })],
+    [gatewayReceipt({ encryptedReceipt: 42 })],
+    [gatewayReceipt({ details: { versionIds: "x", releasedAt: 1 } })],
+  ]) {
+    assert.throws(() => receiptsApi.parseGatewayReceipts(body), gw.ServiceUnavailableError, JSON.stringify(body).slice(0, 80));
+  }
+});
+
+test("a gateway without the receipts endpoint (404) is 'not offered'; other failures keep their own type", async () => {
+  gw.setGatewayToken("tok-rcpt-2");
+  reply = () => ({ status: 404, body: {} });
+  await assert.rejects(receiptsApi.loadReceipts(), gw.NotOfferedError);
+  reply = () => ({ status: 403, body: {} });
+  await assert.rejects(receiptsApi.loadReceipts(), gw.AccessDeniedError);
+  reply = () => ({ status: 503, body: {} });
+  await assert.rejects(receiptsApi.loadReceipts(), gw.ServiceUnavailableError);
 });
