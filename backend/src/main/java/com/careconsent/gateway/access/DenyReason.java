@@ -46,5 +46,17 @@ public enum DenyReason {
 	VERSION_UNREGISTERED,
 
 	/** A version in the scope was retired after the grant (FR-15, K6). */
-	VERSION_RETIRED
+	VERSION_RETIRED,
+
+	/** No funded research request with this id for this researcher (research release). */
+	REQUEST_NOT_FOUND,
+
+	/** The request was refused, settled, refunded or has reached its expiry ({@code now >= expiresAt}; R03, R04a). */
+	REQUEST_NOT_FUNDED,
+
+	/** The request, its stored terms and the Research grant do not name the same patient and scope (R06). */
+	REQUEST_MISMATCH,
+
+	/** The export asked for another study purpose, other fields or other versions than the fixed terms (TC-RES-002). */
+	TERMS_MISMATCH
 }

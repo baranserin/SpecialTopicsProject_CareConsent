@@ -17,6 +17,8 @@ import com.careconsent.gateway.chain.ConsentGrant;
 import com.careconsent.gateway.chain.ConsentReads;
 import com.careconsent.gateway.chain.GrantStatus;
 import com.careconsent.gateway.chain.Purpose;
+import com.careconsent.gateway.chain.RequestStatus;
+import com.careconsent.gateway.chain.ResearchRequest;
 import com.careconsent.gateway.crypto.IntegrityException;
 import com.careconsent.gateway.ids.Bytes32;
 import com.careconsent.gateway.ids.EvmAddress;
@@ -73,7 +75,56 @@ public class ConsentGuard {
 	public ConsentDecision check(Bytes32 grantId, EvmAddress caller, Purpose purpose, EvmAddress patient,
 			List<Bytes32> requestedVersionIds) {
 		ConsentReads reads = chain.reads();
-		ConsentDecision decision = decide(reads, grantId, caller, purpose, patient, requestedVersionIds);
+		ConsentDecision decision = decide(reads, grantId, caller, purpose, patient,
+				requestedVersionIds == null ? List.of() : requestedVersionIds);
+		logDecision(decision, grantId, caller, purpose, reads);
+		return decision;
+	}
+
+	/**
+	 * The same check for every version in the grant's scope, as a template query or export needs: the
+	 * caller does not pick versions, the grant's immutable list is the request.
+	 */
+	public ConsentDecision checkWholeScope(Bytes32 grantId, EvmAddress caller, Purpose purpose, EvmAddress patient) {
+		ConsentReads reads = chain.reads();
+		ConsentDecision decision = decide(reads, grantId, caller, purpose, patient, null);
+		logDecision(decision, grantId, caller, purpose, reads);
+		return decision;
+	}
+
+	/**
+	 * The research release check (FR-22…FR-24, TC-RES-001/002), with the funded request and the grant read at
+	 * one block: the request exists, belongs to this researcher and the patient of its terms, is funded and
+	 * unexpired ({@code now < expiresAt}), and was funded for the same scope as the terms; then the whole-scope
+	 * check for a Research grant, whose scope commitment must equal the request's (R06).
+	 */
+	public ConsentDecision checkResearch(Bytes32 grantId, EvmAddress researcher, ResearchTerms terms) {
+		ConsentReads reads = chain.reads();
+		ChainTime now = reads.now();
+		ConsentDecision decision;
+		Optional<ResearchRequest> funded = reads.getRequest(terms.requestId());
+		if (funded.isEmpty() || !funded.get().researcher().equals(researcher)) {
+			decision = ConsentDecision.deny(DenyReason.REQUEST_NOT_FOUND, now);
+		}
+		else if (!funded.get().patient().equals(terms.patient())
+				|| !funded.get().scopeCommitment().equals(terms.scopeCommitment())) {
+			decision = ConsentDecision.deny(DenyReason.REQUEST_MISMATCH, now);
+		}
+		else if (funded.get().status() != RequestStatus.FUNDED || !now.isBefore(funded.get().expiresAt())) {
+			decision = ConsentDecision.deny(DenyReason.REQUEST_NOT_FUNDED, now);
+		}
+		else {
+			decision = decide(reads, grantId, researcher, Purpose.RESEARCH, terms.patient(), null);
+			if (decision.allowed() && !decision.scope().commitment().equals(terms.scopeCommitment())) {
+				decision = ConsentDecision.deny(DenyReason.REQUEST_MISMATCH, now);
+			}
+		}
+		logDecision(decision, grantId, researcher, Purpose.RESEARCH, reads);
+		return decision;
+	}
+
+	private static void logDecision(ConsentDecision decision, Bytes32 grantId, EvmAddress caller, Purpose purpose,
+			ConsentReads reads) {
 		if (decision.allowed()) {
 			log.info("Consent ALLOW: grant {} for {} ({}), {} version(s) at block {}", grantId, caller, purpose,
 					decision.versionIds().size(), reads.now().blockNumber());
@@ -82,14 +133,14 @@ public class ConsentGuard {
 			log.info("Consent DENY {}: grant {} for {} ({}) at block {}", decision.reason(), grantId, caller, purpose,
 					reads.now().blockNumber());
 		}
-		return decision;
 	}
 
+	/** {@code requested == null} means the grant's whole scope. */
 	private ConsentDecision decide(ConsentReads reads, Bytes32 grantId, EvmAddress caller, Purpose purpose,
 			EvmAddress patient, List<Bytes32> requested) {
 		ChainTime now = reads.now();
-		if (requested == null || requested.isEmpty() || requested.stream().anyMatch(Objects::isNull)
-				|| new HashSet<>(requested).size() != requested.size()) {
+		if (requested != null && (requested.isEmpty() || requested.stream().anyMatch(Objects::isNull)
+				|| new HashSet<>(requested).size() != requested.size())) {
 			return ConsentDecision.deny(DenyReason.INVALID_REQUEST, now);
 		}
 		if (grantId == null || grantId.isZero()) {
@@ -136,6 +187,9 @@ public class ConsentGuard {
 			return ConsentDecision.deny(DenyReason.NOT_AUTHORIZED_ON_CHAIN, now);
 		}
 
+		if (requested == null) {
+			requested = scope.versionIds();
+		}
 		Set<Bytes32> inScope = new HashSet<>(scope.versionIds());
 		for (Bytes32 versionId : requested) {
 			if (!inScope.contains(versionId)) {
