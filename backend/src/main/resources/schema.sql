@@ -62,3 +62,29 @@ CREATE TABLE IF NOT EXISTS research_terms (
 	fields             VARCHAR(1000) NOT NULL,
 	created_at         TIMESTAMP(6) WITH TIME ZONE NOT NULL
 );
+
+-- Release receipts (FR-20, FR-21, decision K1). One row per release attempt that reached the receipt step.
+-- encrypted_receipt is the receipt JSON sealed under the KEK with the releaseId as AAD; the chain holds only
+-- receipt_commitment = SHA-256(encrypted_receipt). delivery_status and settlement_state change after the
+-- response attempt and are not part of the committed bytes. No clinical value is stored here.
+CREATE TABLE IF NOT EXISTS release_receipt (
+	release_id         BINARY(32)       NOT NULL PRIMARY KEY,
+	kind               VARCHAR(16)      NOT NULL,
+	patient_address    CHAR(42)         NOT NULL,
+	grantee_address    CHAR(42)         NOT NULL,
+	grant_id           BINARY(32)       NOT NULL,
+	purpose            INT              NOT NULL,
+	request_id         BINARY(32),
+	encrypted_receipt  VARBINARY(65536) NOT NULL,
+	receipt_commitment BINARY(32)       NOT NULL,
+	anchor_state       VARCHAR(16)      NOT NULL,
+	anchor_block       BIGINT,
+	anchor_tx          BINARY(32),
+	delivery_status    VARCHAR(24),
+	settlement_state   VARCHAR(16),
+	settlement_tx      BINARY(32),
+	created_at         TIMESTAMP(6) WITH TIME ZONE NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS release_receipt_patient ON release_receipt (patient_address);
+CREATE INDEX IF NOT EXISTS release_receipt_request ON release_receipt (request_id);

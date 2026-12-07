@@ -110,6 +110,22 @@ public final class ChainSnapshot implements ConsentReads {
 		return bool(read(contracts.consent(), "releaseExists", AbiValues.bytes32(releaseId)).get(0));
 	}
 
+	/** The anchored release, or empty if no release was recorded with this id. */
+	public Optional<AnchoredRelease> getRelease(Bytes32 releaseId) {
+		List<Type> r;
+		try {
+			r = read(contracts.consent(), "getRelease", AbiValues.bytes32(releaseId));
+		}
+		catch (ChainRevertException ex) {
+			if ("ReleaseNotFound".equals(ex.errorName())) {
+				return Optional.empty();
+			}
+			throw ex;
+		}
+		return Optional.of(new AnchoredRelease(releaseId, bytes32(r.get(0)), address(r.get(1)), address(r.get(2)),
+				Purpose.fromCode(uint8(r.get(3))), bytes32(r.get(4)), uint64(r.get(5))));
+	}
+
 	public boolean verifyReceiptCommitment(Bytes32 releaseId, Bytes32 receiptCommitment) {
 		return bool(read(contracts.consent(), "verifyReceiptCommitment", AbiValues.bytes32(releaseId),
 				AbiValues.bytes32(receiptCommitment)).get(0));

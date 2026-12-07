@@ -28,7 +28,7 @@ import com.careconsent.gateway.ids.EvmAddress;
  * the node is down or on another chain id, each call fails closed with {@link ChainUnavailableException}.
  */
 @Component
-public class ChainClient implements VersionAnchors, ConsentChain {
+public class ChainClient implements VersionAnchors, ConsentChain, ReleaseAnchors {
 
 	private static final Logger log = LoggerFactory.getLogger(ChainClient.class);
 
@@ -102,6 +102,7 @@ public class ChainClient implements VersionAnchors, ConsentChain {
 	 * @throws ChainRevertException with the contract's error name if the chain refuses
 	 * @throws ChainUnavailableException if the outcome could not be confirmed
 	 */
+	@Override
 	public ConfirmedTransaction recordRelease(Bytes32 releaseId, Bytes32 grantId, EvmAddress grantee, Purpose purpose,
 			Bytes32 scopeCommitment, Bytes32 receiptCommitment) {
 		Contract consent = contracts().consent();
@@ -117,6 +118,7 @@ public class ChainClient implements VersionAnchors, ConsentChain {
 	 * Pays the patient for an attested research release: {@code ResearchSettlement.settleResearch}. The
 	 * contract enforces once-only settlement per release and per request.
 	 */
+	@Override
 	public ConfirmedTransaction settleResearch(Bytes32 requestId, Bytes32 releaseId) {
 		Contract settlement = contracts().settlement();
 		String data = settlement.abi().encode("settleResearch",
@@ -126,7 +128,20 @@ public class ChainClient implements VersionAnchors, ConsentChain {
 		return tx;
 	}
 
+	/** {@code ConsentManager.getRelease} at the latest block. */
+	@Override
+	public Optional<AnchoredRelease> release(Bytes32 releaseId) {
+		return snapshot().getRelease(releaseId);
+	}
+
+	/** {@code ResearchSettlement.isReleaseSettled} at the latest block. */
+	@Override
+	public boolean isReleaseSettled(Bytes32 releaseId) {
+		return snapshot().isReleaseSettled(releaseId);
+	}
+
 	/** Address of the gateway signer, derived from the configured key. */
+	@Override
 	public EvmAddress gatewayAddress() {
 		return EvmAddress.of(signer().getAddress());
 	}
@@ -189,6 +204,7 @@ public class ChainClient implements VersionAnchors, ConsentChain {
 		consentAbi.require("isAccessAuthorized", List.of("bytes32", "address", "uint8", "bytes32"), bool);
 		consentAbi.require("releaseExists", b32, bool);
 		consentAbi.require("verifyReceiptCommitment", b32b32, bool);
+		consentAbi.require("getRelease", b32, List.of("bytes32", "address", "address", "uint8", "bytes32", "uint64"));
 		consentAbi.require("authorizedGateways", List.of("address"), bool);
 		consentAbi.require("recordRelease", List.of("bytes32", "bytes32", "address", "uint8", "bytes32", "bytes32"), List.of());
 
