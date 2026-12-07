@@ -348,7 +348,13 @@ export function RequestInbox({ patient, live, signBlock, onGrantCreated }: Reque
         )}
       </section>
 
-      <ResearchRequests patient={patient} live={live} signBlock={signBlock} />
+      <ResearchRequests
+        patient={patient}
+        live={live}
+        signBlock={signBlock}
+        terms={load.kind === "ready" ? load.requests.filter((r) => r.kind === "research") : null}
+        label={label}
+      />
       <ResearchPayments patient={patient} live={live} />
     </div>
   );

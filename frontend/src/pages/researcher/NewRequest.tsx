@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { GATEWAY_GAP, USE_MOCK } from "../../api/records";
+import { USE_MOCK } from "../../api/records";
+import { RESEARCH_FIELDS, checkStudyPurpose, clearTermsDraft, fieldLabel, saveTermsDraft, sendTerms, termsErrorMessage } from "../../api/research";
 import { useWorkspace } from "../../app/workspace";
 import { listRegisteredVersions, loadResearcherLedger, fundResearch, syntheticVersionsFor, type RegisteredVersion } from "../../chain/research";
 import { RESEARCH_DURATIONS, parseFee, parsePatient } from "../../chain/researchView";
@@ -38,7 +39,11 @@ export function ResearcherNewRequestPage() {
   const [feeTouched, setFeeTouched] = useState(false);
   const [balance, setBalance] = useState<bigint | null>(null);
   const [tx, setTx] = useState<TxState>({ phase: "idle" });
-  const [done, setDone] = useState<{ fee: bigint; expiresAt: number } | null>(null);
+  const [done, setDone] = useState<{ fee: bigint; expiresAt: number; requestId: Bytes32; versionIds: Bytes32[]; purpose: string; fields: string[] } | null>(null);
+  const [purposeText, setPurposeText] = useState("");
+  const [purposeTouched, setPurposeTouched] = useState(false);
+  const [fields, setFields] = useState<Set<string>>(new Set());
+  const [terms, setTerms] = useState<{ phase: "idle" | "sending" | "sent" } | { phase: "failed"; message: string }>({ phase: "idle" });
 
   const patient = parsePatient(patientText, account);
   const fee = balance === null ? null : parseFee(feeText, balance);
@@ -93,6 +98,9 @@ export function ResearcherNewRequestPage() {
   if (!patient.ok) problems.push("a valid patient address");
   if (picked.size === 0) problems.push("at least one record version");
   if (!fee || !fee.ok) problems.push("a valid fee");
+  const purposeProblem = USE_MOCK ? null : checkStudyPurpose(purposeText);
+  if (purposeProblem) problems.push("a study purpose");
+  if (!USE_MOCK && fields.size === 0) problems.push("at least one requested field");
   const ready = problems.length === 0 && commitment !== null && !busy;
 
   function toggle(id: Bytes32) {
@@ -107,21 +115,40 @@ export function ResearcherNewRequestPage() {
   async function submit() {
     setPatientTouched(true);
     setFeeTouched(true);
+    setPurposeTouched(true);
     if (!ready || !account || !patientAddr || !commitment || !fee?.ok) return;
     const result = await fundResearch(
       { researcher: account, patient: patientAddr, scopeCommitment: commitment, fee: fee.value, durationSeconds: duration.seconds },
       setTx,
     );
     if (result.tx.phase === "confirmed") {
-      setDone({ fee: fee.value, expiresAt: result.expiresAt });
+      const d = { fee: fee.value, expiresAt: result.expiresAt, requestId: result.requestId, versionIds: [...picked], purpose: purposeText.trim(), fields: [...fields].sort() };
+      setDone(d);
       setPicked(new Set());
       void loadBalance(account);
+      // K3: fix the terms at the gateway right away. A failure keeps the request funded; retry below
+      // or later from Research requests (the draft survives a reload).
+      if (!USE_MOCK) {
+        saveTermsDraft({ requestId: d.requestId, studyPurpose: d.purpose, fields: d.fields, versionIds: d.versionIds });
+        void deliverTerms(d);
+      }
+    }
+  }
+
+  async function deliverTerms(d: { requestId: Bytes32; versionIds: Bytes32[]; purpose: string; fields: string[] }) {
+    setTerms({ phase: "sending" });
+    try {
+      await sendTerms(d.requestId, d.purpose, d.fields, d.versionIds);
+      clearTermsDraft(d.requestId);
+      setTerms({ phase: "sent" });
+    } catch (e) {
+      setTerms({ phase: "failed", message: termsErrorMessage(e) });
     }
   }
 
   const header = (
     <PageHeader
-      sources={["chain", "gateway"]}
+      sources={USE_MOCK ? ["chain", "gateway"] : ["chain", "gateway-live"]}
       title="New research request"
       description="Ask one patient for selected record versions for a study, and fund the fee with test credits."
     />
@@ -153,11 +180,26 @@ export function ResearcherNewRequestPage() {
           <p><Link className="link-btn" to={`${base}/requests`}>See it in Research requests</Link></p>
         </div>
       )}
+      {done && terms.phase === "sending" && <p className="notice notice-info" role="status">Sending the study purpose, fields and versions to the gateway…</p>}
+      {done && terms.phase === "sent" && (
+        <p className="notice notice-ok" role="status" data-terms="sent">
+          Terms fixed at the gateway: the patient now sees the purpose, the fields ({done.fields.map(fieldLabel).join(", ")}) and the versions, and can approve or refuse.
+        </p>
+      )}
+      {done && terms.phase === "failed" && (
+        <div className="notice notice-error" role="alert" data-terms="failed">
+          <p>{terms.message} Until the terms are sent, the patient sees the request without them and cannot approve it.</p>
+          <button type="button" className="btn btn-sm" onClick={() => void deliverTerms(done)}>Send terms again</button>
+        </div>
+      )}
 
       <div className="notice notice-info notice-row">
         <p>
-          <strong>The patient can refuse this request but cannot approve it yet:</strong> the study purpose and fields
-          travel through the gateway, {GATEWAY_GAP}.
+          {USE_MOCK ? (
+            <><strong>The patient can refuse this request but cannot approve it here:</strong> the study purpose and fields travel through the gateway, which this synthetic setup does not have.</>
+          ) : (
+            <>Funding is a transaction; the purpose, fields and versions are then fixed at the gateway, where they cannot change. The patient approves research separately from any treatment sharing.</>
+          )}
         </p>
         <InfoTip label="What the patient sees">
           <p>Today the patient sees your address, the fee, the expiry and a commitment to the chosen record versions.</p>
@@ -239,7 +281,7 @@ export function ResearcherNewRequestPage() {
               <legend className="sr-only">Choose record versions</legend>
               {versions.list.map((v) => (
                 <label key={v.versionId} className={`pick${picked.has(v.versionId) ? " is-on" : ""}${v.retired ? " is-off" : ""}`}>
-                  <input type="checkbox" checked={picked.has(v.versionId)} disabled={v.retired} onChange={() => toggle(v.versionId)} />
+                  <input type="checkbox" value={v.versionId} checked={picked.has(v.versionId)} disabled={v.retired} onChange={() => toggle(v.versionId)} />
                   <span className="pick-body">
                     <span className="mono pick-title" title={v.versionId}>{shortHex(v.versionId, 12, 10)}</span>
                     <span className="small muted">{versions.source === "synthetic" ? "Synthetic version · dated" : "Registered"} {formatEpoch(v.registeredAt)}</span>
@@ -296,10 +338,49 @@ export function ResearcherNewRequestPage() {
               <SourceChip source="gateway" />
             </div>
           </header>
-          <p className="small muted">
-            These terms are delivered to the patient by the gateway and are not stored on the chain. They cannot be sent
-            yet, so they are not asked for here.
-          </p>
+          {USE_MOCK ? (
+            <p className="small muted">
+              These terms are delivered to the patient by the gateway and are not stored on the chain. This synthetic setup has no
+              gateway, so they are not asked for here.
+            </p>
+          ) : (
+            <>
+              <p className="small muted">Delivered to the patient by the gateway, not stored on the chain, and fixed once sent.</p>
+              <div className="field">
+                <label htmlFor="rq-purpose">Study purpose</label>
+                <textarea
+                  id="rq-purpose"
+                  rows={3}
+                  maxLength={500}
+                  value={purposeText}
+                  aria-invalid={purposeTouched && purposeProblem ? true : undefined}
+                  aria-describedby={purposeTouched && purposeProblem ? "rq-purpose-err" : "rq-purpose-help"}
+                  onChange={(e) => setPurposeText(e.target.value)}
+                  onBlur={() => setPurposeTouched(true)}
+                />
+                <p id="rq-purpose-help" className="small muted">8 to 500 characters of plain text. The patient reads this before deciding.</p>
+                {purposeTouched && purposeProblem && <p id="rq-purpose-err" className="error-text small" role="alert">{purposeProblem}</p>}
+              </div>
+              <fieldset className="pick-list">
+                <legend className="field-label">Requested fields</legend>
+                <p className="small muted">Only these approved elements can be exported. Names, identifiers, notes and references are never released.</p>
+                {RESEARCH_FIELDS.map((f) => (
+                  <label key={f.id} className={`pick${fields.has(f.id) ? " is-on" : ""}`}>
+                    <input
+                      type="checkbox"
+                      value={f.id}
+                      checked={fields.has(f.id)}
+                      onChange={() => setFields((s) => { const n = new Set(s); if (n.has(f.id)) n.delete(f.id); else n.add(f.id); return n; })}
+                    />
+                    <span className="pick-body">
+                      <span className="pick-title">{f.label}</span>
+                      <span className="small muted mono">{f.id}</span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+            </>
+          )}
         </section>
 
         <section className="panel" aria-labelledby="rq-review">
@@ -312,6 +393,7 @@ export function ResearcherNewRequestPage() {
             <div><dt>Scope commitment</dt><dd className="mono" title={commitment ?? undefined}>{commitment ? shortHex(commitment, 12, 10) : "Computed once versions are selected"}</dd></div>
             <div><dt>Fee</dt><dd>{fee?.ok ? `${fee.value.toString()} test credits, held in escrow` : "Not valid yet"}</dd></div>
             <div><dt>Ends</dt><dd>{duration.label} after confirmation (chain time)</dd></div>
+            {!USE_MOCK && <div><dt>Fields</dt><dd>{fields.size === 0 ? "None selected" : [...fields].map(fieldLabel).join(", ")}</dd></div>}
           </dl>
           <ul className="fact-list small">
             <li>The fee leaves your balance now and is held by the contract.</li>
