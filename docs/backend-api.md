@@ -1,10 +1,12 @@
 # CareConsent Gateway — HTTP API
 
 Base URL in development: `http://localhost:8080`. All bodies are JSON (`Content-Type: application/json`).
-This document grows with each backend phase; it currently covers health, wallet sign-in, the
-patient's records, access requests with consent scopes, and the release path (clinical queries,
-research exports, settlement and receipts).
+This document covers every public endpoint of the gateway: health, wallet sign-in, the patient's
+records, access requests with consent scopes, and the release path (clinical queries, research exports,
+settlement and receipts). The machine-readable OpenAPI 3 description of the same endpoints is
+[`backend-openapi.json`](backend-openapi.json) (see [OpenAPI](#openapi)).
 
+- [Endpoint index](#endpoint-index)
 - [Conventions](#conventions)
 - [Health](#health)
 - [Wallet sign-in](#wallet-sign-in)
@@ -12,6 +14,34 @@ research exports, settlement and receipts).
 - [Access requests and consent](#access-requests-and-consent)
 - [Releases: queries, research exports and receipts](#releases-queries-research-exports-and-receipts)
 - [Connecting the frontend](#connecting-the-frontend)
+- [OpenAPI](#openapi)
+
+## Endpoint index
+
+| Method and path | Role | Success | Typical failures |
+|---|---|---|---|
+| `GET /api/health` | public | 200 `{"status":"UP"}` | — |
+| `POST /api/auth/challenge` | public | 200 challenge | 422, 403 (no role), 503 (too many pending) |
+| `POST /api/auth/verify` | public | 200 session token | 401, 422 |
+| `GET /api/auth/session` | any | 200 session | 401 |
+| `POST /api/auth/logout` | any | 204 | 401 |
+| `POST /api/records/import` | patient | 200 versions to register | 422 (with `errors`), 403 (foreign patient), 503 |
+| `POST /api/records/versions/{versionId}/corrections` | patient | 200 new version | 422, 403, 409, 503 |
+| `GET /api/records` | patient | 200 records | 503 |
+| `GET /api/records/versions/{versionId}/registration` | patient | 200 registration check | 422, 403, 503 |
+| `POST /api/scopes` | patient | 200 scope commitment | 422, 403, 503 |
+| `POST /api/access-requests` | clinician | 201 request | 422 |
+| `GET /api/access-requests` | any | 200 requests of the caller | — |
+| `POST /api/access-requests/{requestId}/refuse` | patient | 200 | 403, 422 |
+| `POST /api/access-requests/{requestId}/grant` | patient | 200 grant recorded | 403, 422, 503 |
+| `POST /api/research-requests/{requestId}/terms` | researcher | 200 fixed terms | 403 (other terms, request or researcher), 422, 503 |
+| `POST /api/queries/{templateId}` | clinician | 200 `OK` or `NO_MATCH`, anchored receipt | 403, 409, 422, 503 |
+| `POST /api/research/exports` | researcher | 200 `OK`, anchored receipt, settlement after the response | 403, 409, 422, 503 |
+| `POST /api/research/exports/{releaseId}/settlement` | researcher | 200 settlement state | 403, 503 |
+| `GET /api/receipts` | patient | 200 receipts | 503 |
+
+The sections below give the request and response bodies, and the meaning of each failure for that
+endpoint.
 
 ## Conventions
 
@@ -637,3 +667,18 @@ curl -s -X POST http://localhost:8080/api/auth/challenge \
      -H 'Content-Type: application/json' \
      -d '{"address":"0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC","chainId":31337}'
 ```
+
+## OpenAPI
+
+The gateway serves an OpenAPI 3 description at `GET /v3/api-docs`, **only in the `dev` profile**
+(springdoc-openapi 3.2.0, JSON only, no UI). Other profiles answer 404 at that path. The copy in the
+repository, [`backend-openapi.json`](backend-openapi.json), is produced by `OpenApiDocumentTest` (written to
+`backend/target/openapi.json`). Regenerate it after an endpoint change:
+
+```bash
+cd backend && ./mvnw test -Dtest=OpenApiDocumentTest && cp target/openapi.json ../docs/backend-openapi.json
+```
+
+The description lists paths, parameters and the bearer scheme. The rules that make the release path safe
+are written only in this document: the state machine, which fields are accepted, the window rule, the
+projection and when settlement happens.
