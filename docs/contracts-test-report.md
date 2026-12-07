@@ -1,6 +1,7 @@
 # CareConsent Smart Contracts — Verification and Traceability Test Report
 
-- **Date:** 2026-12-04
+- **Date:** 2026-12-07
+- **Baseline Commit:** `03a7d89` (`main`)
 - **Author:** Hasan Samet Yurtbilir (Smart-contract developer & Test engineer)
 - **Toolchain:** Foundry `v1.10.0` (`forge`, `anvil`, `cast`), Solidity `0.8.24` (EVM `paris`, optimizer `200` runs)
 - **Local Development Chain:** Anvil (`chainId = 31337`, `http://127.0.0.1:8545`)
@@ -34,6 +35,35 @@ All smart-contract unit, rejection, boundary, and cross-module end-to-end tests 
 | **S8 / TC8** | Gateway-only release receipt anchoring and commitment verification (`verifyReceiptCommitment`); historical receipts survive revocation/expiry | `ConsentManagerTest`: `test_RecordRelease_AuthorizedGatewayAnchorsReceiptAndReconciles`, `test_RecordRelease_RevertsForUnauthorizedCallerAndDeauthorizedGateway`, `test_RecordRelease_RevertsOnZeroIdsOrDuplicateReleaseId`, `test_RecordRelease_RevertsAtExactExpiryBoundary`, `test_RecordRelease_RevertsOnGranteePurposeOrScopeMismatch`, `test_HistoricalReceiptRemainsVerifiableAfterGrantRevokedOrExpired` |
 | **O5 / S9 / S10 / TC9 / TC10** | Separate `Purpose.Research` approval, valueless test-credit escrow, patient refusal & expiry refunds, and one-time idempotent settlement per `releaseId` | `ResearchSettlementTest`: `test_FundResearchRequest_*`, `test_RefuseResearchRequest_*`, `test_RefundExpiredRequest_*`, `test_SettleResearch_NominalApprovedExportCreditsPatientOnce`, `test_SettleResearch_RevertsOnDuplicateReleaseIdRetry`, `test_SettleResearch_RevertsWhenRequestAlreadySettledWithDifferentReleaseId`, `test_SettleResearch_RevertsForUntrustedAttesterOrDeauthorizedGateway`, `test_SettleResearch_RevertsWhenReleaseNotAttestedOnConsentManager`, `test_SettleResearch_RevertsOnTreatmentGrantRelease`, `test_SettleResearch_EnforcesRequestExpiryBoundary`, `test_SettleResearch_RevertsWhenGrantExpiredAfterReleaseRecorded`, `test_SettleResearch_RevertsWhenGrantRevokedAfterReleaseRecorded`, `test_SettleResearch_RevertsOnPatientResearcherOrScopeMismatch` · `CareConsentE2E`: `test_E2E_CompensatedResearchSharingIdempotentSettlementAndRefunds` |
 
+### 2.1 `TC-CON-003` — Contract Caller-Restriction Acceptance Evidence (`C24–C27`)
+
+Re-verified on `main` (`03a7d89`) via `forge test --match-contract ConsentManagerTest -vvv` (**35 / 35 passed**, 0 failures, 0 skipped):
+
+| Case | Foundry Test | Callers & Action | Observed Revert / Event & State | Status |
+|---|---|---|---|---|
+| **C24** | `test_RevokeGrant_RevertsForNonOwner` | Non-owners (`CLINICIAN_A`, `GATEWAY`, `ATTACKER`) call `revokeGrant(GRANT_1)` on active `PATIENT` grant | Reverts with `NotGrantOwner(GRANT_1, caller)` for every non-owner; grant remains active and unchanged | **Passed** (contract) |
+| **C25** | `test_RecordRelease_RevertsForUnauthorizedCallerAndDeauthorizedGateway` | Non-allowlisted accounts (`PATIENT`, `CLINICIAN_A`) call `recordRelease(...)` with valid active grant tuple | Reverts with `UnauthorizedGateway(caller)`; `consent.releaseExists(RELEASE_1) == false` | **Passed** (contract) |
+| **C26** | `test_RecordRelease_RevertsForUnauthorizedCallerAndDeauthorizedGateway` | `ADMIN` calls `setGatewayAuthorization(GATEWAY, false)`, then `GATEWAY` calls `recordRelease(...)` | Reverts with `UnauthorizedGateway(GATEWAY)`; no `ReleaseRecorded` event and `releaseExists(RELEASE_1) == false` | **Passed** (contract) |
+| **C27** | `test_RecordRelease_RevertsOnConcurrentRevokeBeforeFinalCheck` | `PATIENT` calls `revokeGrant(GRANT_1)` before expiry, then allowlisted `GATEWAY` calls `recordRelease(...)` | Owner revocation succeeds; subsequent `recordRelease` reverts with `GrantIsRevoked(GRANT_1)` and `releaseExists(RELEASE_1) == false` | **Passed** (contract) |
+
+### 2.2 `TC-RES-001` — Contract-Level Settlement & Balance Reconciliation Matrix (`R01–R10`)
+
+Re-verified on `main` (`03a7d89`) via `forge test --match-contract ResearchSettlementTest -vvv` (**23 / 23 passed**, `INITIAL_CREDITS = 500`, `RESEARCH_FEE = 150`, 0 clinical fields on chain). Gateway HTTP export projection and live end-to-end attestation remain gated on **IR-01** (`gateway_api` merge & protected release wiring).
+
+| Scenario | Foundry Test | Observed Balances (`RESEARCHER` / `PATIENT`) | Observed Outcome / Revert & Events | Contract Status |
+|---|---|---|---|---|
+| **R01** | `test_SettleResearch_NominalApprovedExportCreditsPatientOnce` | `500 → 350` / `0 → 150` | Emits `ResearchSettled(RELEASE_1, REQUEST_1, GRANT_RESEARCH, PATIENT, RESEARCHER, 150, GATEWAY, settleTime)`; `isReleaseSettled == true`, `RequestStatus.Settled` | **Passed** |
+| **R02** | `test_FundResearchRequest_RevertsOnInsufficientCredits` | `500 → 500` / `0 → 0` | Attempting `501` credits reverts with `InsufficientTestCredits(RESEARCHER, 501, 500)`; no escrow or request created | **Passed** |
+| **R03** | `test_RefuseResearchRequest_PatientRefusesAndRefundsResearcher` & `test_SettleResearch_RevertsWhenRequestMissingRefusedOrRefunded` | `500 → 350 → 500` / `0 → 0` | `refuseResearchRequest` emits `ResearchRequestRefused` and refunds `150` to `RESEARCHER`; settlement reverts with `RequestAlreadyRefused(REQUEST_1)` | **Passed** |
+| **R04a** | `test_SettleResearch_EnforcesRequestExpiryBoundary` | `350` escrowed / `0 → 0` (`REQUEST_1` at `T`); `150` on `REQUEST_2` at `T-1` | At `block.timestamp == reqExpiresAt`, `settleResearch` reverts with `RequestIsExpired(REQUEST_1)`; fresh `REQUEST_2` succeeds at `T - 1` | **Passed** |
+| **R04b** | `test_SettleResearch_RevertsWhenGrantExpiredAfterReleaseRecorded` | `350` escrowed / `0 → 0` | With `reqExpiresAt > grantExpiresAt`, warping to `grantExpiresAt` causes `settleResearch` to revert with `GrantIsExpired(GRANT_RESEARCH)` | **Passed** |
+| **R05** | `test_SettleResearch_RevertsOnTreatmentGrantRelease` | `350` escrowed / `0 → 0` | Settlement referencing a `Purpose.Treatment` release reverts with `NotResearchPurpose(GRANT_TREATMENT, Purpose.Treatment)`; `isReleaseSettled == false` | **Passed** |
+| **R06** | `test_SettleResearch_RevertsOnPatientResearcherOrScopeMismatch` | `350` escrowed / `0 → 0` | Mismatched patient (`PatientMismatch`), researcher (`ResearcherMismatch`), or scope (`ScopeMismatch`) all revert without crediting `PATIENT` | **Passed** |
+| **R07** | `test_SettleResearch_RevertsWhenReleaseNotAttestedOnConsentManager` | `350` escrowed / `0 → 0` | Unattested `RELEASE_1` reverts with `ReleaseNotAttested(RELEASE_1)` | **Passed** |
+| **R08** | `test_SettleResearch_RevertsForUntrustedAttesterOrDeauthorizedGateway` | `350` escrowed / `0 → 0` | Non-allowlisted `ATTACKER` and deauthorized `GATEWAY` revert with `UnauthorizedGateway(caller)` | **Passed** |
+| **R09a / R09b** | `test_SettleResearch_RevertsOnDuplicateReleaseIdRetry` | `200` (2 funded reqs) / `0 → 150` (once) | Same-request retry (`R09a`) and cross-request reuse of `RELEASE_1` on `REQUEST_2` (`R09b`) both revert with `ReleaseAlreadySettled(RELEASE_1)` | **Passed** |
+| **R10** | `test_SettleResearch_RevertsWhenRequestAlreadySettledWithDifferentReleaseId` | `350` escrowed / `0 → 150` (once) | Second `RELEASE_2` for settled `REQUEST_1` reverts with `RequestAlreadySettled(REQUEST_1)`; `isReleaseSettled(RELEASE_2) == false` | **Passed** |
+
 ---
 
 ## 3. Cross-Module Alignment Evidence
@@ -63,14 +93,14 @@ Verified post-deployment on-chain state via `cast call`:
 - `ResearchSettlement.consentManager()` → `0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512`
 - `ResearchSettlement.creditBalances(0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65)` → `1000`
 
-### 3.3 Frontend + Anvil Integration Verification (Updated Through PR #10)
+### 3.3 Frontend + Anvil Integration Verification (Updated Through PR #16 / `main` `03a7d89`)
 
-Verified [`frontend/`](../frontend/README.md) against the exported ABIs in [`contracts/abi/`](../contracts/abi/) and the live Anvil deployment (`chainId = 31337`):
+Re-verified [`frontend/`](../frontend/README.md) on `main` (`03a7d89`) against [`contracts/abi/`](../contracts/abi/) and Anvil (`chainId = 31337`):
 
-- `npm run build` (`tsc --noEmit && vite build`): **passed** (0 TypeScript or bundle errors).
-- `npm run test:logic`: **54 / 54 passed** (`scopeCommitment` canonical ordering, receipt commitment verification, strict `expiresAt` boundary checks, grant-memory commitment matching).
-- `npm run test:chain`: **8 / 8 passed** (Anvil node integration checks against deployed `RecordRegistry`, `ConsentManager`, and `ResearchSettlement`).
-- `npm run test:e2e` (headless Edge against Anvil + Vite): **245 / 262 checks passed**. All on-chain Patient, Clinician, Researcher, and `ResearchSettlement` flows passed (`grantAccess`, `revokeGrant`, `recordRelease`, `fundResearchRequest`, `settleResearch`, expiry transitions, and ABI revert decoding). The 17 failing checks were frontend UI timing, simulated slow-transaction states, and responsive CSS-overlap assertions in [`frontend/tests/e2e/run.mjs`](../frontend/tests/e2e/run.mjs) unrelated to the smart contracts.
+- `npm run build` (`tsc --noEmit && vite build`): **passed** (`6.29s`, 0 TypeScript or bundle errors).
+- `npm run test:logic` (`tests/logic.test.mjs` + `tests/gateway.test.mjs`): **76 / 76 passed** (canonical `scopeCommitment`, receipt verification, strict `expiresAt`, grant-memory privacy, nonce/timeout diagnosis, researcher S10 ledger, and gateway client contracts).
+- `npm run test:chain` (`tests/manual-chain.test.mjs`): **14 / 14 passed** (manual Anvil persistence across save/restart/crash, nonce continuity, and real-time clock advancement without mutating prior blocks).
+- `npm run test:e2e` (headless Edge against Vite on `http://localhost:5173` and isolated Anvil on `http://127.0.0.1:8546`): **273 / 273 passed** once Vite dev server was pre-warmed (an initial cold-start run failed at `16/43` on `My records` because `tests/e2e/run.mjs` waits a fixed `500 ms` after navigating while `loadPatientRecords` simulates a `400 ms` mock latency). All Patient, Clinician, Researcher, `ResearchSettlement` (fund/refuse/refund/settle), wallet session, WCAG 2.1 AA, and responsive checks passed.
 
 ### 3.4 Backend Web3j EVM Adapter & Storage Pipeline Verification (E2 Second Member Review)
 
