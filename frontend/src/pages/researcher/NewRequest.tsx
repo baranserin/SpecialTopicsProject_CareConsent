@@ -335,7 +335,7 @@ export function ResearcherNewRequestPage() {
           <header className="panel-head">
             <div className="row">
               <h2 id="rq-gw">Study purpose and requested fields</h2>
-              <SourceChip source="gateway" />
+              <SourceChip source={USE_MOCK ? "gateway" : "gateway-live"} />
             </div>
           </header>
           {USE_MOCK ? (
