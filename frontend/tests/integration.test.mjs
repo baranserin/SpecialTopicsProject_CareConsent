@@ -40,6 +40,7 @@ const ENTRIES = {
   gw: "src/api/gateway.ts",
   models: "src/types/models.ts",
   scopes: "src/api/scopes.ts",
+  queries: "src/api/clinicalQueries.ts",
 };
 before(async () => {
   dir = mkdtempSync(join(tmpdir(), "careconsent-integration-logic-"));
@@ -109,4 +110,83 @@ test("each scope failure has its own wording, and every one says nothing was sig
   const unreachable = M.scopes.scopeErrorMessage(await M.scopes.registerScope(PATIENT, [h(1)]).catch((x) => x));
   assert.equal(seen.size, 4, "403, 422, 503 and 401 each get their own wording");
   assert.ok(seen.has(unreachable), "an unreachable gateway is worded as unavailable, like 503");
+});
+
+// ---------------------------------------------------------------------------
+// Clinical queries (S6, S7, S12, TC-QRY-002)
+// ---------------------------------------------------------------------------
+
+const GRANT = h(0x6a);
+const queryAnswer = (over = {}) => ({
+  code: "OK", releaseId: h(0x77), templateId: "T1", grantId: GRANT, patient: PATIENT,
+  window: { start: "2025-12-08T00:00:00Z", end: "2026-12-08T00:00:00Z" },
+  columns: ["version", "code", "label", "status", "periodStart", "periodEnd", "recordedAt"],
+  rows: [{ version: h(1), code: "J01CA04", label: "Amoxicillin", status: "completed", periodStart: "2026-03-02T00:00:00Z", recordedAt: "2026-03-02T09:00:00Z" }],
+  provenance: { activity: "urn:x", type: "cc:QueryActivity", used: [h(1), h(2)], wasDerivedFrom: [h(1)] },
+  receipt: { receiptCommitment: h(0x88), anchorBlock: 42, transactionHash: "0xabc" },
+  notice: "…",
+  ...over,
+});
+
+test("a query sends only the grant and the patient to POST /api/queries/{T} and reads the anchored answer", async () => {
+  calls = [];
+  M.gw.setGatewayToken("tok-q");
+  reply = () => ({ status: 200, body: queryAnswer() });
+  const r = await M.queries.runTemplate("T1", GRANT, PATIENT);
+  assert.equal(calls[0].url, `${GW}/api/queries/T1`);
+  assert.equal(calls[0].method, "POST");
+  assert.deepEqual(calls[0].body, { grantId: GRANT, patient: PATIENT }, "no window, query text or other field is sent");
+  assert.equal(r.code, "OK");
+  assert.equal(r.rows.length, 1);
+  assert.equal(r.rows[0].periodEnd, undefined, "a value that is not recorded stays absent");
+  assert.equal(r.receipt.anchorBlock, 42);
+  assert.deepEqual(r.provenance.used, [h(1), h(2)]);
+});
+
+test("NO_MATCH is an empty answer with its own code, not a denial", async () => {
+  M.gw.setGatewayToken("tok-q");
+  reply = () => ({ status: 200, body: queryAnswer({ code: "NO_MATCH", rows: [], templateId: "T2", window: null, columns: ["version", "code", "label", "status", "onsetAt", "recordedAt"] }) });
+  const r = await M.queries.runTemplate("T2", GRANT, PATIENT);
+  assert.equal(r.code, "NO_MATCH");
+  assert.deepEqual(r.rows, []);
+  assert.equal(r.window, null);
+});
+
+test("an answer that is malformed, for another question or grant, or with extra columns is refused as a whole", () => {
+  const bad = [
+    queryAnswer({ code: "MAYBE" }),
+    queryAnswer({ templateId: "T2" }),
+    queryAnswer({ grantId: h(0x6b) }),
+    queryAnswer({ releaseId: "0x1" }),
+    queryAnswer({ rows: [{ version: h(1), subject: "Patient/P01" }] }),
+    queryAnswer({ rows: [{ version: h(1), label: 5 }] }),
+    queryAnswer({ code: "NO_MATCH" }),
+    queryAnswer({ code: "OK", rows: [] }),
+    queryAnswer({ receipt: { anchorBlock: 1 } }),
+    queryAnswer({ provenance: { used: ["x"] } }),
+  ];
+  for (const b of bad) assert.throws(() => M.queries.parseQueryResult(b, "T1", GRANT), M.gw.ServiceUnavailableError, JSON.stringify(b).slice(0, 80));
+});
+
+test("query failures are told apart: revoked, expired, denied, unavailable, integrity, invalid and signed out", async () => {
+  const G = M.models.GrantStatus;
+  const run = async (status) => {
+    M.gw.setGatewayToken("tok-q");
+    reply = () => (status === "network" ? "network" : { status, body: { code: "X" } });
+    return M.queries.runTemplate("T1", GRANT, PATIENT).catch((e) => e);
+  };
+  const denied = await run(403);
+  assert.deepEqual(M.queries.classifyQueryFailure(denied, { status: G.Revoked, revokedAt: 100, expiresAt: 200 }), { kind: "revoked", at: 100 });
+  assert.deepEqual(M.queries.classifyQueryFailure(denied, { status: G.Expired, revokedAt: 0, expiresAt: 200 }), { kind: "expired", at: 200 });
+  assert.deepEqual(M.queries.classifyQueryFailure(denied, { status: G.Active, revokedAt: 0, expiresAt: 200 }), { kind: "denied" });
+  assert.deepEqual(M.queries.classifyQueryFailure(denied, null), { kind: "denied" });
+  assert.equal(M.queries.classifyQueryFailure(await run(503), null).kind, "unavailable");
+  assert.equal(M.queries.classifyQueryFailure(await run("network"), null).kind, "unavailable");
+  assert.equal(M.queries.classifyQueryFailure(await run(409), null).kind, "integrity");
+  assert.equal(M.queries.classifyQueryFailure(await run(422), null).kind, "invalid");
+  assert.equal(M.queries.classifyQueryFailure(await run(401), null).kind, "signed-out");
+});
+
+test("the query service counts as connected only with a real gateway", () => {
+  assert.equal(M.queries.QUERY_SERVICE_CONNECTED, true);
 });

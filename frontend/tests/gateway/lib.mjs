@@ -8,7 +8,7 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { AbiCoder, Interface, keccak256, sha256 } from "ethers";
+import { AbiCoder, Interface, keccak256, sha256, toUtf8Bytes } from "ethers";
 
 const env = process.env;
 export const APP_URL = env.APP_URL ?? "http://localhost:5176";
@@ -33,7 +33,7 @@ export const SETTLEMENT = "0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0";
 
 export const consent = new Interface([
   "function grantAccess(bytes32,address,uint8,bytes32,uint64)",
-  "function revokeAccess(bytes32)",
+  "function revokeGrant(bytes32)",
   "function getGrant(bytes32) view returns (tuple(address owner,address grantee,uint8 purpose,bytes32 scopeCommitment,uint64 grantedAt,uint64 expiresAt,bool revoked,uint64 revokedAt))",
   "function getGrantStatus(bytes32) view returns (uint8)",
   "function getRelease(bytes32) view returns (tuple(bytes32 grantId,address gateway,address grantee,uint8 purpose,bytes32 receiptCommitment,uint64 recordedAt))",
@@ -244,10 +244,35 @@ export async function openBrowser() {
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, `${name}.png`), Buffer.from(r.result.data, "base64"));
   };
+  const AXE = readFileSync(join(FRONTEND, "node_modules", "axe-core", "axe.min.js"), "utf8");
+  /** axe-core WCAG 2.1 A/AA + best practice on the settled page; returns the violations (empty = none). */
+  const axe = async () => {
+    if ((await ev("typeof window.axe")) !== "object") await cdp("Runtime.evaluate", { expression: AXE });
+    await waitFor("document.getAnimations().filter(a => a.effect && a.effect.getTiming().iterations !== Infinity && a.playState === 'running').length === 0", 3000);
+    return JSON.parse(await ev(`axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"] } })
+      .then(r => JSON.stringify(r.violations.map(v => v.id + " (" + v.impact + ") x" + v.nodes.length + ": " + v.nodes[0].target.join(" "))))`));
+  };
+  /** Sets the viewport width (390 phone, 768 tablet, 1300 desktop) and returns whether the page overflows sideways. */
+  const viewport = async (width) => {
+    await cdp("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: width < 700 });
+    await sleep(400);
+    return ev("document.documentElement.scrollWidth > window.innerWidth + 1");
+  };
   const close = () => { try { ws.close(); } catch { /* closed */ } proc.kill(); };
   return {
-    cdp, ev, waitFor, click, nav, text, type, signInAs, shot, close, requests,
+    cdp, ev, waitFor, click, nav, text, type, signInAs, shot, close, requests, axe, viewport,
     stub: (match, reply) => stubs.push({ match, reply }),
     unstub: () => { stubs = []; },
   };
 }
+
+/** Setup only (not under test): POST /api/scopes, then the patient's wallet grants `grantee` access for `seconds`. */
+export async function apiGrant(token, patient, grantee, versionIds, { purpose = 1, seconds = 86400 } = {}) {
+  const s = await api("/api/scopes", { method: "POST", body: { versionIds }, token });
+  if (s.status !== 200) throw new Error(`scope: ${s.status} ${s.text.slice(0, 200)}`);
+  const grantId = keccak256(toUtf8Bytes(`flows:${patient}:${grantee}:${Date.now()}:${Math.random()}`));
+  const scope = scopeOf(patient, versionIds);
+  await send(patient, CONSENT, consent.encodeFunctionData("grantAccess", [grantId, grantee, purpose, scope, (await chainTime()) + seconds]));
+  return grantId;
+}
+export const revoke = (patient, grantId) => send(patient, CONSENT, consent.encodeFunctionData("revokeGrant", [grantId]));
