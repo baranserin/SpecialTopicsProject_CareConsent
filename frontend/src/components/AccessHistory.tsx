@@ -32,7 +32,7 @@ const VERIFICATION_TEXT: Record<string, { label: string; className: string; note
   verified: {
     label: "Verified",
     className: "badge-ok",
-    note: "The receipt matches the commitment confirmed on chain.",
+    note: "The SHA-256 of the encrypted receipt bytes equals the commitment confirmed on chain.",
   },
   "unverified:no-chain-event": {
     label: "Not verified",
@@ -42,12 +42,12 @@ const VERIFICATION_TEXT: Record<string, { label: string; className: string; note
   "unverified:no-details": {
     label: "Not verified",
     className: "badge-neutral",
-    note: `The release is recorded on chain, but its receipt details are not available (${USE_MOCK ? "the gateway is not connected" : "the gateway does not offer them yet"}).`,
+    note: `The release is recorded on chain, but its encrypted receipt is not available (${USE_MOCK ? "the gateway is not connected" : "the gateway did not provide it"}).`,
   },
   "failed:receipt-altered": {
     label: "Verification failed",
     className: "badge-bad",
-    note: "The stored receipt does not match its own commitment. Treat it as modified.",
+    note: "The encrypted receipt bytes do not match their own commitment. Treat the receipt as modified.",
   },
   "failed:chain-mismatch": {
     label: "Verification failed",
@@ -72,7 +72,7 @@ export function AccessHistory({ patient, live }: { patient: Address; live: boole
   const refresh = useCallback(async () => {
     setLoad({ kind: "loading" });
 
-    // Receipt details: only the synthetic demo source exists today.
+    // Receipts: GET /api/receipts with the gateway connected, labelled demo receipts otherwise.
     let receipts: AccessReceipt[] = [];
     let gatewayNote: string | null = null;
     try {
@@ -109,7 +109,8 @@ export function AccessHistory({ patient, live }: { patient: Address; live: boole
         }
       }
 
-      // Synthetic demo receipts without a chain event: shown, labelled, and never "verified".
+      // Receipts without a chain event (demo receipts, or a gateway receipt the chain does not hold):
+      // shown, and never "verified". Only synthetic ones carry the demo label.
       for (const r of receipts) {
         if (seen.has(r.releaseId.toLowerCase())) continue;
         rows.push({
@@ -120,7 +121,7 @@ export function AccessHistory({ patient, live }: { patient: Address; live: boole
           commitment: r.receiptCommitment,
           chain: null,
           receipt: r,
-          demo: true,
+          demo: USE_MOCK,
           verification: verifyRelease(null, r),
         });
       }
@@ -195,7 +196,7 @@ export function AccessHistory({ patient, live }: { patient: Address; live: boole
           <ul className="item-list">
             {load.rows.map((r) => {
               const info = VERIFICATION_TEXT[verificationKey(r.verification)];
-              const outcome = r.receipt?.details?.outcome;
+              const delivery = r.receipt?.deliveryStatus;
               return (
                 <li key={r.releaseId} className={`item item-${r.verification.kind}`}>
                   <div className="row item-head">
@@ -216,11 +217,13 @@ export function AccessHistory({ patient, live }: { patient: Address; live: boole
                     <dd>{r.receipt?.details ? `${r.receipt.details.versionIds.length} record version(s)` : "Not available"}</dd>
                     <dt>Result</dt>
                     <dd>
-                      {outcome === "delivery-unconfirmed"
+                      {delivery === "delivery-unconfirmed"
                         ? "Release attempted; delivery was not confirmed"
-                        : outcome === "released"
+                        : delivery === "released"
                           ? "Released by the gateway"
-                          : "Release recorded on chain"}
+                          : delivery === "not-sent"
+                            ? "Release recorded; not sent yet"
+                            : "Release recorded on chain"}
                     </dd>
                   </dl>
                   <p className="small muted">{info.note}</p>

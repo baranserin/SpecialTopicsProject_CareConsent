@@ -194,13 +194,19 @@ export function grantStatusAt(grant: AccessGrant | undefined, now: UnixSeconds):
   return GrantStatus.Active;
 }
 
-/** Outcome of a gateway release attempt, as described by the private off-chain receipt. */
-export type ReleaseOutcome = "released" | "delivery-unconfirmed";
+/**
+ * Delivery outcome of a gateway release, as the gateway reports it next to the receipt. It is decided
+ * after the receipt was anchored, so it is not part of the committed bytes and never changes the
+ * verification result. "not-sent": the receipt is anchored but no response was attempted yet.
+ */
+export type ReleaseOutcome = "released" | "delivery-unconfirmed" | "not-sent";
 
 /**
- * A release receipt: the on-chain IConsentManager.ReleaseCommitment plus the decrypted
- * off-chain receipt details that only the patient sees. The receipt records an authorised
- * release attempt; it does not prove that a person read the data.
+ * A release receipt as GET /api/receipts returns it (IR-03): the on-chain IConsentManager.ReleaseCommitment
+ * fields, the exact encrypted receipt bytes whose SHA-256 the gateway anchored, and the decrypted details
+ * the gateway shows the patient. The browser cannot decrypt `encryptedReceipt` and never tries: it only
+ * hashes those bytes and compares them with the ReleaseRecorded commitment. The receipt records an
+ * authorised release attempt; it does not prove that a person read the data.
  */
 export interface AccessReceipt {
   releaseId: Bytes32;
@@ -209,14 +215,18 @@ export interface AccessReceipt {
   gateway: Address;
   grantee: Address;
   purpose: Purpose;
+  /** sha256(encrypted receipt bytes) as the gateway reports it. */
   receiptCommitment: Bytes32;
   recordedAt: UnixSeconds;
-  // off-chain receipt details (draft, pending the gateway API)
+  /** Standard base64 (RFC 4648, padded) of the exact encrypted receipt bytes. */
+  encryptedReceipt?: string;
+  /** Decrypted details for reading only; not hashed by the browser. */
   details?: {
     versionIds: Bytes32[];
     releasedAt: UnixSeconds;
-    outcome: ReleaseOutcome;
   };
+  /** Not hashed: the delivery outcome is only known after the receipt was anchored. */
+  deliveryStatus: ReleaseOutcome;
 }
 
 // ---------------------------------------------------------------------------
