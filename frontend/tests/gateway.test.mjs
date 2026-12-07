@@ -388,8 +388,8 @@ test("receipts the gateway cannot fully describe keep null fields as absent, nev
     gatewayReceipt({ details: null, recordedAt: null, gateway: null, deliveryStatus: "not-sent" }),
   ]);
   assert.equal(r.details, undefined);
-  assert.equal(r.recordedAt, 0);
-  assert.equal(r.gateway, "0x" + "0".repeat(40));
+  assert.equal(r.recordedAt, null, "an unknown time stays unknown, never 0 (1970)");
+  assert.equal(r.gateway, null, "an unknown gateway stays unknown, never the zero address");
   assert.equal(r.deliveryStatus, "not-sent");
   // The check still runs on the bytes alone.
   assert.deepEqual(verifier.verifyRelease(AQID_DIGEST, r), { kind: "verified" });

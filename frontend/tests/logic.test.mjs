@@ -74,9 +74,17 @@ test("receipt verification hashes the exact encrypted receipt bytes", async (t) 
     assert.equal(receipts.encryptedReceiptDigest(B64), B64_DIGEST);
   });
   await t.test("malformed or non-standard base64 gives no digest and does not throw", () => {
-    for (const bad of ["", "AQI", "AQID=", "A?ID", "AQ ID", "AQ==AQID", "-_8=", "AQ\nID"]) {
+    for (const bad of ["", "AQI", "AQID=", "A?ID", "AQ ID", "AQ==AQID", "-_8=", "AQ\nID", "AQ=", "AQ===", "AQID====", "=AQI", null, undefined, 42]) {
       assert.equal(receipts.encryptedReceiptDigest(bad), null, JSON.stringify(bad));
     }
+  });
+  await t.test("non-canonical base64 (same bytes, non-zero unused bits) gives no digest", () => {
+    // 0x01 is "AQ==" canonically and 01 02 is "AQI="; lenient decoders read "AR==" and "AQJ=" as the same bytes.
+    assert.notEqual(receipts.encryptedReceiptDigest("AQ=="), null);
+    assert.equal(receipts.encryptedReceiptDigest("AR=="), null);
+    assert.notEqual(receipts.encryptedReceiptDigest("AQI="), null);
+    assert.equal(receipts.encryptedReceiptDigest("AQJ="), null);
+    assert.deepEqual(receipts.verifyRelease(B64_DIGEST, mkReceipt(B64_DIGEST, { encryptedReceipt: "AQJ=" })), failed("receipt-altered"));
   });
   await t.test("verified only when the chain commitment equals sha256 of the encrypted bytes", () => {
     assert.deepEqual(receipts.verifyRelease(B64_DIGEST, mkReceipt(B64_DIGEST)), { kind: "verified" });
@@ -142,8 +150,20 @@ test("synthetic demo receipts", async (t) => {
     assert.ok(r);
     assert.deepEqual(receipts.verifyRelease(r.receiptCommitment, r), { kind: "verified" });
   });
-  await t.test("without a chain (demo) nothing is verified", () => {
+  await t.test("without chain evidence nothing is verified", () => {
     for (const r of list()) assert.notEqual(receipts.verifyRelease(null, r).kind, "verified");
+  });
+  await t.test("against the synthetic demo commitments: a and c verified, b no chain event, d altered, e chain mismatch", () => {
+    const evidence = rapi.demoChainEvidence();
+    const idOf = (l) => sha256(toUtf8Bytes(`demo:release:${l}`)).toLowerCase();
+    const receiptOf = (l) => list().find((r) => r.releaseId.toLowerCase() === idOf(l));
+    const result = (l) => receipts.verifyRelease(evidence.get(idOf(l)) ?? null, receiptOf(l));
+    assert.deepEqual(result("a"), { kind: "verified" });
+    assert.deepEqual(result("b"), unverified("no-chain-event"));
+    assert.deepEqual(result("c"), { kind: "verified" });
+    assert.equal(receiptOf("c").deliveryStatus, "delivery-unconfirmed");
+    assert.deepEqual(result("d"), failed("receipt-altered"));
+    assert.deepEqual(result("e"), failed("chain-mismatch"));
   });
 });
 
