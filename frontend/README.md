@@ -333,6 +333,7 @@ Two kinds of checks, both run from `frontend/`. `npm run build` also type-checks
 npm run build         # type check + production build
 npm run test:logic    # 76 logic tests (61 app rules + 15 gateway client), no chain or browser needed
 npm run test:gateway  # 62 checks against a REAL gateway (see below)
+npm run test:receipts # 55 receipt checks (IR-03, TC-AUD-001/002) against a REAL gateway, chain and IPFS (see below)
 npm run test:e2e      # 273 end-to-end checks on their own Anvil (port 8546, see prerequisites)
 E2E_CPU_THROTTLE=4 npm run test:e2e  # same checks on a 4x slower page CPU, to find timing-dependent checks
 npm run test:chain    # 14 checks: the manual chain survives save, restart and crash, and its clock catches up (ports 8547/8548)
@@ -352,6 +353,16 @@ fixed error messages (server text never shown), import errors reduced to rule/fi
 ends the session, malformed answers refused, only registered versions selectable, the challenge
 signed only for this site/account/chain, a single-use challenge token, the gateway's role used,
 logout.
+
+**Receipt checks** (`tests/gateway/receipts.mjs`, `npm run test:receipts`) need an already running test
+gateway (default `http://localhost:8083`, in-memory database, CORS and `careconsent.auth.default-origin`
+set to `http://localhost:5176`, plus test-only roles: Anvil #5 patient bound to P02, Anvil #6 clinician),
+its IPFS nodes and a fresh Anvil (default `http://127.0.0.1:8551`); 8545 and 8080 are refused. They create
+real releases (one with mining paused, one with the gateway's allowlisting removed and restored, one
+whose connection is reset after the anchor), compare the SHA-256 of the exact encrypted receipt bytes
+with each `ReleaseRecorded` event, and check Activity and Overview in a live-mode browser (5176) against
+altered, missing, mismatching, null-field, non-canonical base64 and chain-unreachable variants, plus the
+demo in a synthetic-mode server (5177). Results: [docs/requirements-status.md](docs/requirements-status.md#receipt-verification-ir-03).
 
 **Gateway integration checks** (`tests/gateway/run.mjs`, `npm run test:gateway`) run against a real
 gateway, its IPFS nodes and an Anvil test chain that must already be running (default gateway
