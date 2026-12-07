@@ -138,6 +138,7 @@ export function SelectionSummary({
           <GrantForm
             patient={patientAddress}
             scopeCommitment={scope.value}
+            versionIds={items.map((i) => i.version.versionId)}
             versionCount={items.length}
             itemLabels={labels}
             signBlock={signBlock}

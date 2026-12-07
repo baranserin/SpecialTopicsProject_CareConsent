@@ -73,6 +73,7 @@ function Review({ request, patient, signBlock, onClose, onApproved }: ReviewProp
         <GrantForm
           patient={patient}
           scopeCommitment={scope}
+          versionIds={ids as Bytes32[]}
           versionCount={ids.length}
           itemLabels={ids.map(versionLabel)}
           signBlock={signBlock}
