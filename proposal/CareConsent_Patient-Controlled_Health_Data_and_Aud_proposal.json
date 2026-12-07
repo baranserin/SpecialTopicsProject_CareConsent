@@ -4,7 +4,7 @@
  "stage": "proposal",
  "stageLabel": "Proposal",
  "stageFills": "The plan: who the system is for, what it will do, how it will be built and checked, and who does what. Nothing is implemented yet: the Delivery and evidence part stays empty.",
- "saved": "2026-12-07T14:02:32.811Z",
+ "saved": "2026-12-07T18:47:08.406Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -831,6 +831,20 @@
     "ref": "",
     "prev": "aa7983e9b7705e182263fcf9f8780f558e0f200c8a5d50653c94d73202ce5b53",
     "hash": "f04f945373ce995b50c472773fbaeeecc0648f42d0b07edf493d908abe4301d9"
+   },
+   {
+    "seq": 49,
+    "ts": "2026-12-07T18:46:59.365Z",
+    "member": "Bahattin Baran Serin",
+    "process": "P08",
+    "story": "S8",
+    "hours": 1.5,
+    "description": "Integrated scoped Jena template queries with consent rechecks, KEK-sealed release receipts anchored on chain, patient receipt verification and research settlement after delivery.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/967aac42869127932823aa39468c3c38685f83c4",
+    "kind": "work",
+    "ref": "",
+    "prev": "f04f945373ce995b50c472773fbaeeecc0648f42d0b07edf493d908abe4301d9",
+    "hash": "1cbd23e849b4056485adb3b16b40a64b0a87b3f751afc83e7b13b1b36e71c592"
    }
   ],
   "customers": [],
