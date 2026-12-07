@@ -52,3 +52,16 @@ function toReleases(events: (EventLog | Log)[]): OnChainRelease[] {
     })
     .sort((x, y) => y.recordedAt - x.recordedAt);
 }
+/** The anchor of one release as stored on chain (ConsentManager.getRelease), or null when none exists. */
+export async function readRelease(releaseId: Bytes32): Promise<{ grantId: Bytes32; grantee: Address; receiptCommitment: Bytes32; recordedAt: UnixSeconds } | null> {
+  const consent = getContract("ConsentManager", getBrowserProvider());
+  let r;
+  try {
+    r = await consent.getRelease(releaseId);
+  } catch (e) {
+    // ReleaseNotFound is a revert: no anchor. Anything else (chain unreachable) stays an error.
+    if ((e as { code?: string }).code === "CALL_EXCEPTION") return null;
+    throw e;
+  }
+  return { grantId: r.grantId as Bytes32, grantee: r.grantee as Address, receiptCommitment: r.receiptCommitment as Bytes32, recordedAt: Number(r.recordedAt) };
+}

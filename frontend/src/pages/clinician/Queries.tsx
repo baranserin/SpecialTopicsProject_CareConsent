@@ -2,8 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { USE_MOCK } from "../../api/records";
 import { useWorkspace } from "../../app/workspace";
-import { CLINICAL_TEMPLATES, QUERY_SERVICE_CONNECTED, evaluationWindow, type TemplateId } from "../../api/clinicalQueries";
-import { listGrantsReceived, type GrantRow } from "../../chain/grants";
+import {
+  CLINICAL_TEMPLATES, QUERY_SERVICE_CONNECTED, classifyQueryFailure, evaluationWindow, runTemplate,
+  type QueryFailure, type QueryResult, type TemplateId,
+} from "../../api/clinicalQueries";
+import { listGrantsReceived, readGrant, type GrantRow } from "../../chain/grants";
+import { readRelease } from "../../chain/releases";
+import { QueryFailureView, QueryResultView, type AnchorCheck } from "../../components/QueryResultView";
 import { groupByStatus, timeLeft } from "../../chain/grantView";
 import { SourceChip } from "../../components/DataCards";
 import { RESOURCE_LABEL, formatEpoch, shortHex } from "../../components/format";
@@ -11,8 +16,14 @@ import { InfoTip } from "../../components/InfoTip";
 import { PageHeader } from "../../components/PageHeader";
 import { recipientName } from "../../components/Recipient";
 import { AccessDenied, Loading, ServiceUnavailable } from "../../components/StatusMessage";
-import { PURPOSE_LABEL, Purpose, type Address, type UnixSeconds } from "../../types/models";
+import { PURPOSE_LABEL, Purpose, type Address, type Bytes32, type GrantStatus, type UnixSeconds } from "../../types/models";
 import { NETWORK_NAME } from "../../wallet/wallet";
+
+type RunState =
+  | { kind: "idle" }
+  | { kind: "running" }
+  | { kind: "done"; result: QueryResult; anchor: AnchorCheck }
+  | { kind: "failed"; failure: QueryFailure };
 
 type LoadState =
   | { kind: "loading" }
@@ -27,15 +38,17 @@ function patientLabel(owner: Address): string {
 }
 
 /**
- * C3: choose an active treatment permission and one of the five reviewed questions.
- * Running a question is the gateway's job; until it is connected the Run button stays disabled
- * and nothing is requested, decrypted or released.
+ * C3: choose an active treatment permission and one of the five reviewed questions, and run it through
+ * the gateway (`POST /api/queries/{T}`). The gateway checks the permission, decrypts only its versions,
+ * anchors a receipt on chain and only then answers; the page then checks that anchor on chain itself.
+ * In the synthetic setup there is no gateway, so Run stays disabled and nothing is requested.
  */
 export function ClinicianQueriesPage() {
   const { live, account, base } = useWorkspace();
   const [params, setParams] = useSearchParams();
   const [load, setLoad] = useState<LoadState>({ kind: "loading" });
   const [templateId, setTemplateId] = useState<TemplateId>("T1");
+  const [run, setRun] = useState<RunState>({ kind: "idle" });
 
   const refresh = useCallback(async (me: Address) => {
     setLoad({ kind: "loading" });
@@ -61,9 +74,44 @@ export function ClinicianQueriesPage() {
 
   const template = CLINICAL_TEMPLATES.find((t) => t.id === templateId)!;
 
+  // A new choice clears the previous answer, so a result is never shown under the wrong question.
+  useEffect(() => setRun({ kind: "idle" }), [templateId, selected?.grant.grantId]);
+
+  async function runQuestion(grantId: Bytes32, patient: Address) {
+    setRun({ kind: "running" });
+    let result: QueryResult;
+    try {
+      result = await runTemplate(templateId, grantId, patient);
+    } catch (e) {
+      // The gateway answers 403 for every denial; the chain says whether the permission was revoked or ended.
+      let now: { status: GrantStatus; revokedAt: number; expiresAt: number } | null = null;
+      try {
+        const g = await readGrant(grantId);
+        now = { status: g.status, revokedAt: g.grant.revokedAt, expiresAt: g.grant.expiresAt };
+      } catch {
+        now = null;
+      }
+      setRun({ kind: "failed", failure: classifyQueryFailure(e, now) });
+      return;
+    }
+    setRun({ kind: "done", result, anchor: "checking" });
+    let anchor: AnchorCheck;
+    try {
+      const onChain = await readRelease(result.releaseId);
+      anchor = !onChain
+        ? "missing"
+        : onChain.receiptCommitment.toLowerCase() === result.receipt.receiptCommitment.toLowerCase() && onChain.grantId.toLowerCase() === grantId.toLowerCase()
+          ? "match"
+          : "mismatch";
+    } catch {
+      anchor = "unreadable";
+    }
+    setRun({ kind: "done", result, anchor });
+  }
+
   const header = (
     <PageHeader
-      sources={["chain", "gateway"]}
+      sources={USE_MOCK ? ["chain", "gateway"] : ["chain", "gateway-live"]}
       title="Clinical queries"
       description="Ask one of five reviewed questions about records a patient has shared with you for treatment."
     />
@@ -108,10 +156,13 @@ export function ClinicianQueriesPage() {
   return (
     <>
       {header}
-      <div className="notice notice-warn notice-row" role="status">
+      <div className={`notice ${QUERY_SERVICE_CONNECTED ? "notice-info" : "notice-warn"} notice-row`} role="status">
         <p>
-          <strong>{USE_MOCK ? "The query service is not connected yet." : "The gateway does not offer the query service yet."}</strong> Choosing works; running a question needs the gateway.
-          Nothing has been requested, decrypted or released.
+          {QUERY_SERVICE_CONNECTED ? (
+            <>Each question is checked by the gateway against the permission on the chain and recorded there as a release the patient can see.</>
+          ) : (
+            <><strong>The query service is not connected in this synthetic setup.</strong> Choosing works; running a question needs the gateway. Nothing has been requested, decrypted or released.</>
+          )}
         </p>
         <InfoTip label="How a question runs">
           <p>The gateway checks the permission on the chain, decrypts only the record versions in it and runs the reviewed template.</p>
@@ -205,20 +256,42 @@ export function ClinicianQueriesPage() {
         </dl>
         {template.note && <p className="small muted">{template.note}</p>}
         <div className="row-gap">
-          <button type="button" className="btn" disabled={!QUERY_SERVICE_CONNECTED} aria-describedby="run-why">
-            Run question
+          <button
+            type="button"
+            className="btn"
+            disabled={!QUERY_SERVICE_CONNECTED || run.kind === "running"}
+            aria-describedby="run-why"
+            onClick={() => void runQuestion(selected.grant.grantId, selected.grant.owner)}
+          >
+            {run.kind === "running" ? "Running…" : "Run question"}
           </button>
           <span id="run-why" className="small muted">
-            {USE_MOCK
-              ? "Disabled: the gateway that checks the permission and answers the question is not connected yet."
-              : "Disabled: the gateway does not answer clinical questions yet."}
+            {QUERY_SERVICE_CONNECTED
+              ? "The answer lists each matching record with its source version and the receipt recorded on the chain."
+              : "Disabled: the synthetic setup has no gateway to check the permission and answer the question."}
           </span>
         </div>
-        <p className="small muted">
-          When it is connected, an answer lists each matching record with its source version and the release receipt the
-          gateway records on the chain. &ldquo;No matching records&rdquo;, &ldquo;access denied&rdquo; and &ldquo;service unavailable&rdquo; are shown as different results.
-        </p>
+        {run.kind === "running" && (
+          <p className="notice notice-info" role="status">
+            The gateway is checking the permission, decrypting only its record versions and recording the release on the chain. The answer appears once the chain has confirmed it.
+          </p>
+        )}
       </section>
+
+      <div aria-live="polite">
+        {run.kind === "done" && (
+          <QueryResultView result={run.result} anchor={run.anchor} onRunAgain={() => void runQuestion(selected.grant.grantId, selected.grant.owner)} />
+        )}
+        {run.kind === "failed" && (
+          <section className="panel" aria-labelledby="q-failed" data-query-failure={run.failure.kind}>
+            <h2 id="q-failed" className="sr-only">Result</h2>
+            <QueryFailureView failure={run.failure} onRetry={() => void runQuestion(selected.grant.grantId, selected.grant.owner)} />
+            {(run.failure.kind === "revoked" || run.failure.kind === "expired") && (
+              <p><button type="button" className="link-btn" onClick={() => void refresh(account)}>Refresh your permissions</button></p>
+            )}
+          </section>
+        )}
+      </div>
     </>
   );
 }
