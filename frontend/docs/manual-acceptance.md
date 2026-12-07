@@ -2,7 +2,7 @@
 
 Manual runs are done by a person in a browser with MetaMask, on the persistent manual setup. Their
 results are **reported by the tester**. They are kept apart from the automated runs (`npm test`,
-`npm run test:e2e`, `npm run test:gateway`, `npm run test:receipts`), which never count as manual tests.
+`npm run test:e2e`, `npm run test:gateway`, `npm run test:receipts`, `npm run test:flows`), which never count as manual tests.
 An automated run never fills in a row of this file.
 
 Each run says which steps were done **in the user interface** and which were done **outside it** (a
@@ -65,3 +65,71 @@ prove later human viewing or onward sharing."
 
 Not exercised manually (automated evidence only): an altered receipt, a delivery-unconfirmed release,
 a chain mismatch and an unreachable chain. They cannot be produced safely on the manual setup.
+
+## Scenarios M2–M6 — written 2026-12-08, **not run yet**
+
+These cover the flows connected after M1. Every step is done **in the interface**; no helper script is
+needed any more. Run them on the manual setup (chain 8545, gateway from `main` on 8080, app on 5173)
+with the frontend built from `feat/frontend-research-flow` (or `main` once merged). Nothing here may
+reset the chain, the database, IPFS or the key file. Record each result as reported by the tester,
+with the date; a row left empty is **not run**.
+
+Accounts: #2 patient P01, #3 clinician, #4 researcher. Use the patient's current (registered) versions.
+
+### M2 — treatment request (S3, S5, FR-10, FR-14)
+
+| # | Role | Step | Expected | Result |
+|---|---|---|---|---|
+| 1 | Clinician | Request access → "Use patient P01" → tick two versions → 30 days → Send request | "Request sent", state Pending; no record title shown to the clinician | |
+| 2 | Clinician | Patient access → Requests you sent | the request is **Pending** | |
+| 3 | Patient | Requests | the request lists the two versions by their record names, 30 days | |
+| 4 | Patient | Refuse… → Refuse request | moves to Earlier requests as **Refused**; nothing signed | |
+| 5 | Clinician | send a second request (two versions) | Pending | |
+| 6 | Patient | Review and approve… → untick one → Continue → Confirm in MetaMask | the dialog waits for the chain, then "Permission created" and "linked" | |
+| 7 | Clinician | Requests you sent; Patient access | second request **Active**; the permission names one version | |
+| 8 | Patient | Shared with others → revoke that permission | after confirmation, the clinician's request reads **Revoked** | |
+
+### M3 — clinical queries (S6, S7, S12, FR-16, FR-27)
+
+| # | Role | Step | Expected | Result |
+|---|---|---|---|---|
+| 1 | Patient | share medication + allergy versions with the clinician (1 day) | Permission created | |
+| 2 | Clinician | Clinical queries → the permission → T1 → Run question | rows with source version and dates, the interval, "Verified on the chain" in Receipt and chain check | |
+| 3 | Clinician | T3 (allergies) and T2/T4/T5 | rows, or "No matching records" (not a denial) | |
+| 4 | Patient | Activity | each answered question appears as a release, Verified | |
+| 5 | Patient | revoke the permission; Clinician runs T1 again | "Permission revoked", no rows | |
+| 6 | Clinician | (expiry) after the 1-day permission ends by chain time, run again | "Permission expired", no rows | |
+
+### M4 — research (S9, S10, FR-22–FR-25)
+
+| # | Role | Step | Expected | Result |
+|---|---|---|---|---|
+| 1 | Researcher | New request → P01 → two medication versions → study purpose → two fields → Fund in MetaMask | "Request funded" and "Terms fixed at the gateway" | |
+| 2 | Patient | Requests → Research requests | purpose, fields and the versions by record name; fee in test credits | |
+| 3 | Patient | Review and approve research… → Approve in MetaMask | "Research sharing approved"; the request then reads "Approved, waiting for the export" with no second approve button | |
+| 4 | Researcher | Research requests → Export | only the two fields, no name or identifier; "Verified" in Receipt and chain check | |
+| 5 | Researcher | Check payment (if not yet paid) | "Paid to the patient"; the export button is gone | |
+| 6 | Patient | Research payments | the fee received once | |
+| 7 | Researcher | a second request refused by the patient | credits returned | |
+
+### M5 — failure that is not an empty history (S12, FR-26)
+
+Only on the manual setup's own processes, and only if the tester agrees to stop them briefly:
+
+| # | Step | Expected | Result |
+|---|---|---|---|
+| 1 | Stop the gateway's private IPFS node(s); Clinician runs T1 | "The gateway could not answer", no rows, not "No matching records" | |
+| 2 | Start IPFS again; Try again | the answer arrives | |
+
+### M6 — layout and keyboard
+
+| # | Step | Expected | Result |
+|---|---|---|---|
+| 1 | The pages above at phone (390 px), tablet (768 px) and desktop width | nothing cut off; tables become stacked rows | |
+| 2 | Keyboard only through Request access, the approval dialogs and Export | visible focus, Escape closes dialogs, focus returns | |
+
+### Items to confirm with Enes before the demo
+
+- Which TC rows the automated F, R and G runs count for, and which need M2–M5.
+- Whether M5 (stopping IPFS) is acceptable on the manual setup or should be shown on the test stack.
+- K4 wording for NO_MATCH releases in Activity, and the 503-vs-403 answer for a refused anchor.

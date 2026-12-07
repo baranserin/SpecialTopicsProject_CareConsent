@@ -1,92 +1,86 @@
-# Frontend → other modules: what is still needed
+# Frontend → other modules: what is used, what was observed, what is still open
 
-Owner of this list: Elif Naz Akdora (E5, frontend). Written 2026-12-06 against `origin/gateway_api`
-at `c9938a0` and `origin/main` at `ac819eb`. The frontend does not change `backend/`, `contracts/`,
-`semantic/` or shared docs; everything below is a request to the module owner.
+Owner of this list: Elif Naz Akdora (E5, frontend). Updated 2026-12-08 against `origin/main` `d29d2c7`.
+The frontend does not change `backend/`, `contracts/`, `semantic/` or shared docs; everything under
+"Topics" is a request or a question to the module owner, not a change made here.
 
-## What the frontend already uses (live mode, `VITE_USE_MOCK=false`)
+## Endpoints the frontend uses (live mode, `VITE_USE_MOCK=false`)
 
-| Endpoint | Used for | Checked by |
+| Endpoint | Screen | Checked by |
 |---|---|---|
-| `POST /api/auth/challenge`, `POST /api/auth/verify` | Wallet sign-in; role from the gateway | `tests/gateway.test.mjs`, `tests/gateway/run.mjs` (A01, A04, A06, A07, A08, no-role 403, CORS) |
-| `POST /api/auth/logout` | On account or network change, sign-out, expiry | `tests/gateway/run.mjs` (old token → 401) |
-| `GET /api/records` | My records, registration state per version | both |
-| `POST /api/records/import` | Import screen; rule/field errors; pending versions | both (N01, p02 refused, P01 × 25) |
-| `POST /api/records/versions/{id}/corrections` | Correct a registered version | both |
-| `GET /api/records/versions/{id}/registration` | Confirm owner and digest after each wallet registration | both |
+| `POST /api/auth/challenge`, `/verify`, `/logout` | Sign-in, sign-out, account/network change | G, L |
+| `GET /api/records`, `POST /api/records/import`, `…/corrections`, `…/registration` | My records, import, correction, registration | G |
+| `POST /api/scopes` | Patient grant dialog, **before** MetaMask opens (IR-02) | F, L |
+| `POST /api/access-requests` | Clinician · Request access | F C01, L |
+| `GET /api/access-requests` | Patient · Requests (treatment and research terms); Clinician · Patient access ("Requests you sent"); Researcher · Research requests; patient Overview count | F, L |
+| `POST /api/access-requests/{id}/refuse` | Patient · Requests, Refuse… | F C02, L |
+| `POST /api/access-requests/{id}/grant` | Patient · Requests, after the grant is confirmed; "Try linking again" | F C03/C04, L |
+| `POST /api/research-requests/{id}/terms` | Researcher · New request after funding; "Send terms again" | F K3, L |
+| `POST /api/queries/{T1..T5}` | Clinician · Clinical queries | F, L |
+| `POST /api/research/exports` | Researcher · Research requests, Export | F S9, L |
+| `POST /api/research/exports/{releaseId}/settlement` | Researcher · "Check payment" | F S10/R10, L |
+| `GET /api/receipts` | Patient · Activity, Overview | R, L |
 
-`GET /api/auth/session` is not used: the token is kept in memory only, so after a reload the person
-signs in again.
+Not called: `GET /api/auth/session` (the token is in memory only; a reload signs in again) and
+`GET /api/health`. Evidence keys are explained in [requirements-status.md](requirements-status.md).
 
-## Bugs and questions for the gateway (Bahattin)
+## Topics for the gateway (Bahattin)
 
-1. **Bug: registration state depends on the computer's language.** `RecordsService.java:74` uses
-   `name().toLowerCase()`. On a JVM with a Turkish default locale `REGISTERED` becomes `regıstered`
-   (dotless ı), and the app correctly refuses the answer as unreadable, so My records shows
-   "unavailable". Fix: `toLowerCase(Locale.ROOT)`. Workaround until then: start the gateway with
-   `-Duser.language=en -Duser.country=US`. Found 2026-12-06 on a Windows machine with Turkish locale.
-2. **Question: importing the same bundle twice** creates a second, unrelated record for every resource
-   (new keys and ids). Is that intended, or should a resource that is already stored be refused (and
-   changed only through the corrections endpoint)? The app shows what the gateway returns.
-3. **Suggestion:** `summary` contains raw ISO timestamps (`2026-08-01T08:00:00Z`). A date-only form
-   would read better; the app shows the text as received.
+1. **Rejected anchor answers 503, the document says 403.** With the gateway not allowlisted, a query
+   answered 503 `UNAVAILABLE` and released nothing (correct); `docs/backend-api.md` says a contract
+   refusal is 403 `DENIED`. The UI shows "unavailable, try again" for it. Which is intended? If 403,
+   the UI will say "refused" instead. Such an attempt is also not listed in `GET /api/receipts`.
+2. **No way to read a past result again.** There is no `GET` for an earlier query answer or research
+   export. The screens show each result once and then only chain facts. Intended (less data kept)?
+   If a history endpoint is planned, the clinician and researcher pages can list it.
+3. **Research terms are a separate step after funding (K3).** A funded request without terms cannot be
+   approved. The frontend keeps the unsent terms in the researcher's browser and offers "Send terms
+   again" without funding again; from another browser the researcher cannot send them. Would an
+   endpoint to read a request's own terms state, or accepting terms before funding, be simpler?
+4. **NO_MATCH answers are anchored (K4 open).** Every NO_MATCH answer records a release on chain and
+   appears in the patient's Activity as a release with no rows. The UI words it "the permission allowed
+   this question; none of the versions matched". Please confirm this is the agreed K4 outcome.
+5. **Finding a research grant.** The export needs the patient's Research `grantId`; there is no link
+   between a research request and its grant at the gateway. The researcher page finds it on chain
+   (`GrantCreated` to the researcher, purpose 2, same owner and scope commitment). Works; a link like
+   the treatment `…/grant` endpoint would make it explicit.
+6. **Performance (NFR-08).** p95 ≤ 3 s over 100 queries has not been measured. The frontend can add a
+   timing run against the test gateway if you want it from the UI side; the gateway-side run is yours.
+7. Earlier items (2026-12-06), status not rechecked on `main`: registration state used
+   `toLowerCase()` without `Locale.ROOT` (Turkish locale → `regıstered`); importing the same bundle
+   twice creates new records; `summary` holds raw ISO timestamps. The manual gateway is still started
+   with `-Duser.language=en` as a workaround.
 
-## Endpoints still missing (needed for the 2026-12-09 / 12-11 demo)
+## Topics for semantic (Ayset)
 
-Each item lists what the frontend needs to show; names and shapes are proposals, the owner decides.
-Until they exist, the matching buttons stay disabled and labelled "Gateway · feature not available yet".
+- The UI shows exactly what the gateway returns for T1–T5 (rows equal the API rows in F). Whether those
+  rows are right — entered-in-error excluded, overlap with the twelve-month interval, "a prescription
+  alone is not presented as confirmed use" — is proven by your fixtures QF01–QF10. Please confirm they
+  pass on `main`, so S6/S7 can cite them next to the UI evidence.
 
-### 1. Treatment access requests (FR-10, FR-14, S3, S5) — gateway
+## Topics for contracts (Hasan)
 
-- Clinician: create a request `{ patient, purpose: "treatment", versionIds[], requestedDays }`.
-- Patient: list requests addressed to them (requester, purpose, versions, requested duration, time).
-- Patient: refuse a request. Approve = the patient signs `grantAccess` on chain, then tells the
-  gateway `{ requestId, grantId }` so the request becomes linked to the grant.
-- Clinician: list own requests with state `pending | refused | active | expired | revoked`, the last
-  three derived from the linked grant on chain. **No health field before the grant is active.**
-- Frontend today: patient inbox shows synthetic requests labelled "Demo data"; Send request disabled.
+- Nothing new is needed. Used: `grantAccess`, `revokeGrant`, `getGrant`, `getGrantStatus`, `getRelease`,
+  `GrantCreated`, `ReleaseRecorded`, `fundResearchRequest`, `refuseResearchRequest`,
+  `refundExpiredRequest`, `creditBalances`, `getRequestStatus`, `ResearchSettled`. The test confirmed
+  one `ResearchSettled` per request and no second payment.
 
-### 2. Clinical queries T1–T5 (FR-16–FR-20, FR-27, S6, S7, S12) — gateway + semantic (Ayset)
+## Topics for integration (Enes)
 
-- `POST /api/queries/{templateId}` with `{ grantId, evaluationTime, interval }` (only parameters, never
-  SPARQL text).
-- Answer kinds that the UI must tell apart: rows / `NO_MATCH` (authorised, empty) / `DENIED` /
-  `UNAVAILABLE`. Each row: versionId, the template's projected fields, source dates.
-- With a successful release: `releaseId` and the receipt transaction or block, so the clinician screen
-  can say the receipt was anchored before the data arrived.
-- Frontend today: template picker with chain-time interval; Run question disabled.
+- Which acceptance cases (`docs/acceptance-test-plan.md`) count the frontend runs as evidence: F covers
+  TC-CON-001 C01–C05, TC-RES (terms, approval, export, one settlement, no duplicate), TC-ERR-002
+  (settlement retry), S12 through a simulated 503; R covers TC-AUD-001/002.
+- IR-02 and IR-03 can be marked done for the frontend once the branches are merged (scope before
+  signature, receipt rule on the encrypted bytes).
+- Manual scenarios M2–M6 in [manual-acceptance.md](manual-acceptance.md) are written but not run.
 
-### 3. Release receipts for the patient (FR-21, NFR-13, S8) — gateway
+## Demo script (docs/demo-script.md, Mode C)
 
-- **Agreed (IR-03, 2026-12-07):** `receiptCommitment = sha256(exact encrypted receipt bytes)`. The
-  gateway sends those bytes as `encryptedReceipt` (standard base64) next to `details` and
-  `deliveryStatus`, which are not hashed. Contract and rule: [requirements-status.md, Receipt
-  verification](requirements-status.md#receipt-verification-ir-03).
-- Frontend today: `GET /api/receipts` is read in live mode; a release is **Verified** only when the
-  browser's own hash of the bytes equals the `ReleaseRecorded` commitment. Run against the gateway from
-  `main` (`npm run test:receipts`, 55 checks).
-- For the gateway owner: a refused anchor (gateway not allowlisted) answered 503 `UNAVAILABLE`, where
-  `docs/backend-api.md` says 403 `DENIED`; and such an attempt is not listed in `GET /api/receipts`.
-
-### 4. Research terms, approval, export and settlement (FR-22–FR-25, S9, S10) — gateway + contracts (Hasan)
-
-- Researcher: attach terms to a funded request `{ requestId, studyPurpose, fields[], versionIds[], expiry }`
-  (the request itself is funded on chain by the researcher's wallet, already working).
-- Patient: read the terms of each research request, so approval can show purpose, fields, versions,
-  fee and duration. Approve = the patient signs a separate **Research** grant; refuse already works on chain.
-- Researcher: export endpoint returning only the approved projection (no direct identifiers), with
-  `releaseId`; settlement status (`settled` once, or why not).
-- Frontend today: funding, refusal, refund and ledger work on chain; approve is disabled and the
-  study purpose/fields are labelled "not connected".
-
-## Needed by the demo script (docs/demo-script.md, Mode C)
-
-| Step | Needs | Status 2026-12-06 |
-|---|---|---|
-| 1–3 import, SHACL, encrypt, register | records endpoints + wallet registration | **Works** (tests/gateway/run.mjs) |
-| 4 gateway authentication | auth endpoints | **Works** |
-| 5–7 request, grant, gateway grant check | requests endpoint (§1) | Grant on chain works; request endpoint missing |
-| 8–10 T1 query, receipt, history | §2 and §3 | Missing |
-| 11 revocation | chain (works) + gateway refusal on next query (§2) | Chain part works |
-| 12 expiry | chain (works) + §2 | Chain part works |
-| Research 1–4 | §4 | Funding/refusal/refund work on chain; terms, approval, export, settlement missing |
+| Step | Status in the interface (automated, F/G/R) |
+|---|---|
+| 1–4 import, validation, encryption, registration, sign-in | works (G) |
+| 5–7 request, grant, gateway grant check | works (F C01–C04, IR-02) |
+| 8–10 T1 query, receipt, history | works (F T1, R) |
+| 11 revocation | works (F U03) |
+| 12 expiry | works (F C05; on the test chain time is advanced, on the manual chain it takes the real duration) |
+| Research 1–4 | works (F: terms, approval, export, one payment) |

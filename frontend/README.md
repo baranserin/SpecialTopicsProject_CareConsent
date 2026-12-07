@@ -6,8 +6,10 @@ Patient dashboard and access history (React + TypeScript + MetaMask).
 
 ## Current status
 
-**Live gateway mode** (`VITE_USE_MOCK=false`, gateway branch `gateway_api`): sign-in, the patient's
-records, FHIR import, correction and on-chain registration go through the real gateway. See
+**Live gateway mode** (`VITE_USE_MOCK=false`, gateway from `main`): sign-in, records, import,
+correction and registration, scope registration, treatment access requests, the five clinical query
+templates, release receipts, and the research terms, approval, export and settlement go through the
+real gateway (17 of its 19 endpoints; status of 2026-12-08). See
 [Live mode with the gateway](#live-mode-with-the-gateway). Requirement-by-requirement status:
 [docs/requirements-status.md](docs/requirements-status.md); endpoints still needed from other
 modules: [docs/gateway-requests.md](docs/gateway-requests.md); step-by-step live setup:
@@ -20,10 +22,12 @@ Patient pages (all of them work in the synthetic demo; the chain-backed parts ne
 - **My records**: record list with search and category filter, version selection (kept across
   filters), three-step sharing dialog (who, how long, review) showing recipient, purpose, record
   versions and expiry, signed in MetaMask with pending / rejected / reverted / failed states
-- **Requests**: treatment requests (synthetic until the gateway exists) and research requests read
-  from `ResearchSettlement` events. Research is a separate section, labelled, with fees shown as
-  valueless test credits. A research request can be refused on chain; approving it is disabled
-  until the gateway provides the requested versions and fields
+- **Requests**: treatment requests from the gateway, listed with the patient's own record names.
+  Refuse… asks for confirmation; Review and approve… lets the patient untick versions, signs the grant
+  and then links it to the request (with "Try linking again" if that step fails). Earlier requests show
+  Refused, Active, Expired or Revoked. Research requests are a separate section: the chain request plus
+  the terms from the gateway (study purpose, fields, versions), refused on chain or approved as a
+  separate **Research** grant over the funded commitment. Fees are valueless test credits
 - **Shared with others**: the patient's grants read from `GrantCreated` events, grouped as Active /
   Expired / Revoked, with a revocation dialog that states what revocation does and does not do.
   The version list of a grant is shown only during the session in which it was shared (opaque
@@ -36,36 +40,36 @@ Patient pages (all of them work in the synthetic demo; the chain-backed parts ne
   failed**. Without a gateway there are no receipt bytes and nothing is marked verified. Synthetic
   receipts are labelled "Demo data"
 - MetaMask connection, Anvil network check/switch, address and role badge, disconnect, wallet-
-  challenge sign-in (browser-side mock verification until the gateway exists)
+  challenge sign-in (verified by the gateway in live mode; in the synthetic setup only in the browser, labelled so)
 - Network & contracts check: chain reachable, chain time, contracts deployed, balances
 
-Clinician workspace (chain only, no health data):
+Clinician workspace:
 
-- **Patient access** (C1): every permission naming the clinician, read from `GrantCreated` events plus
-  `getGrantStatus`, with Active / Expired / Revoked filters, chain-time expiry ("Ends in ..."), and the
-  number of `ReleaseRecorded` events per permission
-- **Clinical queries** (C3): pick an active treatment permission and one of the five reviewed templates
-  T1 to T5 (`semantic/queries`), with the evaluation interval from chain time. **Running is disabled**
-  until the gateway query API exists; no result is ever produced in the browser
-- **Request access** (C2): the clinician's own address to give the patient, and what a request contains.
-  **Sending is disabled** until the gateway request API exists
+- **Patient access** (C1): every permission naming the clinician (chain), with Active / Expired /
+  Revoked filters and release counts, and **Requests you sent** from the gateway with Pending,
+  Refused, Active, Expired and Revoked. No health field appears in either list
+- **Clinical queries** (C3): pick an active treatment permission and one of T1 to T5; Run question sends
+  only `{grantId, patient}` to `POST /api/queries/{template}`. The answer shows rows with their source
+  version and dates, the evaluation interval, the records searched and the receipt, which the browser
+  checks against `getRelease` on chain. No match, revoked, expired, denied, unavailable (with Try again)
+  and integrity failure each have their own view
+- **Request access** (C2): enter the patient's address, choose their registered current versions by
+  opaque id and a duration (30, 7 or 1 days), and send; the request stays Pending until the patient
+  decides. Sending is not a transaction
 
-Researcher workspace (chain; test credits have no monetary value):
+Researcher workspace (test credits have no monetary value):
 
-- **Research requests** (R1): every request the researcher funded (`ResearchRequestFunded` plus
-  `getRequestStatus`) with Waiting / Expired / Settled / Returned filters, and the test-credit ledger:
-  available balance (`creditBalances`), credits held in escrow, paid to patients and returned. An
-  expired, unanswered request can be **refunded through MetaMask** (`refundExpiredRequest`)
-- **New request** (R2): patient address, record versions the patient **registered on chain**
-  (`VersionRegistered`, opaque identifiers only), expiry from chain time (7, 14 or 30 days) and a fee,
-  with field-level validation; **funded through MetaMask** (`fundResearchRequest`). While patient P01
-  has no version registered on chain (registration needs the gateway's import), the form offers P01's
-  synthetic versions instead, labelled "Demo data" and "not registered on the chain"; funding commits
-  to them the same way. Registered versions always take precedence. This exists only in the synthetic
-  setup (`VITE_USE_MOCK`) on the local Anvil chain (31337); such a request can be refunded but never
-  settled, because settlement needs a gateway release of registered versions. The study purpose,
-  requested fields and exports go through the gateway, so they are labelled "not connected" and are
-  not asked for. The patient can refuse such a request but not approve it until the gateway exists
+- **Research requests** (R1): every funded request with its ledger (available, escrow, paid,
+  returned) and its stage: terms not sent ("Send terms again"), waiting for the patient's approval,
+  ready to export (Export), exported. The export shows only the approved fields, the anchor check and
+  the payment state (pending, paid, withheld, failed, unknown) with a safe "Check payment". Exports
+  anchored on the chain are listed afterwards (the gateway does not keep a copy to show again).
+  Expired, unanswered requests can be refunded
+- **New request** (R2): patient, registered versions, expiry, fee, **study purpose and requested
+  fields** (from the gateway's allowlist; no direct identifiers). Funding is signed in MetaMask, then the
+  terms are fixed at the gateway; if that call fails the request stays funded and the terms can be
+  sent again without funding again. In the synthetic setup the terms are not asked for and P01's
+  synthetic versions are offered, labelled as not registered
 
 Gateway features (live mode, `VITE_USE_MOCK=false`):
 
@@ -91,9 +95,10 @@ Gateway features (live mode, `VITE_USE_MOCK=false`):
   `replacesVersionId`; the earlier version is unchanged and existing permissions do not include it
 - Distinct states: unavailable (gateway or a dependency down), signed out, empty, rejected
 
-Not implemented yet (the gateway has no endpoint for them yet, see
-[docs/gateway-requests.md](docs/gateway-requests.md)): treatment access requests, query results,
-release receipt details, research terms, approval and exports. These stay disabled and labelled.
+What still needs another module or a person is listed in
+[docs/requirements-status.md](docs/requirements-status.md) and [docs/gateway-requests.md](docs/gateway-requests.md);
+the manual scenarios M2–M6 are written in [docs/manual-acceptance.md](docs/manual-acceptance.md) and not run yet.
+
 ## Run locally
 
 **Quick start (one command, for the demo):**
@@ -132,7 +137,7 @@ sign-in fails closed and pages report "service unavailable"; the app never falls
 
 ### Live mode with the gateway
 
-Needs the gateway from the `gateway_api` branch (JDK 21, two private Kubo nodes; see `backend/README.md`
+Needs the gateway from `main` (JDK 21, two private Kubo nodes; see `backend/README.md`
 there), started with the `dev` profile and pointed at the same chain as the app.
 
 ```bash
@@ -314,17 +319,16 @@ gateway exists, these parts run on **clearly labelled synthetic data** or stay d
 |---|---|---|
 | Gateway (E2, backend owner) | Wallet-challenge issue and verify endpoints | **Connected** (live mode). In the synthetic setup sign-in is checked in the browser only and labelled so |
 | Gateway (E2) | Health record API (records, versions, summaries), import, correction, registration check | **Connected** (live mode). Synthetic records in the synthetic setup |
-| Gateway (E2) | Treatment access-request API | Synthetic requests, labelled "Demo data". Refusing a request is not sent anywhere |
+| Gateway (E2) | Treatment access requests (create, list, refuse, link the grant) | **Connected** (live mode). Synthetic requests labelled "Demo data" in the synthetic setup |
 | Gateway (E2) | Release receipt API `GET /api/receipts` (encrypted receipt bytes, details, delivery status) | Read in live mode; the browser hashes the encrypted bytes and compares with `ReleaseRecorded` (IR-03, [docs/requirements-status.md](docs/requirements-status.md#receipt-verification-ir-03)). Run against the real gateway from `main` (`npm run test:receipts`) and in manual run M1. Synthetic receipts are labelled "Demo data" and are never shown as verified |
-| Gateway (E2) | Research request details (requested versions and fields) | Not available. Research requests are read from the chain (commitment only). **Approving a research request is disabled**, because the patient must see what they approve. Refusing works on chain. Fees paid to the patient (balance and `ResearchSettled` history) are shown on Requests → Research payments |
+| Gateway (E2) | Scope registration `POST /api/scopes` | **Connected**: called before the grant is signed (IR-02) |
+| Gateway (E2) | Research terms, export, settlement | **Connected** (live mode). In the synthetic setup they are not asked for and the page says no export can be run |
 | Contracts (E3/E6) | `ConsentManager`, `RecordRegistry`, `ResearchSettlement`, ABIs | Used as they are, from `contracts/abi/`. No contract or ABI is modified here |
-| Gateway (E2) | Clinician request API (create, pending, refused) | Not connected. "Requests you sent" says so; **Send request is disabled** |
-| Gateway (E2) + semantic module (E4) | Query execution and results for T1 to T5 | Templates are listed from `semantic/queries/README.md`; **Run question is disabled**. No result is shown |
-| Gateway (E2) | Research terms (study purpose, requested fields) and exports | Not connected. New request does not ask for them; Exports says so; a settled request says the export needs the gateway |
+| Gateway (E2) + semantic module (E4) | Query execution and results for T1 to T5 | **Connected** (live mode). In the synthetic setup Run question is disabled and says so |
 | Gateway (E2) | Record import and version registration | **Connected** (live mode): versions imported and registered by the patient appear in the researcher's New request. In the synthetic setup New request offers P01's synthetic versions, labelled as not registered |
 
-Not implemented because it depends on the above: approving research requests, clinician requests and
-query results, receipt details, research terms and exports.
+Open points for the other modules (503 vs 403 for a refused anchor, no endpoint to read a past result,
+terms after funding, K4 for NO_MATCH, performance) are in [docs/gateway-requests.md](docs/gateway-requests.md).
 
 ## Tests
 
@@ -332,9 +336,10 @@ Two kinds of checks, both run from `frontend/`. `npm run build` also type-checks
 
 ```bash
 npm run build         # type check + production build
-npm run test:logic    # 76 logic tests (61 app rules + 15 gateway client), no chain or browser needed
+npm test              # 116 logic and integration tests (app rules, gateway client, recorded gateway answers), no chain or browser
 npm run test:gateway  # 62 checks against a REAL gateway (see below)
-npm run test:receipts # 56 receipt checks (IR-03, TC-AUD-001/002) against a REAL gateway, chain and IPFS (see below)
+npm run test:receipts # 58 receipt checks (IR-03, TC-AUD-001/002, S8) against a REAL gateway, chain and IPFS (see below)
+npm run test:flows    # 60 checks: scopes, T1–T5, treatment requests, research flow, through the UI on a REAL gateway (see below)
 npm run test:e2e      # 273 end-to-end checks on their own Anvil (port 8546, see prerequisites)
 E2E_CPU_THROTTLE=4 npm run test:e2e  # same checks on a 4x slower page CPU, to find timing-dependent checks
 npm run test:chain    # 14 checks: the manual chain survives save, restart and crash, and its clock catches up (ports 8547/8548)
@@ -354,6 +359,24 @@ fixed error messages (server text never shown), import errors reduced to rule/fi
 ends the session, malformed answers refused, only registered versions selectable, the challenge
 signed only for this site/account/chain, a single-use challenge token, the gateway's role used,
 logout.
+
+**Integration tests** (`tests/integration.test.mjs`, part of `npm test`) bundle the API modules in live
+mode with a recording `fetch`: the exact request bodies of scopes, access requests, queries, terms,
+exports and settlement; strict parsing (an unreadable answer, an export holding an unapproved field, an
+unknown settlement state are refused, never shown); the failure classes; the researcher's stage rule.
+
+**Flow checks** (`tests/gateway/flows.mjs`, `npm run test:flows`) use the same test stack as the receipt
+checks and a live-mode browser with the test wallet, switching between patient, clinician and
+researcher sessions. They drive the interface and then check the gateway and the chain independently:
+IR-02 (scope registration fails → nothing signed; retry → the chain commitment equals the registered
+list); T1–T5 rows equal the API rows, each release anchored with the same commitment; no match,
+revoked, expired, outage with retry, integrity failure, other clinician and patient sessions refused;
+TC-CON-001 C01–C05 (send, refuse, approve a subset with the block held, linking failure and retry,
+unrequested version refused, all five states for the clinician, no clinical fields); research terms
+retried without funding again, the patient's separate Research grant with no `/api/scopes` call and no
+second approval, a treatment grant refused for the export and a research grant refused for a query, the
+export with only approved fields, one payment, a second export refused and a settlement retry that pays
+nothing; the Overview request count; axe-core and 390/768/1024 px on the new screens.
 
 **Receipt checks** (`tests/gateway/receipts.mjs`, `npm run test:receipts`) need an already running test
 gateway (default `http://localhost:8083`, in-memory database, CORS and `careconsent.auth.default-origin`
@@ -377,8 +400,11 @@ storage, the N01 rejection (R02 · Condition.subject) with nothing stored, anoth
 refused, the P01 bundle stored as 25 pending versions, 25 wallet registrations each matched by the
 gateway, a correction stored, registered and shown as Current over a Superseded version, an
 unavailable gateway shown as unavailable (not empty), logout and a dead token after an account change,
-and the new screens at 390 px and 768 px; Overview counts gateway records; Requests and Activity say
-their gateway feature is not offered yet (not an outage). The chain is not rolled back (the gateway's manifest must
+and the new screens at 390 px and 768 px; Overview counts gateway records; Requests reads the live
+gateway (an empty list, not an outage); Clinical queries has Run enabled and queries nothing before it
+is pressed. On 2026-12-08 it was run against the receipt/flow stack with `GATEWAY_URL=http://localhost:8083`,
+`RPC_URL=http://127.0.0.1:8551`, `APP_URL=http://localhost:5176` (the wallet without a role is Anvil #7,
+because #5 and #6 have test-only roles there). The chain is not rolled back (the gateway's manifest must
 keep matching it); each run imports fresh versions. Variables: `GATEWAY_URL`, `RPC_URL`, `APP_URL`,
 `BROWSER_PATH`, `GATEWAY_SHOTS` (a folder for screenshots). The gateway must allow the app's origin in
 `CC_CORS_ALLOWED_ORIGINS`.
@@ -478,6 +504,6 @@ with the backend API.
 
 ## Planned next steps
 
-- Connect the gateway request and receipt APIs once they exist, then enable research approval
-- Connect the clinician request and query APIs (enable Send request and Run question)
-- Connect research terms and exports (R3) once the gateway provides them, then enable approval
+- Run the manual scenarios M2–M6 ([docs/manual-acceptance.md](docs/manual-acceptance.md)) on the manual setup
+- Settle the open points with the module owners ([docs/gateway-requests.md](docs/gateway-requests.md))
+- Push the stacked branches and open their pull requests one at a time, after the owner's go
