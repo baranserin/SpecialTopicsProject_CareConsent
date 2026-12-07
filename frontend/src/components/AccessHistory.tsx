@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { NotOfferedError } from "../api/gateway";
 import { USE_MOCK } from "../api/records";
-import { loadReceipts } from "../api/receipts";
+import { demoChainEvidence, loadDemoReceipts, loadReceipts } from "../api/receipts";
 import { listGrants } from "../chain/grants";
 import { listReleasesForGrants, type OnChainRelease } from "../chain/releases";
 import { verifyRelease, type Verification } from "../chain/receipts";
@@ -14,12 +14,15 @@ interface Row {
   releaseId: string;
   grantee: Address;
   purpose: number;
-  recordedAt: number;
+  /** Chain block time, or the gateway's; null when neither is known (shown as "Not available"). */
+  recordedAt: number | null;
   commitment: string;
   chain: OnChainRelease | null;
   receipt: AccessReceipt | undefined;
   /** True when the receipt comes from the synthetic demo source, never from a real gateway. */
   demo: boolean;
+  /** Demo only: checked against a made-up commitment, never against a chain. */
+  syntheticChain: boolean;
   verification: Verification;
 }
 
@@ -56,6 +59,12 @@ const VERIFICATION_TEXT: Record<string, { label: string; className: string; note
   },
 };
 
+/** Demo rows checked against a made-up commitment must not claim a chain. */
+const SYNTHETIC_NOTE: Record<string, string> = {
+  verified: "Demo: the SHA-256 of the stand-in receipt bytes equals the made-up demo commitment. No chain is read.",
+  "failed:chain-mismatch": "Demo: the made-up demo commitment is a different commitment from these receipt bytes. No chain is read.",
+};
+
 function verificationKey(v: Verification): string {
   return v.kind === "verified" ? "verified" : `${v.kind}:${v.reason}`;
 }
@@ -66,17 +75,18 @@ function verificationKey(v: Verification): string {
  * source when it exists. In preview there is no chain, so only labelled demo receipts are shown and
  * nothing can be "verified".
  */
-export function AccessHistory({ patient, live }: { patient: Address; live: boolean }) {
+export function AccessHistory({ patient, live, demo = false }: { patient: Address; live: boolean; demo?: boolean }) {
   const [load, setLoad] = useState<LoadState>({ kind: "loading" });
 
   const refresh = useCallback(async () => {
     setLoad({ kind: "loading" });
 
     // Receipts: GET /api/receipts with the gateway connected, labelled demo receipts otherwise.
+    // The demo never calls the gateway.
     let receipts: AccessReceipt[] = [];
     let gatewayNote: string | null = null;
     try {
-      receipts = await loadReceipts();
+      receipts = await (demo ? loadDemoReceipts() : loadReceipts());
     } catch (e) {
       gatewayNote =
         e instanceof NotOfferedError
@@ -104,15 +114,19 @@ export function AccessHistory({ patient, live }: { patient: Address; live: boole
             chain: c,
             receipt,
             demo: receipt !== undefined && USE_MOCK,
+            syntheticChain: false,
             verification: verifyRelease(c.receiptCommitment, receipt),
           });
         }
       }
 
       // Receipts without a chain event (demo receipts, or a gateway receipt the chain does not hold):
-      // shown, and never "verified". Only synthetic ones carry the demo label.
+      // shown, and never "verified" against a real chain. Only synthetic ones carry the demo label.
+      // The demo checks its synthetic receipts against synthetic, labelled commitments instead.
+      const evidence = demo ? demoChainEvidence() : new Map<string, string>();
       for (const r of receipts) {
         if (seen.has(r.releaseId.toLowerCase())) continue;
+        const synthetic = evidence.get(r.releaseId.toLowerCase()) ?? null;
         rows.push({
           releaseId: r.releaseId,
           grantee: r.grantee,
@@ -121,12 +135,13 @@ export function AccessHistory({ patient, live }: { patient: Address; live: boole
           commitment: r.receiptCommitment,
           chain: null,
           receipt: r,
-          demo: USE_MOCK,
-          verification: verifyRelease(null, r),
+          demo: demo || USE_MOCK,
+          syntheticChain: synthetic !== null,
+          verification: verifyRelease(synthetic as AccessReceipt["receiptCommitment"] | null, r),
         });
       }
 
-      rows.sort((a, b) => b.recordedAt - a.recordedAt);
+      rows.sort((a, b) => (b.recordedAt ?? -1) - (a.recordedAt ?? -1));
       setLoad({ kind: "ready", rows, gatewayNote });
     } catch {
       setLoad({
@@ -134,7 +149,7 @@ export function AccessHistory({ patient, live }: { patient: Address; live: boole
         detail: "The release events could not be read from the chain. Check that Anvil is running and the contracts are deployed.",
       });
     }
-  }, [live, patient]);
+  }, [live, patient, demo]);
 
   useEffect(() => {
     void refresh();
@@ -166,6 +181,8 @@ export function AccessHistory({ patient, live }: { patient: Address; live: boole
           <p className="notice notice-info" role="note">
             Preview: these are synthetic demo receipts. Connect MetaMask to Anvil and sign in to read real release events
             from the chain.
+            {demo &&
+              " Their checks use made-up demo commitments, not a chain: a Verified here only shows what a matching receipt looks like."}
           </p>
         )}
         {load.gatewayNote && (
@@ -198,7 +215,7 @@ export function AccessHistory({ patient, live }: { patient: Address; live: boole
               const info = VERIFICATION_TEXT[verificationKey(r.verification)];
               const delivery = r.receipt?.deliveryStatus;
               return (
-                <li key={r.releaseId} className={`item item-${r.verification.kind}`}>
+                <li key={r.releaseId} className={`item item-${r.verification.kind}`} data-release-id={r.releaseId.toLowerCase()}>
                   <div className="row item-head">
                     <strong>
                       Released to <Recipient address={r.grantee} />
@@ -212,7 +229,7 @@ export function AccessHistory({ patient, live }: { patient: Address; live: boole
                     <dt>Purpose</dt>
                     <dd>{PURPOSE_LABEL[r.purpose as 1 | 2] ?? "Unknown"}</dd>
                     <dt>Time</dt>
-                    <dd>{formatEpoch(r.recordedAt)}</dd>
+                    <dd>{r.recordedAt === null ? "Not available" : formatEpoch(r.recordedAt)}</dd>
                     <dt>Versions</dt>
                     <dd>{r.receipt?.details ? `${r.receipt.details.versionIds.length} record version(s)` : "Not available"}</dd>
                     <dt>Result</dt>
@@ -226,7 +243,7 @@ export function AccessHistory({ patient, live }: { patient: Address; live: boole
                             : "Release recorded on chain"}
                     </dd>
                   </dl>
-                  <p className="small muted">{info.note}</p>
+                  <p className="small muted">{(r.syntheticChain && SYNTHETIC_NOTE[verificationKey(r.verification)]) || info.note}</p>
                   <details className="tech">
                     <summary>Technical details</summary>
                     <dl className="kv small">
@@ -240,6 +257,11 @@ export function AccessHistory({ patient, live }: { patient: Address; live: boole
                           <dd className="mono" title={r.chain.gateway}>{shortHex(r.chain.gateway, 8, 6)}</dd>
                           <dt>Transaction</dt>
                           <dd className="mono" title={r.chain.txHash}>{shortHex(r.chain.txHash, 12, 10)} · block {r.chain.blockNumber}</dd>
+                        </>
+                      ) : r.syntheticChain ? (
+                        <>
+                          <dt>Chain event</dt>
+                          <dd>Synthetic demo commitment (not read from any chain)</dd>
                         </>
                       ) : (
                         <>

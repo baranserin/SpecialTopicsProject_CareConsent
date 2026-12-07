@@ -20,7 +20,6 @@ const MOCK_LATENCY_MS = 300;
 // ---------------------------------------------------------------------------
 
 const OUTCOMES: ReleaseOutcome[] = ["released", "delivery-unconfirmed", "not-sent"];
-const ZERO_ADDRESS = `0x${"0".repeat(40)}` as Address;
 
 function bad(): never {
   throw new ServiceUnavailableError("The gateway sent receipts this page cannot read. Nothing is shown.");
@@ -49,13 +48,13 @@ function toReceipt(entry: unknown): AccessReceipt {
   return {
     releaseId: b32(r.releaseId),
     grantId: b32(r.grantId),
-    // null when the chain could not be read and the receipt does not open.
-    gateway: r.gateway == null ? ZERO_ADDRESS : addr(r.gateway),
+    // null when the chain could not be read and the receipt does not open: kept null, never invented.
+    gateway: r.gateway == null ? null : addr(r.gateway),
     grantee: addr(r.grantee),
     purpose,
     receiptCommitment: b32(r.receiptCommitment),
-    // null when the chain event is not readable; the chain row's own time is used where one exists.
-    recordedAt: r.recordedAt == null ? (details?.releasedAt ?? 0) : seconds(r.recordedAt),
+    // null when the chain event is not readable: shown as "not available"; a chain row uses its own time.
+    recordedAt: r.recordedAt == null ? null : seconds(r.recordedAt),
     encryptedReceipt,
     details,
     deliveryStatus,
@@ -111,24 +110,47 @@ function receipt(
   };
 }
 
+const DAY = 24 * 3600;
+const DEMO_BASE = 1_795_000_000; // fixed demo timestamps (late Nov 2026)
+
 /** The synthetic receipts. Exported for the logic tests. */
 export function demoReceipts(): AccessReceipt[] {
-  const day = 24 * 3600;
-  const base = 1_795_000_000; // fixed demo timestamps (late Nov 2026)
   const list = [
-    receipt("a", "g1", base, "released", [0, 1]),
-    receipt("b", "g1", base + 2 * day, "released", [1]),
+    receipt("a", "g1", DEMO_BASE, "released", [0, 1]),
+    receipt("b", "g1", DEMO_BASE + 2 * DAY, "released", [1]),
     // Delivery was not confirmed: the receipt itself is intact; only the delivery note differs.
-    receipt("c", "g1", base + 3 * day, "delivery-unconfirmed", [0]),
-    receipt("d", "g1", base + 4 * day, "released", [1, 2]),
+    receipt("c", "g1", DEMO_BASE + 3 * DAY, "delivery-unconfirmed", [0]),
+    receipt("d", "g1", DEMO_BASE + 4 * DAY, "released", [1, 2]),
+    receipt("e", "g1", DEMO_BASE + 5 * DAY, "released", [2]),
   ];
   // Receipt "d" is altered after anchoring: same commitment, different encrypted bytes.
   list[3].encryptedReceipt = encodeBase64(demoBytes("d-altered"));
-  return list.sort((x, y) => y.recordedAt - x.recordedAt);
+  return list.sort((x, y) => (y.recordedAt ?? 0) - (x.recordedAt ?? 0));
+}
+
+/**
+ * Synthetic "chain" commitments for the demo, by release id. They are made up here and never read from
+ * any chain: the demo uses them to show what Verified, altered and mismatching receipts look like, and
+ * the page labels them as synthetic. Receipt "b" has none (no chain event); "e" has a different one
+ * (chain mismatch); "d" keeps its original one, so its altered bytes fail.
+ */
+export function demoChainEvidence(): Map<string, Bytes32> {
+  const byLabel = (label: string) => id(`release:${label}`).toLowerCase();
+  return new Map<string, Bytes32>([
+    [byLabel("a"), sha256(demoBytes("a")) as Bytes32],
+    [byLabel("c"), sha256(demoBytes("c")) as Bytes32],
+    [byLabel("d"), sha256(demoBytes("d")) as Bytes32],
+    [byLabel("e"), sha256(demoBytes("e-other")) as Bytes32],
+  ]);
+}
+
+/** Demo pages: always the synthetic receipts, never a gateway call. */
+export async function loadDemoReceipts(): Promise<AccessReceipt[]> {
+  await new Promise((resolve) => setTimeout(resolve, MOCK_LATENCY_MS));
+  return demoReceipts();
 }
 
 export async function loadReceipts(): Promise<AccessReceipt[]> {
   if (!USE_MOCK) return loadGatewayReceipts();
-  await new Promise((resolve) => setTimeout(resolve, MOCK_LATENCY_MS));
-  return demoReceipts();
+  return loadDemoReceipts();
 }

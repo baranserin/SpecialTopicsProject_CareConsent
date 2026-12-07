@@ -212,12 +212,14 @@ export interface AccessReceipt {
   releaseId: Bytes32;
   // on-chain ReleaseCommitment
   grantId: Bytes32;
-  gateway: Address;
+  /** null when the gateway cannot name it (chain unreadable and receipt not opening); never invented. */
+  gateway: Address | null;
   grantee: Address;
   purpose: Purpose;
   /** sha256(encrypted receipt bytes) as the gateway reports it. */
   receiptCommitment: Bytes32;
-  recordedAt: UnixSeconds;
+  /** Block time of the ReleaseRecorded event; null when the gateway could not read it. Never invented. */
+  recordedAt: UnixSeconds | null;
   /** Standard base64 (RFC 4648, padded) of the exact encrypted receipt bytes. */
   encryptedReceipt?: string;
   /** Decrypted details for reading only; not hashed by the browser. */
