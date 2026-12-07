@@ -373,6 +373,11 @@ async function main() {
 
     // The patient sees the terms and approves research separately.
     check("the patient signs in again", await b.signInAs(PATIENT));
+    await b.nav("Overview");
+    const pendingApi = ((await api("/api/access-requests", { token: p1 })).body ?? []).filter((r) => r.kind === "treatment" && r.status === "pending" && !r.grantId).length;
+    const shownWaiting = await b.waitFor("(() => { const t = document.querySelector('[data-waiting=treatment]')?.textContent; return t && t !== '…' ? t : false; })()", 20000);
+    check("Overview counts the treatment requests waiting for the patient from the gateway (no 'not available yet' label)",
+      String(shownWaiting) === String(pendingApi) && pendingApi > 0 && !/not available yet/.test(await b.text("main")), `${shownWaiting} vs ${pendingApi}`);
     await b.nav("Requests");
     await b.waitFor(`[...document.querySelectorAll('[data-terms=study-purpose]')].some(d => d.textContent.includes(${JSON.stringify(STUDY)}))`, 30000);
     const resItem = `[...document.querySelectorAll('.item-research')].find(li => li.innerText.includes(${JSON.stringify(STUDY)}))`;
