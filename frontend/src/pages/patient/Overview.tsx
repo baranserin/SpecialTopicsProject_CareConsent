@@ -283,7 +283,7 @@ function LiveOverview() {
   return (
     <>
       <PageHeader
-        sources={["chain", "gateway"]}
+        sources={["chain", "gateway-live"]}
         title="Overview"
         description="What you share, who can still receive it and what the gateway released, read from the chain."
         actions={
