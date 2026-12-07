@@ -11,7 +11,8 @@ records, FHIR import, correction and on-chain registration go through the real g
 [Live mode with the gateway](#live-mode-with-the-gateway). Requirement-by-requirement status:
 [docs/requirements-status.md](docs/requirements-status.md); endpoints still needed from other
 modules: [docs/gateway-requests.md](docs/gateway-requests.md); step-by-step live setup:
-[docs/live-mode-setup.md](docs/live-mode-setup.md).
+[docs/live-mode-setup.md](docs/live-mode-setup.md); manual acceptance runs (by a person, kept apart from
+the automated tests): [docs/manual-acceptance.md](docs/manual-acceptance.md).
 
 Patient pages (all of them work in the synthetic demo; the chain-backed parts need MetaMask + Anvil):
 
@@ -314,7 +315,7 @@ gateway exists, these parts run on **clearly labelled synthetic data** or stay d
 | Gateway (E2, backend owner) | Wallet-challenge issue and verify endpoints | **Connected** (live mode). In the synthetic setup sign-in is checked in the browser only and labelled so |
 | Gateway (E2) | Health record API (records, versions, summaries), import, correction, registration check | **Connected** (live mode). Synthetic records in the synthetic setup |
 | Gateway (E2) | Treatment access-request API | Synthetic requests, labelled "Demo data". Refusing a request is not sent anywhere |
-| Gateway (E2) | Release receipt API `GET /api/receipts` (encrypted receipt bytes, details, delivery status) | Read in live mode; the browser hashes the encrypted bytes and compares with `ReleaseRecorded` (IR-03, [docs/requirements-status.md](docs/requirements-status.md#receipt-verification-ir-03)). Not yet run against the real gateway. Synthetic receipts are labelled "Demo data" and are never shown as verified |
+| Gateway (E2) | Release receipt API `GET /api/receipts` (encrypted receipt bytes, details, delivery status) | Read in live mode; the browser hashes the encrypted bytes and compares with `ReleaseRecorded` (IR-03, [docs/requirements-status.md](docs/requirements-status.md#receipt-verification-ir-03)). Run against the real gateway from `main` (`npm run test:receipts`) and in manual run M1. Synthetic receipts are labelled "Demo data" and are never shown as verified |
 | Gateway (E2) | Research request details (requested versions and fields) | Not available. Research requests are read from the chain (commitment only). **Approving a research request is disabled**, because the patient must see what they approve. Refusing works on chain. Fees paid to the patient (balance and `ResearchSettled` history) are shown on Requests → Research payments |
 | Contracts (E3/E6) | `ConsentManager`, `RecordRegistry`, `ResearchSettlement`, ABIs | Used as they are, from `contracts/abi/`. No contract or ABI is modified here |
 | Gateway (E2) | Clinician request API (create, pending, refused) | Not connected. "Requests you sent" says so; **Send request is disabled** |
@@ -333,7 +334,7 @@ Two kinds of checks, both run from `frontend/`. `npm run build` also type-checks
 npm run build         # type check + production build
 npm run test:logic    # 76 logic tests (61 app rules + 15 gateway client), no chain or browser needed
 npm run test:gateway  # 62 checks against a REAL gateway (see below)
-npm run test:receipts # 55 receipt checks (IR-03, TC-AUD-001/002) against a REAL gateway, chain and IPFS (see below)
+npm run test:receipts # 56 receipt checks (IR-03, TC-AUD-001/002) against a REAL gateway, chain and IPFS (see below)
 npm run test:e2e      # 273 end-to-end checks on their own Anvil (port 8546, see prerequisites)
 E2E_CPU_THROTTLE=4 npm run test:e2e  # same checks on a 4x slower page CPU, to find timing-dependent checks
 npm run test:chain    # 14 checks: the manual chain survives save, restart and crash, and its clock catches up (ports 8547/8548)

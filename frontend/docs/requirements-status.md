@@ -15,7 +15,8 @@ verification follows the contract rule (IR-03), see [Receipt verification](#rece
 
 Evidence: **L** = `npm run test:logic` (93 since IR-03; 76 before), **E** = `npm run test:e2e` (273, synthetic setup on
 Anvil 8546), **G** = `npm run test:gateway` (62, real gateway + IPFS + Anvil 8549), **R** = `npm run test:receipts`
-(55, real gateway from `main` + IPFS + chain + live browser, IR-03).
+(56, real gateway from `main` + IPFS + chain + live browser, IR-03). Manual runs by a person are listed
+separately in [manual-acceptance.md](manual-acceptance.md) and never counted as automated evidence.
 
 ## Functional requirements
 
@@ -86,7 +87,7 @@ Anvil 8546), **G** = `npm run test:gateway` (62, real gateway + IPFS + Anvil 854
 | S5 clinician sees request state | 🟡 Active/Expired/Revoked | Pending/Refused need the requests API |
 | S6 antibiotic query | 🟡 UI ready, disabled | query API |
 | S7 four templates | 🟡 UI ready, disabled | query API |
-| S8 receipts | ✅ events + verification on the encrypted bytes, real-stack run (IR-03, R) | — |
+| S8 receipts | ✅ recipient, purpose, released version ids, time, commitment verified on the encrypted bytes (IR-03, R); manual run M1 | — |
 | S9 research request | 🟡 funding/refusal | research terms |
 | S10 fee once | 🟡 researcher ledger + patient payments (balance, `ResearchSettled` history, paid-once check) from chain | gateway attestation and `settleResearch` call |
 | S11 correction | ✅ | — |
@@ -185,7 +186,7 @@ receipt-altered, malformed base64, no-details, no-chain-event; same result for `
 `delivery-unconfirmed`; the old JSON hash no longer verifies; the API mapping, null fields, malformed
 answers and 404 (L).
 
-**Real-stack run (R, 2026-12-07, 55/55, repeated):** gateway built from `main` `d29d2c7`, in-memory database,
+**Real-stack run (R, 2026-12-07, 55/55, repeated; 56/56 on 2026-12-08 with the S8 version-id check):** gateway built from `main` `d29d2c7`, in-memory database,
 its own private IPFS pair, a fresh Anvil and a live-mode browser, all separate from the manual setup
 (chain 8545, gateway 8080 and their IPFS and database were not touched). `tests/gateway/receipts.mjs`:
 
