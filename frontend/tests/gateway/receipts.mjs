@@ -446,6 +446,14 @@ async function main() {
       check(`H01 Activity: the real release (${label}) is Verified, from the browser's own hash of the encrypted bytes`,
         /Verified/.test(await badge(rid)) && !/Not verified|failed/.test(await badge(rid)) && /equals the commitment confirmed on chain/.test(t) && !/Demo data/.test(t), (await badge(rid)).replace(/\s+/g, " "));
     }
+    {
+      // S8: the entry names the released versions by id, exactly the receipt's list (full id in the title).
+      const shown = await ev(`[...document.querySelectorAll('li[data-release-id="${lc(rel1)}"] .version-ids li')].map(li => li.title.toLowerCase())`);
+      const want = r1Receipt.details.versionIds.map(lc);
+      check("S8 Activity lists the released record version ids of the real release, exactly the receipt's list",
+        Array.isArray(shown) && shown.length === want.length && want.every((v) => shown.includes(v)) && /\d+ record version\(s\)/.test(await row(rel1)),
+        `${JSON.stringify(shown)} vs ${JSON.stringify(want)}`);
+    }
     if (relH07) {
       const t = await row(relH07);
       check("H07 Activity: the interrupted release stays Verified and says delivery was not confirmed",
