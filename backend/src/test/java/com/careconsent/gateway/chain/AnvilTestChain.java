@@ -131,6 +131,30 @@ public final class AnvilTestChain implements AutoCloseable {
 				new org.web3j.abi.datatypes.generated.Uint64(expiresAt));
 	}
 
+	/** The patient's wallet revokes a grant ({@code ConsentManager.revokeGrant}). */
+	public ConfirmedTransaction revokeGrant(String walletKey, Bytes32 grantId) {
+		return sendAs(walletKey, ChainClient.CONSENT_MANAGER, "revokeGrant", AbiValues.bytes32(grantId));
+	}
+
+	/** The settlement admin (Anvil #0, the deployer) mints test credits ({@code mintTestCredits}). */
+	public ConfirmedTransaction mintTestCredits(String adminKey, EvmAddress account, long amount) {
+		return sendAs(adminKey, ChainClient.RESEARCH_SETTLEMENT, "mintTestCredits", AbiValues.address(account),
+				new org.web3j.abi.datatypes.generated.Uint256(amount));
+	}
+
+	/** The researcher's wallet funds a request ({@code ResearchSettlement.fundResearchRequest}). */
+	public ConfirmedTransaction fundResearchRequest(String walletKey, Bytes32 requestId, EvmAddress patient,
+			Bytes32 scopeCommitment, long fee, long expiresAt) {
+		return sendAs(walletKey, ChainClient.RESEARCH_SETTLEMENT, "fundResearchRequest", AbiValues.bytes32(requestId),
+				AbiValues.address(patient), AbiValues.bytes32(scopeCommitment), new org.web3j.abi.datatypes.generated.Uint256(fee),
+				new org.web3j.abi.datatypes.generated.Uint64(expiresAt));
+	}
+
+	/** Gives a throwaway test wallet 100 ETH of Anvil gas money ({@code anvil_setBalance}). */
+	public void fund(EvmAddress wallet) {
+		raw("anvil_setBalance", wallet.value(), "0x56bc75e2d63100000");
+	}
+
 	/** Mines one block whose timestamp is exactly {@code timestamp}. */
 	public void mineAt(long timestamp) {
 		raw("evm_setNextBlockTimestamp", timestamp);
@@ -164,7 +188,8 @@ public final class AnvilTestChain implements AutoCloseable {
 		return hex.startsWith("0x") ? hex.substring(2).toLowerCase() : hex.toLowerCase();
 	}
 
-	JsonNode raw(String method, Object... params) {
+	/** A raw JSON-RPC call to Anvil (test only). */
+	public JsonNode raw(String method, Object... params) {
 		try {
 			String body = JSON.writeValueAsString(Map.of("jsonrpc", "2.0", "id", 1, "method", method, "params", List.of(params)));
 			HttpResponse<String> response = http.send(HttpRequest.newBuilder(URI.create(RPC))

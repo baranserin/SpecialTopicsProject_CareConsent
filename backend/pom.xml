@@ -19,7 +19,9 @@
 		<!-- Tests tagged "ipfs" need the private IPFS nodes; run them with -Dgroups=ipfs -DexcludedGroups= -->
 		<!-- Tests tagged "chain" need a local Anvil with the contracts deployed (scripts/chain/deploy-local.sh);
 		     run them with -Dgroups=chain -DexcludedGroups= -->
-		<excludedGroups>ipfs,chain</excludedGroups>
+		<!-- Tests tagged "acceptance" need both IPFS nodes and a fresh Anvil with the contracts deployed;
+		     run them with -Dgroups=acceptance -DexcludedGroups= -->
+		<excludedGroups>ipfs,chain,acceptance</excludedGroups>
 		<web3j.version>6.1.0</web3j.version>
 		<jena.version>6.3.0</jena.version>
 	</properties>
