@@ -19,12 +19,12 @@ import com.careconsent.gateway.manifest.StorageManifestRepository;
  * A complete storage pipeline over two fake Kubo nodes, an in-memory manifest database and a
  * throw-away KEK, so tests exercise the real crypto, key, IPFS-client and manifest code.
  */
-final class PipelineFixture implements AutoCloseable {
+public final class PipelineFixture implements AutoCloseable {
 
 	/** Anvil accounts #2 and #3: public development addresses standing in for two patients. */
-	static final EvmAddress PATIENT = EvmAddress.of("0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC");
+	public static final EvmAddress PATIENT = EvmAddress.of("0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC");
 
-	static final EvmAddress OTHER_PATIENT = EvmAddress.of("0x90F79bf6EB2c4f870365E785982E1f101E93b906");
+	public static final EvmAddress OTHER_PATIENT = EvmAddress.of("0x90F79bf6EB2c4f870365E785982E1f101E93b906");
 
 	final FakeKuboNode nodeA;
 
@@ -32,21 +32,21 @@ final class PipelineFixture implements AutoCloseable {
 
 	final EmbeddedDatabase db;
 
-	final JdbcClient jdbc;
+	public final JdbcClient jdbc;
 
-	final StorageManifestRepository manifest;
+	public final StorageManifestRepository manifest;
 
-	final KeyService keys;
+	public final KeyService keys;
 
 	final AesGcmCipher cipher = new AesGcmCipher();
 
 	final EncryptedObjectStore objects;
 
-	final FakeAnchors anchors;
+	public final FakeAnchors anchors;
 
-	final StoragePipeline pipeline;
+	public final StoragePipeline pipeline;
 
-	PipelineFixture(Path kekPath) throws IOException {
+	public PipelineFixture(Path kekPath) throws IOException {
 		FakeKuboNode.NETWORK.clear();
 		nodeA = new FakeKuboNode();
 		nodeB = new FakeKuboNode();
@@ -74,6 +74,11 @@ final class PipelineFixture implements AutoCloseable {
 		FakeKuboNode.NETWORK.put(cid, bytes);
 		nodeA.local.put(cid, bytes);
 		nodeB.local.put(cid, bytes);
+	}
+
+	/** How many distinct objects were ever pinned on the fake private network. */
+	public int pinnedObjects() {
+		return FakeKuboNode.NETWORK.size();
 	}
 
 	@Override

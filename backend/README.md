@@ -8,11 +8,60 @@ record versions with AES-256-GCM, stores the ciphertext on private IPFS nodes, r
 opaque identifiers and digests on chain, and enforces consent before any decryption or release.
 Design decisions are recorded in [`docs/backend-architecture.md`](../docs/backend-architecture.md).
 
-> **Status:** Phase 5 — encrypted storage pipeline with a protected manifest, plus the EVM adapter
-> (web3j) for the three contracts: records are encrypted, pinned on both private IPFS nodes, and
-> verified against the manifest **and** their on-chain registration before decryption. Sign-in and
-> the record APIs follow in later phases. Apart from `GET /api/health` (and the `dev`-only round-trip
-> demo), every endpoint currently answers `401`.
+> **Status:** Phase 10 — complete gateway: wallet sign-in, FHIR import with encrypted two-node storage,
+> consent scopes and access requests, scoped Jena template queries, research exports with settlement,
+> and anchored release receipts. The O2 acceptance runs (1,000 round trips, ST-X01–ST-X20), the privacy
+> scan (TC-SEC-001) and the latency run (TC-PERF-001) execute against the real stack; their results are
+> in [`docs/test-reports/`](../docs/test-reports/).
+
+## Quick start from scratch
+
+A teammate with a fresh clone reaches a working demo in these steps (Windows PowerShell shown; Git
+Bash uses the `.sh` scripts and `./mvnw`). Each step is explained in a section below.
+
+| # | Step | Command (repository root unless noted) | Check |
+|---|---|---|---|
+| 1 | Install JDK 21, Kubo 0.43.1, Foundry 1.9.0, Node.js 22+ | see [Prerequisites](#prerequisites) | `java -version`, `ipfs version`, `anvil --version`, `node -v` |
+| 2 | Create the private IPFS network (once) | `.\scripts\ipfs\private-ipfs.ps1 init` | swarm key under `~\.careconsent\ipfs` |
+| 3 | Frontend dependencies (once) | `cd frontend; npm install` | `frontend
+ode_modules` exists |
+| 4 | Backend settings (once) | `cd backend; copy .env.example .env` | step 5 fills the chain lines |
+| 5 | **Everything at once** | `.\scripts\demo\start-demo.ps1` | IPFS status shows 1 peer per node, contracts listed, `Gateway UP`, app on http://localhost:5173 |
+
+`start-demo` follows [`docs/demo-script.md`](../docs/demo-script.md) "Operator preflight": it starts both
+IPFS nodes (unless running), uses the chain on 8545 or starts the frontend's persistent manual chain
+(`npm run chain:manual`), deploys or reuses the contracts (`deploy-local`), starts the gateway with the
+`dev` profile and waits for `GET /api/health`, then runs the frontend's own `npm start` in live mode
+(`VITE_USE_MOCK=false`, `VITE_GATEWAY_URL=http://localhost:8080`). Ctrl+C stops only what it started.
+Logs go to `backend/data/demo/` (git-ignored). `-NoApp` / `--no-app` leaves the frontend out.
+
+The same stack by hand, one terminal each:
+
+```powershell
+.\scripts\ipfs\private-ipfs.ps1 start                                   # 1. IPFS nodes A (:5001) and B (:5002)
+cd frontend; npm run chain:manual                                       # 2. Anvil on :8545, state kept in frontend\.anvil.\scripts\chain\deploy-local.ps1                                         # 3. contracts + backend\.env
+cd backend; .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"  # 4. gateway on :8080
+cd frontend; $env:VITE_USE_MOCK="false"; npm start                      # 5. app on :5173 (uses the running chain)
+```
+
+In MetaMask, add network `http://127.0.0.1:8545` (chain id 31337) and import the public development
+accounts the `dev` profile maps to roles: Anvil #2 patient (bound to fixture patient `P01`), #3
+clinician, #4 researcher (MetaMask and Anvil notes: [`frontend/README.md`](../frontend/README.md)). Then sign
+in as the patient and import `semantic/fixtures/valid/p01.fhir.json`.
+
+Smoke test without a browser:
+
+```powershell
+curl.exe http://localhost:8080/api/health                       # {"status":"UP"}
+curl.exe http://localhost:8080/v3/api-docs -o openapi.json      # OpenAPI description (dev profile only)
+.\scripts\ipfs\private-ipfs.ps1 status                          # node-a and node-b: running, peers: 1
+.\scripts\chain\deploy-local.ps1 -Check                         # addresses + "allowlisted: true"
+```
+
+Common problems: `JAVA_HOME` pointing at an older Java (see below); port 8545, 5001/5002, 8080 or 5173
+already in use by another program; contracts missing after a plain `anvil` was restarted (run
+`deploy-local` again); a KEK lost from `backend/data/dev.kek` makes earlier records unreadable (delete
+`backend/data/` and re-import: all data is synthetic).
 
 ## Components
 
@@ -37,7 +86,8 @@ Design decisions are recorded in [`docs/backend-architecture.md`](../docs/backen
 | JDK | 21 (Eclipse Temurin) | Phase 1 |
 | Maven | none — the wrapper (`mvnw`) downloads Maven 3.10.0 | Phase 1 |
 | Kubo (IPFS) | 0.43.1 | Phase 3 |
-| Foundry (`anvil`, `forge`) | 1.9.0 | Phase 5 |
+| Foundry (`anvil`, `forge`, `cast`) | 1.9.0 | Phase 5 |
+| Node.js + npm | 22 or later (frontend, manual chain) | demo |
 
 Windows install used by the team (any equivalent install works):
 
@@ -202,26 +252,82 @@ endpoint exists only in the `dev` profile, answers loopback callers only, and re
 record content. It reads the version back before any wallet could register it, so it is the one
 caller of `loadUnanchored`, which skips only the on-chain check.
 
+## Wallet sign-in
+
+Package `auth/`. A wallet signs an EIP-4361-style challenge and receives a 30-minute bearer token
+(details, request/response examples and frontend wiring: [`docs/backend-api.md`](../docs/backend-api.md)).
+
+| Class | Role |
+|---|---|
+| `ChallengeMessage` | Builds the signing text exactly like the frontend's `buildChallengeMessage` |
+| `WalletSignatures` | Recovers the signer of a `personal_sign` signature (web3j); the private key never reaches the gateway |
+| `ChallengeService` | Issues challenges (nonce, domain, chain, 5-minute expiry, `challengeToken`) and verifies them once |
+| `RoleDirectory` | Wallet → role from `careconsent.auth.roles` (dev: Anvil #2 patient, #3 clinician, #4 researcher) |
+| `SessionStore` | In-memory sessions behind opaque tokens, stored only as hashes |
+| `BearerTokenFilter` | `Authorization: Bearer` → `WalletSession` principal with `ROLE_PATIENT` / `ROLE_CLINICIAN` / `ROLE_RESEARCHER` |
+| `AuthController` | `POST /api/auth/challenge`, `POST /api/auth/verify`, `GET /api/auth/session`, `POST /api/auth/logout` |
+
+Without the `dev` profile no wallet has a role, so nobody can sign in.
+
 ### Error results
 
 | Situation | HTTP | `code` |
 |---|---|---|
 | Invalid input | 422 | `VALIDATION_FAILED` |
+| No, unknown or expired session token; failed sign-in | 401 | `UNAUTHENTICATED` |
+| Wrong role for the endpoint; wallet without a role | 403 | `DENIED` |
 | Digest mismatch (manifest or chain), version not registered on chain, failed authentication, malformed envelope or manifest entry | 409 | `INTEGRITY_FAILURE` |
 | A contract refused (e.g. grant revoked or expired) | 403 | `DENIED` |
 | IPFS, key service, manifest database or chain unavailable; gateway transaction not mined in time; gateway signer not allowlisted | 503 | `UNAVAILABLE` |
+
+## Records
+
+Packages `semantic/` and `records/`. A patient imports a FHIR R4 Bundle; each clinical resource becomes
+an encrypted version whose `registerVersion` arguments are returned for the patient's wallet to sign
+(details and examples: [`docs/backend-api.md`](../docs/backend-api.md#records)).
+
+| Class | Role |
+|---|---|
+| `FhirImportValidator` | Rules R01–R13, ported line by line from `semantic/tools/semref.py` |
+| `FhirRdfMapper` | FHIR → RDF per `semantic/mappings/fhir-to-rdf.md` v0.2 |
+| `ShapesCheck` | Apache Jena SHACL with `semantic/shapes/` and the terminology catalogue |
+| `HealthRecordImporter` | Validate → map → SHACL → patient binding → store; nothing is pinned on rejection |
+| `PatientDirectory` | Wallet ↔ synthetic patient id (`careconsent.records.patient-bindings`; dev: Anvil #2 → `P01`) |
+| `RecordsService` / `RecordsController` | `POST /api/records/import`, corrections, `GET /api/records`, registration status |
+
+The build reads `semantic/shapes/*.ttl`, `semantic/ontology/*.ttl` and `semantic/queries/*.rq` in place
+(no copies in `backend/`). Parity tests run against `semantic/fixtures/` and `acceptance/fixtures/`.
+
+## Releases
+
+Packages `access/` and `release/`. A clinician runs one of the five approved templates
+(`POST /api/queries/{T1…T5}`), a researcher exports the approved fields of a funded request
+(`POST /api/research/exports`), and a patient lists the anchored receipts (`GET /api/receipts`). Every
+release is checked twice against the chain, prepared on a new in-memory Jena dataset that is always
+closed, and sent only after its encrypted receipt's SHA-256 is mined by `recordRelease`. Research
+settlement runs only after a completed response. Request/response examples, error codes and the state
+machine: [`docs/backend-api.md`](../docs/backend-api.md#releases-queries-research-exports-and-receipts).
+The OpenAPI description is served at `/v3/api-docs` in the `dev` profile and kept as
+[`docs/backend-openapi.json`](../docs/backend-openapi.json).
 
 ## Build, test, run
 
 From the `backend/` folder:
 
 ```bash
-./mvnw test                                              # all tests (IPFS faked in-process)
+./mvnw test                                              # all tests (IPFS faked in-process, chain faked)
 ./mvnw test -Dgroups=ipfs -DexcludedGroups=              # IPFS client and pipeline round trip against the real private nodes
 ./mvnw test -Dgroups=chain -DexcludedGroups=             # EVM adapter against Anvil (start Anvil and run deploy-local first)
+./mvnw test -Dgroups=acceptance -DexcludedGroups=        # O2, TC-SEC-001, TC-PERF-001 on the real stack (~4 min)
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev    # start on http://localhost:8080
 curl http://localhost:8080/api/health                    # {"status":"UP"}
 ```
+
+The acceptance group needs both IPFS nodes and a **fresh** Anvil with the contracts deployed
+(`anvil --chain-id 31337`, then `deploy-local`); each test class reverts the chain to its starting
+snapshot when it ends. Results are written to `backend/target/acceptance/` (counts, timings and
+environment only: no CID, key or clinical value) and summarised in
+[`docs/test-reports/`](../docs/test-reports/).
 
 On Windows PowerShell use `.\mvnw.cmd` instead of `./mvnw`.
 
@@ -234,6 +340,11 @@ On Windows PowerShell use `.\mvnw.cmd` instead of `./mvnw`.
   (`Redact.hex8`), and every console line additionally passes through a converter that masks CIDs
   and truncates 32-byte hex values (`logback-spring.xml`).
 - Error responses never include exception messages or stack traces.
-- The application never asks for or stores a user's wallet private key.
+- The application never asks for or stores a user's wallet private key. Sign-in sees only the public
+  message and the signature; logs show at most a shortened address, never tokens or signatures
+  (`AuthEndpointsTest`).
 - Any failure of storage, the key service, digest verification, the chain or receipt anchoring
   fails closed: no clinical content is returned.
+- Record listings show clinical fields only for versions that pass full verification, including the
+  on-chain registration by the same wallet with the same digest. A rejected import stores and pins
+  nothing, and the record payload never contains a birth date, name or gender.

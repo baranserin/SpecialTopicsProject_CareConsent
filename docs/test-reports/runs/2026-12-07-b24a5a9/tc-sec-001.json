@@ -1,0 +1,150 @@
+{
+  "testCase" : "TC-SEC-001",
+  "environment" : {
+    "recordedAt" : "2026-12-07T19:29:19.327376500Z",
+    "os" : "Windows 11 10.0 amd64",
+    "cpu" : "AMD64 Family 23 Model 96 Stepping 1, AuthenticAMD",
+    "logicalProcessors" : 16,
+    "jvmMaxHeapMiB" : 3936,
+    "java" : "Eclipse Adoptium 21.0.13.1",
+    "gitCommit" : "b24a5a98c33bb6c2d99c419411932c25c23eb905",
+    "gitBranch" : "gateway_api",
+    "anvil" : "anvil/v1.9.0",
+    "chainId" : 31337,
+    "chainBlockAtStart" : 3,
+    "kubo" : "0.43.1",
+    "acceptanceManifestSha256" : "d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46",
+    "storageNegativeManifestSha256" : "960e3b56ac7bb9ad8b201d091a8e5c16f97e65f0af1746206ef41f53a105f41a"
+  },
+  "operations" : {
+    "import" : "200 , 200 ",
+    "own records" : "200 , 200 ",
+    "treatment query" : "200 OK, 200 OK, 200 OK, 200 OK, 200 OK, 200 OK",
+    "research terms" : "200 ",
+    "research export" : "200 OK",
+    "own receipts" : "200 , 200 ",
+    "rejected: wrong clinician" : "403 DENIED",
+    "rejected: wrong patient" : "403 DENIED",
+    "rejected: receipts as clinician" : "403 DENIED",
+    "rejected: revoked" : "403 DENIED",
+    "unavailable" : "503 UNAVAILABLE"
+  },
+  "hitsPerMarkerAndSurface" : {
+    "clinical text" : {
+      "chain calldata+events" : 0,
+      "contract state dump" : 0,
+      "IPFS envelopes (both nodes)" : 0,
+      "gateway database" : 0,
+      "routine logs" : 0,
+      "API: other roles and errors" : 0,
+      "API: research export" : 0,
+      "API: patient's own view" : 0
+    },
+    "direct identifier" : {
+      "chain calldata+events" : 0,
+      "contract state dump" : 0,
+      "IPFS envelopes (both nodes)" : 0,
+      "gateway database" : 0,
+      "routine logs" : 0,
+      "API: other roles and errors" : 0,
+      "API: research export" : 0,
+      "API: patient's own view" : 0
+    },
+    "plaintext patient id" : {
+      "chain calldata+events" : 0,
+      "contract state dump" : 0,
+      "IPFS envelopes (both nodes)" : 0,
+      "gateway database" : 0,
+      "routine logs" : 0,
+      "API: other roles and errors" : 0,
+      "API: research export" : 0,
+      "API: patient's own view" : 0
+    },
+    "raw CID" : {
+      "chain calldata+events" : 0,
+      "contract state dump" : 0,
+      "IPFS envelopes (both nodes)" : 0,
+      "gateway database" : 0,
+      "routine logs" : 0,
+      "API: other roles and errors" : 0,
+      "API: research export" : 0,
+      "API: patient's own view" : 0
+    },
+    "data key (DEK)" : {
+      "chain calldata+events" : 0,
+      "contract state dump" : 0,
+      "IPFS envelopes (both nodes)" : 0,
+      "gateway database" : 0,
+      "routine logs" : 0,
+      "API: other roles and errors" : 0,
+      "API: research export" : 0,
+      "API: patient's own view" : 0
+    },
+    "wrapped key" : {
+      "chain calldata+events" : 0,
+      "contract state dump" : 0,
+      "IPFS envelopes (both nodes)" : 0,
+      "gateway database" : -1,
+      "routine logs" : 0,
+      "API: other roles and errors" : 0,
+      "API: research export" : 0,
+      "API: patient's own view" : 0
+    },
+    "sealed CID" : {
+      "chain calldata+events" : 0,
+      "contract state dump" : 0,
+      "IPFS envelopes (both nodes)" : 0,
+      "gateway database" : -1,
+      "routine logs" : 0,
+      "API: other roles and errors" : 0,
+      "API: research export" : 0,
+      "API: patient's own view" : 0
+    },
+    "GCM nonce" : {
+      "chain calldata+events" : 0,
+      "contract state dump" : 0,
+      "IPFS envelopes (both nodes)" : 0,
+      "gateway database" : 0,
+      "routine logs" : 0,
+      "API: other roles and errors" : 0,
+      "API: research export" : 0,
+      "API: patient's own view" : 0
+    },
+    "wallet private key" : {
+      "chain calldata+events" : 0,
+      "contract state dump" : 0,
+      "IPFS envelopes (both nodes)" : 0,
+      "gateway database" : 0,
+      "routine logs" : 0,
+      "API: other roles and errors" : 0,
+      "API: research export" : 0,
+      "API: patient's own view" : 0
+    },
+    "KEK" : {
+      "chain calldata+events" : 0,
+      "contract state dump" : 0,
+      "IPFS envelopes (both nodes)" : 0,
+      "gateway database" : 0,
+      "routine logs" : 0,
+      "API: other roles and errors" : 0,
+      "API: research export" : 0,
+      "API: patient's own view" : 0
+    }
+  },
+  "legend" : "items containing the marker; -1 = surface holds it by design (encrypted manifest columns), not scanned",
+  "controls" : {
+    "versionIdsOnChain" : 25,
+    "p01Versions" : 25,
+    "markerInStoredPlaintext" : true,
+    "ipfsEnvelopesScanned" : 58,
+    "databaseCellsScanned" : 2777,
+    "databaseCellsWithStudyPurpose" : 1,
+    "logLinesWithAnchoredRelease" : 7,
+    "logLinesScanned" : 276,
+    "debugLogLinesScanned" : 203,
+    "chainItemsScanned" : 261,
+    "apiExchangesScanned" : 23,
+    "researchExportRecords" : 10
+  },
+  "failures" : [ ]
+}

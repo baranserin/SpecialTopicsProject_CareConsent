@@ -1,0 +1,46 @@
+{
+  "testCase" : "TC-STO-001",
+  "environment" : {
+    "recordedAt" : "2026-12-07T19:31:33.655187800Z",
+    "os" : "Windows 11 10.0 amd64",
+    "cpu" : "AMD64 Family 23 Model 96 Stepping 1, AuthenticAMD",
+    "logicalProcessors" : 16,
+    "jvmMaxHeapMiB" : 3936,
+    "java" : "Eclipse Adoptium 21.0.13.1",
+    "gitCommit" : "b24a5a98c33bb6c2d99c419411932c25c23eb905",
+    "gitBranch" : "gateway_api",
+    "anvil" : "anvil/v1.9.0",
+    "chainId" : 31337,
+    "chainBlockAtStart" : 3,
+    "kubo" : "0.43.1",
+    "acceptanceManifestSha256" : "d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46",
+    "storageNegativeManifestSha256" : "960e3b56ac7bb9ad8b201d091a8e5c16f97e65f0af1746206ef41f53a105f41a"
+  },
+  "import" : {
+    "bundles" : 50,
+    "importAndRegisterSeconds" : 120.873116,
+    "registrationTransactions" : 1000
+  },
+  "versions" : 1000,
+  "byResourceType" : {
+    "AllergyIntolerance" : 250,
+    "Condition" : 250,
+    "MedicationStatement" : 250,
+    "Observation" : 250
+  },
+  "patients" : 50,
+  "digestMatchesManifest" : 1000,
+  "digestMatchesRegistry" : 1000,
+  "registeredOwnerMatchesManifestOwner" : 1000,
+  "checksBeforeUnwrapAndDecrypt" : 1000,
+  "payloadEqualsAcceptedInput" : 1000,
+  "privateObjectIsCiphertext" : 1000,
+  "pinnedOnBothNodes" : 1000,
+  "distinctVersionIds" : 1000,
+  "distinctCids" : 1000,
+  "distinctEnvelopeDigests" : 1000,
+  "distinctNonces" : 1000,
+  "distinctDataKeys" : 1000,
+  "registeredInRecordsApi" : 1000,
+  "verificationSeconds" : 8.4939426
+}

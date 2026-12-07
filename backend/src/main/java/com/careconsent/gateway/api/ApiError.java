@@ -14,4 +14,6 @@ public record ApiError(String code, String message) {
 	public static final String UNAVAILABLE = "UNAVAILABLE";
 
 	public static final String DENIED = "DENIED";
+
+	public static final String UNAUTHENTICATED = "UNAUTHENTICATED";
 }

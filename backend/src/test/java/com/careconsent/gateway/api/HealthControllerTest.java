@@ -28,10 +28,11 @@ class HealthControllerTest {
 	}
 
 	@Test
-	void everythingElseIsClosedUntilSignInExists() throws Exception {
+	void everythingElseNeedsASignedInWallet() throws Exception {
 		mvc.perform(get("/api/records"))
 				.andExpect(status().isUnauthorized())
-				.andExpect(header().doesNotExist("WWW-Authenticate"));
+				.andExpect(header().doesNotExist("WWW-Authenticate"))
+				.andExpect(content().json("{\"code\":\"UNAUTHENTICATED\"}"));
 	}
 
 	@Test

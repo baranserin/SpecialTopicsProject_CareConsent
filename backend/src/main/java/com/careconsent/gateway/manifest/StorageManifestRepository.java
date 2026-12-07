@@ -4,6 +4,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -54,6 +55,15 @@ public class StorageManifestRepository {
 				.param("versionId", versionId.toBytes())
 				.query(StorageManifestRepository::map)
 				.optional();
+	}
+
+	/** Every version stored for {@code owner}, oldest first. */
+	public List<StorageManifestEntry> findByOwner(EvmAddress owner) {
+		return jdbc.sql("SELECT " + COLUMNS + " FROM storage_manifest WHERE owner_address = :owner "
+				+ "ORDER BY created_at, version_id")
+				.param("owner", owner.value())
+				.query(StorageManifestRepository::map)
+				.list();
 	}
 
 	public long count() {

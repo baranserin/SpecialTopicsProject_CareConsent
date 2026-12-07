@@ -15,23 +15,23 @@ import com.careconsent.gateway.manifest.StorageManifestRepository;
  * the digest the pipeline returned, i.e. the patient's wallet registered exactly what was stored. Tests
  * can override a version (unregistered, other digest, other owner) or take the chain down.
  */
-final class FakeAnchors implements VersionAnchors {
+public final class FakeAnchors implements VersionAnchors {
 
 	private final StorageManifestRepository manifest;
 
 	private final Map<Bytes32, Optional<AnchoredVersion>> overrides = new ConcurrentHashMap<>();
 
-	volatile boolean down;
+	public volatile boolean down;
 
 	FakeAnchors(StorageManifestRepository manifest) {
 		this.manifest = manifest;
 	}
 
-	void set(Bytes32 versionId, AnchoredVersion anchored) {
+	public void set(Bytes32 versionId, AnchoredVersion anchored) {
 		overrides.put(versionId, Optional.of(anchored));
 	}
 
-	void unregister(Bytes32 versionId) {
+	public void unregister(Bytes32 versionId) {
 		overrides.put(versionId, Optional.empty());
 	}
 

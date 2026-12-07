@@ -18,6 +18,7 @@ public final class OpaqueIds {
 	static final String VERSION_PREFIX = "CareConsent:Version:v1:";
 	static final String RELEASE_PREFIX = "CareConsent:Release:v1:";
 	static final String RESEARCH_REQUEST_PREFIX = "CareConsent:ResearchRequest:v1:";
+	static final String ACCESS_REQUEST_PREFIX = "CareConsent:AccessRequest:v1:";
 
 	private OpaqueIds() {
 	}
@@ -45,6 +46,11 @@ public final class OpaqueIds {
 
 	public static Bytes32 requestIdFor(String uuid) {
 		return derive(RESEARCH_REQUEST_PREFIX, uuid);
+	}
+
+	/** An off-chain clinical (treatment) access request; never sent to the chain. */
+	public static Bytes32 newAccessRequestId() {
+		return derive(ACCESS_REQUEST_PREFIX, UUID.randomUUID().toString());
 	}
 
 	private static Bytes32 derive(String prefix, String uuid) {

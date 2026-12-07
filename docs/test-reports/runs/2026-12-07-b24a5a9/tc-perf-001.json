@@ -1,0 +1,61 @@
+{
+  "testCase" : "TC-PERF-001",
+  "environment" : {
+    "recordedAt" : "2026-12-07T19:29:13.232251100Z",
+    "os" : "Windows 11 10.0 amd64",
+    "cpu" : "AMD64 Family 23 Model 96 Stepping 1, AuthenticAMD",
+    "logicalProcessors" : 16,
+    "jvmMaxHeapMiB" : 3936,
+    "java" : "Eclipse Adoptium 21.0.13.1",
+    "gitCommit" : "b24a5a98c33bb6c2d99c419411932c25c23eb905",
+    "gitBranch" : "gateway_api",
+    "anvil" : "anvil/v1.9.0",
+    "chainId" : 31337,
+    "chainBlockAtStart" : 3,
+    "kubo" : "0.43.1",
+    "acceptanceManifestSha256" : "d43fbf677d64215fd5f12159ab0a6ba71482c9d90ed72471ac8c0ad9ba6b0e46",
+    "storageNegativeManifestSha256" : "960e3b56ac7bb9ad8b201d091a8e5c16f97e65f0af1746206ef41f53a105f41a"
+  },
+  "policy" : {
+    "client" : "java.net.http.HttpClient over loopback, System.nanoTime",
+    "gatewayReceiptPoll" : "250ms (shipped default, not tuned)",
+    "concurrency" : 1,
+    "chainMining" : "Anvil automine",
+    "excluded" : "import, registration, grant",
+    "warmUp" : "one request per template before the sample, excluded"
+  },
+  "warmUp" : [ {
+    "status" : 200,
+    "template" : "T1",
+    "ms" : 708.6024
+  }, {
+    "status" : 200,
+    "template" : "T2",
+    "ms" : 369.3694
+  }, {
+    "status" : 200,
+    "template" : "T3",
+    "ms" : 392.7163
+  }, {
+    "status" : 200,
+    "template" : "T4",
+    "ms" : 383.4046
+  }, {
+    "status" : 200,
+    "template" : "T5",
+    "ms" : 385.6107
+  } ],
+  "requests" : 100,
+  "complete" : 100,
+  "receiptsAnchored" : 100,
+  "resultsStablePerTemplate" : true,
+  "fixtureMatches" : 60,
+  "fixtureNotComparable" : 40,
+  "minMs" : 104.824,
+  "medianMs" : 254.0725,
+  "meanMs" : 288.373602,
+  "p95Rank" : 95,
+  "p95Ms" : 439.0751,
+  "maxMs" : 494.8763,
+  "thresholdMs" : 3000
+}

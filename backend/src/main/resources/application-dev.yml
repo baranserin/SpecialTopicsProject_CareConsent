@@ -4,11 +4,25 @@ spring:
     # Persistent local database (git-ignored). Holds the protected storage manifest in later phases.
     url: ${CC_DB_URL:jdbc:h2:file:./data/careconsent;AUTO_SERVER=FALSE}
 
+springdoc:
+  api-docs:
+    enabled: true
+
 careconsent:
   keys:
     # Development default; a random KEK is generated here on first use (dev profile only).
     kek-path: ${CC_KEK_PATH:./data/dev.kek}
     generate-if-missing: true
+  auth:
+    # Synthetic Anvil accounts (docs/contract-interface.md §6). Public development keys only.
+    roles:
+      "[0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC]": patient     # Anvil #2
+      "[0x90F79bf6EB2c4f870365E785982E1f101E93b906]": clinician   # Anvil #3
+      "[0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65]": researcher  # Anvil #4
+  records:
+    # The synthetic patient wallet speaks for fixture patient P01 (frontend MOCK_PATIENT, query fixtures).
+    patient-bindings:
+      "[0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC]": P01         # Anvil #2
 
 logging:
   level:
