@@ -218,6 +218,21 @@ function LiveOverview() {
     };
   }, [live, grantsVersion]);
 
+  // Live gateway mode: the patient's receipts (GET /api/receipts), hashed in the browser for the check.
+  // Without the gateway they stay empty, so nothing is marked Verified.
+  const [gatewayReceipts, setGatewayReceipts] = useState<Map<string, AccessReceipt>>(() => new Map());
+  useEffect(() => {
+    if (!live || USE_MOCK) return;
+    let current = true;
+    loadReceipts().then(
+      (list) => current && setGatewayReceipts(new Map(list.map((r) => [r.releaseId.toLowerCase(), r]))),
+      () => current && setGatewayReceipts(new Map()),
+    );
+    return () => {
+      current = false;
+    };
+  }, [live, grantsVersion]);
+
   const refresh = useCallback(
     async (quiet = false) => {
       if (!live) return;
@@ -259,8 +274,8 @@ function LiveOverview() {
     recipient: r.grantee,
     purpose: r.purpose,
     time: r.recordedAt,
-    // Receipt details come from the gateway, which does not offer them yet: without them nothing is "Verified".
-    check: verifyRelease(r.receiptCommitment, undefined),
+    // The encrypted receipt comes from the gateway; without it nothing is "Verified".
+    check: verifyRelease(r.receiptCommitment, gatewayReceipts.get(r.releaseId.toLowerCase())),
     demo: false,
   }));
 
