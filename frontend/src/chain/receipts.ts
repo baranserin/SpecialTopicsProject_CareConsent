@@ -10,7 +10,7 @@
  * The decrypted details and the delivery status are not part of the hash and do not change the result.
  * A receipt describes an authorised release attempt; it never proves that a person read the data.
  */
-import { decodeBase64, sha256 } from "ethers";
+import { decodeBase64, encodeBase64, sha256 } from "ethers";
 import type { AccessReceipt, Bytes32 } from "../types/models";
 
 /** Standard base64 (RFC 4648) with padding. Node's decoder accepts almost anything, so check first. */
@@ -18,12 +18,16 @@ const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$
 
 /**
  * SHA-256 over the exact encrypted receipt bytes. Returns null (never throws) when the value is not
- * non-empty, padded standard base64; the caller treats that as an altered receipt.
+ * non-empty, padded, canonical standard base64; the caller treats that as an altered receipt.
+ * Canonical: the text is the one encoding of its bytes (unused trailing bits are zero), so two
+ * different texts can never stand for the same receipt.
  */
 export function encryptedReceiptDigest(base64: string): Bytes32 | null {
   if (typeof base64 !== "string" || base64.length === 0 || !BASE64.test(base64)) return null;
   try {
-    return sha256(decodeBase64(base64)) as Bytes32;
+    const bytes = decodeBase64(base64);
+    if (encodeBase64(bytes) !== base64) return null;
+    return sha256(bytes) as Bytes32;
   } catch {
     return null;
   }
