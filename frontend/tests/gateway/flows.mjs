@@ -15,9 +15,23 @@
  *   npm run test:flows
  */
 import {
-  APP_URL, CLINICIAN, CLINICIAN2, PATIENT, api, apiGrant, apiSignIn, check, consentCall, events, importAndRegister, lc,
+  APP_URL, CLINICIAN, CLINICIAN2, PATIENT, RESEARCHER, SETTLEMENT, api, apiGrant, apiSignIn, check, consentCall, events, importAndRegister, lc,
   openBrowser, preflight, revoke, rpc, scopeOf, sleep, startApp, summary,
 } from "./lib.mjs";
+import { Interface } from "ethers";
+
+const settlementAbi = new Interface([
+  "function creditBalances(address) view returns (uint256)",
+  "function getRequestStatus(bytes32) view returns (uint8)",
+  "event ResearchRequestFunded(bytes32 indexed requestId, address indexed researcher, address indexed patient, bytes32 scopeCommitment, uint256 fee, uint64 expiresAt, uint64 fundedAt)",
+  "event ResearchSettled(bytes32 indexed releaseId, bytes32 indexed requestId, bytes32 indexed grantId, address patient, address researcher, uint256 fee, address gateway, uint64 settledAt)",
+]);
+const settlementCall = async (fn, args) =>
+  settlementAbi.decodeFunctionResult(fn, await rpc("eth_call", [{ to: SETTLEMENT, data: settlementAbi.encodeFunctionData(fn, args) }, "latest"]))[0];
+async function settlementEvents(name) {
+  const logs = await rpc("eth_getLogs", [{ address: SETTLEMENT, fromBlock: "0x0", toBlock: "latest", topics: [settlementAbi.getEvent(name).topicHash] }]);
+  return logs.map((l) => settlementAbi.parseLog(l).args.toObject());
+}
 
 const SHOTS = process.env.FLOW_SHOTS;
 
@@ -319,6 +333,128 @@ async function main() {
     await b.shot(SHOTS, "s5-sent-requests-390");
     await b.viewport(1300);
     check("the request list fits at 390 px", narrow === false);
+
+    // ============================================================ research: terms, approval, export, settlement (S9, S10, TC-RES)
+    const STUDY = "Synthetic antibiotic exposure study (flows)";
+    const resVersions = [ms04.id, ms05.id];
+    const fundedBefore = (await settlementEvents("ResearchRequestFunded")).length;
+    check("the researcher signs in", await b.signInAs(RESEARCHER));
+    await b.nav("New request");
+    await b.waitFor("!!document.querySelector('#rq-patient-input')", 20000);
+    await b.type("#rq-patient-input", PATIENT);
+    await b.waitFor(`!!document.querySelector('.pick-list input[value="${resVersions[0]}"]')`, 30000);
+    for (const v of resVersions) await b.ev(`document.querySelector('.pick-list input[value="${v}"]')?.click()`);
+    await b.type("#rq-purpose", STUDY);
+    for (const f of ["medicationCodeableConcept", "effectivePeriod"]) await b.ev(`document.querySelector('.pick-list input[value="${f}"]')?.click()`);
+    await sleep(200);
+    const axeNew = await b.axe();
+    check("a11y: New research request with the terms fields has no axe WCAG 2.1 A/AA violations", axeNew.length === 0, axeNew.slice(0, 3).join("; "));
+    b.stub((path, m) => path.endsWith("/terms") && m === "POST", { status: 503, body: { code: "UNAVAILABLE" } });
+    await b.click("button.btn", "Fund in MetaMask");
+    const termsFailed = await b.waitFor("!!document.querySelector('[data-terms=failed]')", 40000);
+    const funded = (await settlementEvents("ResearchRequestFunded")).filter((e) => lc(e.researcher) === lc(RESEARCHER));
+    const reqId = funded.at(-1)?.requestId;
+    check("K3: when the terms cannot be sent after funding, the page says the request stays funded and offers 'Send terms again'",
+      termsFailed && /stays funded/.test(await b.text("[data-terms=failed]")) && funded.length === fundedBefore + 1, `${funded.length}`);
+    b.unstub();
+    const sends = () => b.requests.filter((r) => r.path.endsWith("/terms")).length;
+    const sendsBefore = sends();
+    const txBefore = (await b.ev("window.__wallet.log.filter(m => m === 'eth_sendTransaction').length"));
+    await b.click("[data-terms=failed] .btn", "Send terms again");
+    const termsSent = await b.waitFor("!!document.querySelector('[data-terms=sent]')", 20000);
+    const txAfter = (await b.ev("window.__wallet.log.filter(m => m === 'eth_sendTransaction').length"));
+    const rs = await api("/api/access-requests", { token: await apiSignIn(RESEARCHER) });
+    const item = (rs.body ?? []).find((r) => lc(r.requestId) === lc(reqId));
+    check("K3: the retry sends the terms without funding again; the gateway holds exactly the purpose, fields and versions",
+      termsSent && txAfter === txBefore && sends() === sendsBefore + 1 && (await settlementEvents("ResearchRequestFunded")).length === fundedBefore + 1 &&
+      item?.studyPurpose === STUDY && JSON.stringify([...item.fields].sort()) === JSON.stringify(["effectivePeriod", "medicationCodeableConcept"]) &&
+      item.versionIds.length === 2 && lc(item.scopeCommitment) === lc(scopeOf(PATIENT, resVersions)), JSON.stringify({ txBefore, txAfter, status: item?.status }));
+    await b.shot(SHOTS, "r-terms-sent");
+
+    // The patient sees the terms and approves research separately.
+    check("the patient signs in again", await b.signInAs(PATIENT));
+    await b.nav("Requests");
+    await b.waitFor(`[...document.querySelectorAll('[data-terms=study-purpose]')].some(d => d.textContent.includes(${JSON.stringify(STUDY)}))`, 30000);
+    const resItem = `[...document.querySelectorAll('.item-research')].find(li => li.innerText.includes(${JSON.stringify(STUDY)}))`;
+    // Readable names come from the patient's own records, loaded next to the requests.
+    await b.waitFor(`(${resItem}?.innerText || '').includes(${JSON.stringify(ms05.title)})`, 15000);
+    const resText = await b.ev(`${resItem}?.innerText || ''`);
+    check("the patient sees the study purpose, the fields and the requested versions by their own record names",
+      resText.includes(ms04.title) && resText.includes(ms05.title) && /Medication \(code\)/.test(resText) && /Period of use/.test(resText), resText.slice(0, 200));
+    const scopeCallsBefore = b.requests.filter((r) => r.path === "/api/scopes").length;
+    await b.ev(`[...${resItem}.querySelectorAll('button')].find(x => x.textContent.includes('Review and approve research'))?.click()`);
+    await b.waitFor("!!document.querySelector('.modal [data-approve=open]')");
+    const axeApprove = await b.axe();
+    check("a11y: the research approval dialog has no axe WCAG 2.1 A/AA violations", axeApprove.length === 0, axeApprove.slice(0, 3).join("; "));
+    await b.click(".wizard-actions .btn", "Approve in MetaMask");
+    const approved = await b.waitFor("!!document.querySelector('.modal [data-approve=done]')", 30000);
+    const rGrants = (await events("GrantCreated")).filter((g) => lc(g.grantee) === lc(RESEARCHER));
+    const rg = rGrants.at(-1) ? await consentCall("getGrant", [rGrants.at(-1).grantId]) : null;
+    const rgId = rGrants.at(-1)?.grantId;
+    check("S9: the research approval is a separate Research grant (purpose 2) to the researcher over exactly the funded commitment, ending with the request; no /api/scopes call",
+      approved && rg && Number(rg.purpose) === 2 && lc(rg.grantee) === lc(RESEARCHER) && lc(rg.scopeCommitment) === lc(funded.at(-1).scopeCommitment) &&
+      Number(rg.expiresAt) <= Number(funded.at(-1).expiresAt) && b.requests.filter((r) => r.path === "/api/scopes").length === scopeCallsBefore);
+    await b.shot(SHOTS, "r-approved");
+    await b.click(".wizard-actions .btn", "Done");
+    const approvedMark = await b.waitFor(`document.querySelector('li.item-research[data-request-id="${lc(reqId)}"]')?.dataset.approved === 'yes'`, 20000);
+    const approveButtons = await b.ev(`[...document.querySelectorAll('li.item-research[data-request-id="${lc(reqId)}"] button')].filter(x => x.textContent.includes('approve research')).length`);
+    check("after approving, the request reads 'Approved, waiting for the export' and offers no second approval (no duplicate grant)",
+      approvedMark && approveButtons === 0 && /Approved, waiting for the export/.test(await b.text(`li.item-research[data-request-id="${lc(reqId)}"]`)));
+
+    // Treatment and research never substitute for each other.
+    const rTok = await apiSignIn(RESEARCHER);
+    const tGrant = await apiGrant(p1, PATIENT, RESEARCHER, resVersions, { purpose: 1 });
+    const wrongPurpose = await api("/api/research/exports", { method: "POST", body: { requestId: reqId, grantId: tGrant }, token: rTok });
+    const researchAsQuery = await api("/api/queries/T5", { method: "POST", body: { grantId: rgId, patient: PATIENT }, token: cq });
+    check("S9: a Treatment grant over the same versions cannot be used for the export (403), and the Research grant cannot answer a clinical query (403)",
+      wrongPurpose.status === 403 && researchAsQuery.status === 403, `${wrongPurpose.status}/${researchAsQuery.status}`);
+
+    // The researcher exports once from the interface; the patient is paid once.
+    const patientBefore = BigInt(await settlementCall("creditBalances", [PATIENT]));
+    check("the researcher signs in again", await b.signInAs(RESEARCHER));
+    await b.nav("Research requests");
+    await b.waitFor(`document.querySelector('tr[data-request-id="${lc(reqId)}"]')?.dataset.stage === 'ready-to-export'`, 30000);
+    await b.ev(`[...document.querySelectorAll('tr[data-request-id="${lc(reqId)}"] button')].find(x => x.textContent.trim() === 'Export')?.click()`);
+    const exported = await b.waitFor("document.querySelector('section[data-release-id]')?.dataset.anchor === 'match'", 40000);
+    const relId = await b.ev("document.querySelector('section[data-release-id]')?.dataset.releaseId");
+    const exportText = await b.text(".export-table");
+    const rows = await b.ev("document.querySelectorAll('.export-table tbody tr').length");
+    check("S9: the export runs from the interface; two records with only the approved fields are shown and the release is anchored with the same commitment",
+      exported && rows === 2 && /J01/.test(exportText) && !records.some((r) => exportText.includes(r.title)) && !/Patient\/|subject|identifier/i.test(exportText) && !exportText.includes(PATIENT),
+      JSON.stringify({ rows, text: exportText.slice(0, 200) }));
+    let settled = false;
+    for (let i = 0; i < 20 && !settled; i++) {
+      if ((await b.ev("document.querySelector('section[data-release-id]')?.dataset.settlement")) === "settled") { settled = true; break; }
+      await b.click("section[data-release-id] .btn", "Check payment");
+      await sleep(1000);
+    }
+    const settledEvents = (await settlementEvents("ResearchSettled")).filter((e) => lc(e.requestId) === lc(reqId));
+    const patientAfter = BigInt(await settlementCall("creditBalances", [PATIENT]));
+    check("S10: the settlement shows 'Paid to the patient'; the chain holds one ResearchSettled for this request and release and the patient gained the fee once",
+      settled && settledEvents.length === 1 && lc(settledEvents[0].releaseId) === lc(relId) && patientAfter - patientBefore === 50n && Number(await settlementCall("getRequestStatus", [reqId])) === 3 /* Settled */,
+      JSON.stringify({ settled, n: settledEvents.length, gain: String(patientAfter - patientBefore) }));
+    await b.shot(SHOTS, "r-exported-settled");
+
+    // No second export, no second payment.
+    const again = await api("/api/research/exports", { method: "POST", body: { requestId: reqId, grantId: rgId }, token: rTok });
+    const retry = await api(`/api/research/exports/${relId}/settlement`, { method: "POST", token: rTok });
+    const settledAfter = (await settlementEvents("ResearchSettled")).filter((e) => lc(e.requestId) === lc(reqId)).length;
+    check("R10/TC-ERR-002: a second export is refused (403); the settlement retry reports settled and pays nothing more",
+      again.status === 403 && retry.status === 200 && retry.body?.settlement === "settled" && settledAfter === 1 && BigInt(await settlementCall("creditBalances", [PATIENT])) === patientAfter,
+      `${again.status}/${retry.status}/${retry.body?.settlement}/${settledAfter}`);
+    await b.nav("New request");
+    await b.nav("Research requests");
+    await b.waitFor(`!!document.querySelector('li[data-release-id="${lc(relId)}"][data-paid=yes]')`, 30000);
+    const stageNow = await b.ev(`document.querySelector('tr[data-request-id="${lc(reqId)}"]')?.dataset.stage`);
+    const exportButtons = await b.ev(`[...document.querySelectorAll('tr[data-request-id="${lc(reqId)}"] button')].filter(x => x.textContent.trim() === 'Export').length`);
+    check("after a reload the request is closed with no Export button, and the chain list shows the release as paid", stageNow === "closed" && exportButtons === 0, `${stageNow}`);
+    const axeRes = await b.axe();
+    check("a11y: Research requests with exports has no axe WCAG 2.1 A/AA violations", axeRes.length === 0, axeRes.slice(0, 3).join("; "));
+    const overflow = [];
+    for (const w of [390, 768, 1024]) overflow.push(await b.viewport(w));
+    await b.shot(SHOTS, "r-requests-1024");
+    await b.viewport(1300);
+    check("Research requests fits at 390, 768 and 1024 px", overflow.every((o) => o === false), JSON.stringify(overflow));
   } finally {
     b.close();
     app.kill();

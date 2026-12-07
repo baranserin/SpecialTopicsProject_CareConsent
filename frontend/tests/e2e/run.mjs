@@ -811,7 +811,9 @@ async function main() {
     await click(".page-head-actions .btn", "Refresh"); await sleep(1500);
     const setRow = `.rr-table tbody tr:has([title="${hex(0xf801)}"])`;
     check("a gateway-attested settlement shows as Settled and counts as paid to the patient", /Settled/.test(await text(setRow)) && (await stat("Paid to patients")) === paid0 + 30, `paid ${paid0} -> ${await stat("Paid to patients")}`);
-    check("a settled request does not show an export; it says the export needs the gateway", /Export needs the gateway/.test(await text(setRow)) && /not connected/.test(await text("section[aria-labelledby=exp-heading]")));
+    check("a settled request does not show an export; it says the export needs the gateway, and the chain release is listed as paid without any exported records",
+      /Export needs the gateway/.test(await text(setRow)) && /no gateway, so no export can be run/.test(await text("section[aria-labelledby=exp-heading]")) &&
+      (await ev(`document.querySelector('li[data-release-id="${hex(0xe801)}"]')?.dataset.paid`)) === "yes" && (await ev("document.querySelectorAll('.export-table').length")) === 0);
     check("the balance card agrees with the chain balance", (await stat("Available balance")) === Number(credits()), `${await stat("Available balance")} vs ${credits()}`);
     problems = await a11y();
     check("a11y: 'Research requests' passes the structural audit", problems.length === 0, problems.slice(0, 3).join("; "));

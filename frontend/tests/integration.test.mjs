@@ -42,6 +42,7 @@ const ENTRIES = {
   scopes: "src/api/scopes.ts",
   queries: "src/api/clinicalQueries.ts",
   requests: "src/api/requests.ts",
+  research: "src/api/research.ts",
 };
 before(async () => {
   dir = mkdtempSync(join(tmpdir(), "careconsent-integration-logic-"));
@@ -258,4 +259,105 @@ test("send, refuse and link call the documented endpoints with only the document
   assert.equal(calls[0].url, `${GW}/api/access-requests/${h(0xa0)}/grant`);
   assert.deepEqual(calls[0].body, { grantId: h(0x6a) });
   assert.equal(linked.status, "active");
+});
+
+// ---------------------------------------------------------------------------
+// Research terms, export and settlement (S9, S10, K3, K4, TC-RES, TC-ERR-002/003)
+// ---------------------------------------------------------------------------
+
+const exportBody = (over = {}) => ({
+  code: "OK", releaseId: h(0xe1), requestId: h(0xb0), grantId: h(0x6b), studyPurpose: "Synthetic antibiotic exposure study",
+  fields: ["effectivePeriod", "medicationCodeableConcept"],
+  records: [{ version: h(1), resourceType: "MedicationStatement", medicationCodeableConcept: { coding: [{ code: "J01XE01" }] }, effectivePeriod: { start: "2026-03-02", end: "2026-03-09" } }],
+  provenance: {}, receipt: { receiptCommitment: h(0xe2), anchorBlock: 42, transactionHash: h(0xe3) }, settlement: "pending", notice: "…", ...over,
+});
+
+test("terms are sent once to the documented endpoint with the purpose trimmed, the fields and the funded versions", async () => {
+  M.gw.setGatewayToken("tok-r");
+  calls = [];
+  reply = () => ({ status: 200, body: researchItem() });
+  await M.research.sendTerms(h(0xb0), "  Synthetic antibiotic exposure study ", ["effectivePeriod"], [h(1)]);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, `${GW}/api/research-requests/${h(0xb0)}/terms`);
+  assert.deepEqual(calls[0].body, { studyPurpose: "Synthetic antibiotic exposure study", fields: ["effectivePeriod"], versionIds: [h(1)] });
+});
+
+test("the study purpose follows the gateway rule (8–500 characters of plain text)", () => {
+  assert.ok(M.research.checkStudyPurpose("short"));
+  assert.equal(M.research.checkStudyPurpose("A real study purpose"), null);
+  assert.ok(M.research.checkStudyPurpose("x".repeat(501)));
+  assert.ok(M.research.checkStudyPurpose("bad control char"));
+});
+
+test("the field list offered equals the gateway's research allowlist and holds no direct identifier", () => {
+  const ids = M.research.RESEARCH_FIELDS.map((f) => f.id).sort();
+  assert.deepEqual(ids, ["abatementDateTime", "category", "clinicalStatus", "code", "criticality", "effectiveDateTime", "effectivePeriod", "interpretation", "medicationCodeableConcept", "onsetDateTime", "status", "valueQuantity", "verificationStatus"]);
+  for (const bad of ["subject", "identifier", "name", "note", "patient"]) assert.ok(!ids.includes(bad));
+});
+
+test("a failed terms send always says the request stays funded; each failure class has its own text", () => {
+  const msgs = [new M.gw.GatewayAuthError("x"), new M.gw.AccessDeniedError("x"), new M.gw.ValidationError("x"), new M.gw.ServiceUnavailableError("x")].map(M.research.termsErrorMessage);
+  assert.equal(new Set(msgs).size, 4);
+  for (const m of msgs.slice(0, 1).concat(msgs.slice(2))) assert.match(m, /stays funded/);
+});
+
+test("the export sends only requestId and grantId and is read strictly", async () => {
+  M.gw.setGatewayToken("tok-r");
+  calls = [];
+  reply = () => ({ status: 200, body: exportBody() });
+  const r = await M.research.runExport(h(0xb0), h(0x6b));
+  assert.equal(calls[0].url, `${GW}/api/research/exports`);
+  assert.deepEqual(calls[0].body, { requestId: h(0xb0), grantId: h(0x6b) });
+  assert.equal(r.records.length, 1);
+  assert.equal(r.settlement, "pending");
+});
+
+test("an export holding a field outside the approved list, another request or an unknown settlement is refused, never shown", () => {
+  const bad = [
+    exportBody({ records: [{ version: h(1), resourceType: "MedicationStatement", subject: { reference: "Patient/p01" } }] }),
+    exportBody({ records: [{ version: h(1), identifier: [{ value: "MRN" }] }] }),
+    exportBody({ requestId: h(0xb1) }), exportBody({ grantId: h(0x6c) }), exportBody({ code: "NO_MATCH" }),
+    exportBody({ settlement: "paid" }), exportBody({ receipt: {} }), exportBody({ releaseId: "0x12" }),
+  ];
+  for (const b of bad) assert.throws(() => M.research.parseExport(b, h(0xb0), h(0x6b)), M.gw.ServiceUnavailableError);
+});
+
+test("export failures are classified: 403 denied (incl. a second export), 409 integrity, 422 invalid, 401 signed out, 503 unavailable", () => {
+  const c = M.research.classifyExportFailure;
+  assert.equal(c(new M.gw.AccessDeniedError("x")), "denied");
+  assert.equal(c(new M.gw.IntegrityError("x")), "integrity");
+  assert.equal(c(new M.gw.ValidationError("x")), "invalid");
+  assert.equal(c(new M.gw.GatewayAuthError("x")), "signed-out");
+  assert.equal(c(new M.gw.ServiceUnavailableError("x")), "unavailable");
+});
+
+test("the settlement retry posts to the release and accepts only the documented states", async () => {
+  M.gw.setGatewayToken("tok-r");
+  for (const settlement of ["pending", "settled", "withheld", "failed", "uncertain"]) {
+    calls = [];
+    reply = () => ({ status: 200, body: { releaseId: h(0xe1), requestId: h(0xb0), deliveryStatus: "released", settlement, transactionHash: null } });
+    assert.equal((await M.research.checkSettlement(h(0xe1))).settlement, settlement);
+    assert.equal(calls[0].url, `${GW}/api/research/exports/${h(0xe1)}/settlement`);
+    assert.equal(calls[0].method, "POST");
+  }
+  reply = () => ({ status: 200, body: { releaseId: h(0xe1), settlement: "done" } });
+  await assert.rejects(M.research.checkSettlement(h(0xe1)), M.gw.ServiceUnavailableError);
+});
+
+test("the researcher's stage follows chain and gateway facts: terms, then approval, then one export", () => {
+  const st = (o) => M.research.researchStage({ funded: true, hasTerms: false, activeResearchGrant: false, exportRelease: false, ...o });
+  assert.equal(st({}), "needs-terms");
+  assert.equal(st({ activeResearchGrant: true }), "needs-terms", "a grant without terms cannot be exported");
+  assert.equal(st({ hasTerms: true }), "awaiting-approval");
+  assert.equal(st({ hasTerms: true, activeResearchGrant: true }), "ready-to-export");
+  assert.equal(st({ hasTerms: true, activeResearchGrant: true, exportRelease: true }), "exported", "no second export button");
+  assert.equal(st({ funded: false, hasTerms: true, activeResearchGrant: true }), "closed");
+});
+
+test("exported values are rendered readably", () => {
+  const r = M.research.renderExportValue;
+  assert.equal(r({ coding: [{ code: "J01XE01" }] }), "J01XE01");
+  assert.equal(r({ start: "2026-03-02", end: "2026-03-09" }), "2026-03-02 – 2026-03-09");
+  assert.equal(r({ value: 7.1, unit: "%" }), "7.1 %");
+  assert.equal(r("completed"), "completed");
 });
