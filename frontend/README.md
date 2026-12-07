@@ -30,9 +30,10 @@ Patient pages (all of them work in the synthetic demo; the chain-backed parts ne
   reproduces the on-chain scope commitment. Nothing is written to browser storage; sign-out,
   account or network change and reload forget it, and titles left by older builds are removed
 - **Activity**: real `ReleaseRecorded` events for the patient's grants. A release is marked
-  **Verified** only when the receipt details hash to the commitment on chain; otherwise
-  **Not verified** or **Verification failed**. Without a gateway, receipt details are unavailable
-  and nothing is marked verified. Synthetic receipts are labelled "Demo data"
+  **Verified** only when the SHA-256 of the gateway's encrypted receipt bytes equals the commitment
+  on chain (IR-03; the browser never decrypts them); otherwise **Not verified** or **Verification
+  failed**. Without a gateway there are no receipt bytes and nothing is marked verified. Synthetic
+  receipts are labelled "Demo data"
 - MetaMask connection, Anvil network check/switch, address and role badge, disconnect, wallet-
   challenge sign-in (browser-side mock verification until the gateway exists)
 - Network & contracts check: chain reachable, chain time, contracts deployed, balances
@@ -313,7 +314,7 @@ gateway exists, these parts run on **clearly labelled synthetic data** or stay d
 | Gateway (E2, backend owner) | Wallet-challenge issue and verify endpoints | **Connected** (live mode). In the synthetic setup sign-in is checked in the browser only and labelled so |
 | Gateway (E2) | Health record API (records, versions, summaries), import, correction, registration check | **Connected** (live mode). Synthetic records in the synthetic setup |
 | Gateway (E2) | Treatment access-request API | Synthetic requests, labelled "Demo data". Refusing a request is not sent anywhere |
-| Gateway (E2) | Release receipt API (versions, outcome, time) | Not connected. Real `ReleaseRecorded` events are read from the chain; without receipt details they show **Not verified**. Synthetic receipts are labelled "Demo data" and are never shown as verified |
+| Gateway (E2) | Release receipt API `GET /api/receipts` (encrypted receipt bytes, details, delivery status) | Read in live mode; the browser hashes the encrypted bytes and compares with `ReleaseRecorded` (IR-03, [docs/requirements-status.md](docs/requirements-status.md#receipt-verification-ir-03)). Not yet run against the real gateway. Synthetic receipts are labelled "Demo data" and are never shown as verified |
 | Gateway (E2) | Research request details (requested versions and fields) | Not available. Research requests are read from the chain (commitment only). **Approving a research request is disabled**, because the patient must see what they approve. Refusing works on chain. Fees paid to the patient (balance and `ResearchSettled` history) are shown on Requests → Research payments |
 | Contracts (E3/E6) | `ConsentManager`, `RecordRegistry`, `ResearchSettlement`, ABIs | Used as they are, from `contracts/abi/`. No contract or ABI is modified here |
 | Gateway (E2) | Clinician request API (create, pending, refused) | Not connected. "Requests you sent" says so; **Send request is disabled** |
@@ -339,7 +340,7 @@ npm run test:chain    # 14 checks: the manual chain survives save, restart and c
 
 **Logic tests** (`tests/logic.test.mjs`) bundle the real TypeScript sources with esbuild and run them
 with Node's test runner. They cover the receipt verification rule (verified only when the chain
-commitment equals the receipt digest), the scope commitment, the grant status rule and the browser
+commitment equals the SHA-256 of the encrypted receipt bytes), the scope commitment, the grant status rule and the browser
 copy of a grant's version list (shown only if it reproduces the on-chain commitment), role-based
 routing, grouping permissions by status with chain-time expiry, the T1 to T5 evaluation window, and
 why a sent transaction is not confirmed (nonce gap, replaced, slow, unreachable, timeout), and the
@@ -432,7 +433,7 @@ src/
     grantView.ts           pure helpers: group by status, ending soon, time left (chain time)
     grantMemory.ts         in-memory version ids of grants shared this session (no titles, no storage)
     releases.ts            ReleaseRecorded events for the patient's grants or to a grantee
-    receipts.ts            receipt digest and verification rule (verified / unverified / failed)
+    receipts.ts            encrypted-receipt digest and verification rule (verified / unverified / failed)
     research.ts            research requests (by patient or researcher), fund, refund, refuse, credits,
                            versions registered by a patient, research fees paid to a patient (ResearchSettled)
     researchView.ts        pure helpers: test-credit ledger, refund rule, fee and patient validation, patient payment summary

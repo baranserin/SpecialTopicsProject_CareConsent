@@ -10,7 +10,10 @@ checked against `origin/main` `7cd565e` (no conflicts).
 module · ⛔ cannot start before another module provides an endpoint or contract function ·
 — not a frontend requirement (shown for completeness). There is no ❌ row: no frontend-only work is left.
 
-Evidence: **L** = `npm run test:logic` (76), **E** = `npm run test:e2e` (273, synthetic setup on
+Update **2026-12-07**, branch `fix/frontend-receipt-commitment` from `origin/main` `d29d2c7`: receipt
+verification follows the contract rule (IR-03), see [Receipt verification](#receipt-verification-ir-03).
+
+Evidence: **L** = `npm run test:logic` (91 since IR-03; 76 before), **E** = `npm run test:e2e` (273, synthetic setup on
 Anvil 8546), **G** = `npm run test:gateway` (62, real gateway + IPFS + Anvil 8549).
 
 ## Functional requirements
@@ -37,7 +40,7 @@ Anvil 8546), **G** = `npm run test:gateway` (62, real gateway + IPFS + Anvil 854
 | FR-18 | Antibiotic template rules | — | Semantic (fixtures QF01–QF10 exist) | ⛔ query API |
 | FR-19 | Four remaining templates | — | Semantic | ⛔ query API |
 | FR-20 | Recheck consent, confirmed receipt before release | — | Gateway | ⛔ |
-| FR-21 | Patient inspects receipts matching confirmed chain events | 🟡 | Activity lists real `ReleaseRecorded` events; "Verified" only when the recomputed commitment matches (L, E); says receipt details are not offered yet (G) | ⛔ receipts API + agreed commitment rule |
+| FR-21 | Patient inspects receipts matching confirmed chain events | 🟡 | Activity lists real `ReleaseRecorded` events and reads `GET /api/receipts`; "Verified" only when `sha256(encrypted receipt bytes)` equals the chain commitment (L, E). Not yet run against the real gateway (IR-03) | gateway receipts run (G) |
 | FR-22 | Research request: purpose, versions, fields, expiry, fee | 🟡 | Versions, expiry, fee, funding on chain ✅ (E). `fundResearchRequest` has no field for purpose or fields, so they must be stored by the gateway | ⛔ gateway research terms |
 | FR-23 | Separate research approval; no direct identifiers | 🟡 | Separate research section; refuse on chain ✅; approve disabled until the terms are readable | ⛔ gateway research terms/export |
 | FR-24 | Funded credits + trusted attestation before payment | 🟡 | Ledger, escrow, settled state from chain (E); `settleResearch` is called by the gateway | contracts ✅, gateway ⛔ |
@@ -82,7 +85,7 @@ Anvil 8546), **G** = `npm run test:gateway` (62, real gateway + IPFS + Anvil 854
 | S5 clinician sees request state | 🟡 Active/Expired/Revoked | Pending/Refused need the requests API |
 | S6 antibiotic query | 🟡 UI ready, disabled | query API |
 | S7 four templates | 🟡 UI ready, disabled | query API |
-| S8 receipts | 🟡 events + verification rule | receipts API + commitment rule |
+| S8 receipts | 🟡 events + verification rule on the encrypted bytes (IR-03) | a real-gateway run |
 | S9 research request | 🟡 funding/refusal | research terms |
 | S10 fee once | 🟡 researcher ledger + patient payments (balance, `ResearchSettled` history, paid-once check) from chain | gateway attestation and `settleResearch` call |
 | S11 correction | ✅ | — |
@@ -142,13 +145,47 @@ entry through the Proposal Workbench.
 
 The remaining 25 % are the four gateway feature groups in [gateway-requests.md](gateway-requests.md).
 
+## Receipt verification (IR-03)
+
+Recorded by Enes as IR-03 in `docs/final/integration-readiness-assessment.md`: the browser used to hash
+`JSON.stringify({versionIds, releasedAt, outcome})`, while `docs/contract-interface.md` §3.1 defines
+`receiptCommitment = sha256(exactEncryptedReleaseReceiptBytes)`. Every real receipt would have shown
+"Verification failed / chain-mismatch".
+
+Now (`src/chain/receipts.ts`): the browser decodes the gateway's `encryptedReceipt` (standard, padded
+base64), takes SHA-256 of those bytes and compares it with the `ReleaseRecorded.receiptCommitment` on
+chain (case-insensitive). It cannot decrypt the bytes and does not try; the check proves only that the
+receipt the gateway holds is the one anchored on chain. In order:
+
+1. bytes present but their hash differs from the receipt's own `receiptCommitment`, or not valid base64 → **failed / receipt-altered**
+2. no chain event → **unverified / no-chain-event**
+3. no receipt, or no `encryptedReceipt` → **unverified / no-details**
+4. hash differs from the chain commitment → **failed / chain-mismatch**
+5. otherwise → **verified**
+
+`GET /api/receipts` (patient session, Bearer token; only the signed-in patient's receipts; 404 → "not
+offered"): an array of `{ releaseId, grantId, gateway, grantee, purpose (1 Treatment, 2 Research),
+receiptCommitment, recordedAt, encryptedReceipt, details: { versionIds, releasedAt }, deliveryStatus }`.
+`details` (decrypted by the gateway, for reading) and `deliveryStatus` (`released`,
+`delivery-unconfirmed`, `not-sent`) are **not** hashed: the receipt is anchored before the response is
+sent, so a later delivery outcome never changes the result. The gateway on `origin/main` (`d29d2c7`)
+also sends `verification`, `settlement` and `notice`; the browser ignores its `verification` and checks
+for itself. `details`, `recordedAt` and `gateway` may be `null` there; they are then shown as missing.
+
+Tests: fixed vector `AQID` (bytes 01 02 03) →
+`0x039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81`; verified, chain-mismatch,
+receipt-altered, malformed base64, no-details, no-chain-event; same result for `released` and
+`delivery-unconfirmed`; the old JSON hash no longer verifies; the API mapping, null fields, malformed
+answers and 404 (L). **Not yet verified:** the page against a running gateway with a real anchored
+release (`npm run test:gateway` has no receipts step yet).
+
 ## Is every remaining item really blocked? (checked 2026-12-06)
 
 | Remaining item | Why the frontend cannot finish it alone |
 |---|---|
 | Clinician request, Pending/Refused (FR-10, FR-14, S3, S5) | `ConsentManager` has only `grantAccess`, `revokeGrant`, `recordRelease`: no request on chain. Requests must be stored by the gateway; no endpoint or shape exists |
 | Query results T1–T5 (FR-16–FR-19, FR-27, S6, S7) | Results come from decrypting records inside the gateway; the browser never holds the data or keys. No endpoint or response shape exists |
-| Receipt details and Verified (FR-21, NFR-13, S8) | The private receipt is written by the gateway. The demo script says the commitment covers encrypted receipt bytes; the frontend hashes a JSON form. The rule must be agreed before "Verified" can be trusted |
+| Receipt details and Verified (FR-21, NFR-13, S8) | Rule agreed (IR-03) and implemented: the browser hashes the exact encrypted receipt bytes. Still open: one run of the Activity page against the real gateway and chain (TC-AUD-001/002) |
 | Research purpose, fields, approval, export (FR-22, FR-23, S9) | `fundResearchRequest(requestId, patient, scopeCommitment, fee, expiresAt)` has no purpose or field list, so the terms must live in the gateway; the export is a gateway release |
 | Settlement (FR-24, FR-25, S10) | `settleResearch` is called by the allowlisted gateway with a release id; the frontend already shows the resulting state |
 | Fail-closed release (FR-20, FR-26, S12 release part) | Happens inside the gateway's release path |
