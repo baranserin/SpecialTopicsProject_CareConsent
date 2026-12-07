@@ -165,7 +165,7 @@ These assertions were inspected at the latest gateway revision. They support par
 
 ### 18.4 Independently reproduced portable Mode A
 
-The 7 December integration review ran the six commands documented in the demo runbook using Windows, Anaconda Python 3.14.6 and Git 2.56.1.windows.1 at the main revision in Section 18.1. The earlier Issue #8 transcripts retain their own dates and revisions. [Mode A commands](../demo-script.md#mode-a--reference-and-fixture-verification) · [Historical provenance](../evidence/issue-8/README.md)
+The table records a summary of the prior 7 December integration review, which ran the six commands documented in the demo runbook using Windows, Anaconda Python 3.14.6 and Git 2.56.1.windows.1 at the main revision in Section 18.1. A separate transcript for that execution is not currently published. The historical Issue #8 artifacts document earlier runs and retain their original execution dates and revisions. [Mode A commands](../demo-script.md#mode-a--reference-and-fixture-verification) · [Historical provenance](../evidence/issue-8/README.md)
 
 | Check | Exit | Observation |
 | --- | --- | --- |
@@ -264,9 +264,9 @@ CareConsent has established a reproducible synthetic evaluation corpus, merged s
 
 ### 25.1 Literature and standards
 
-1. Azaria, A., Ekblaw, A., Vieira, T., and Lippman, A. (2016). *MedRec: Using Blockchain for Medical Data Access and Permission Management*. 2nd International Conference on Open and Big Data, 25–30. [DOI 10.1109/OBD.2016.11][medrec]
+1. Azaria, A., Ekblaw, A., Vieira, T., and Lippman, A. (2016). *MedRec: Using Blockchain for Medical Data Access and Permission Management*. 2nd International Conference on Open and Big Data, 25–30. [DOI 10.1109/OBD.2016.11][medrec] · [Conference paper PDF](https://sites.pitt.edu/~babay/courses/cs3551/papers/MedRec.pdf)
 2. Zhang, P., White, J., Schmidt, D. C., Lenz, G., and Rosenbloom, S. T. (2018). *FHIRChain: Applying Blockchain to Securely and Scalably Share Clinical Data*. Computational and Structural Biotechnology Journal, 16, 267–278. [DOI 10.1016/j.csbj.2018.07.004][fhirchain]
-3. Albalwy, F., Brass, A., and Davies, A. (2021). *A Blockchain-Based Dynamic Consent Architecture to Support Clinical Genomic Data Sharing (ConsentChain): Proof-of-Concept Study*. JMIR Medical Informatics, 9(11), e27816. [DOI 10.2196/27816][consentchain]
+3. Albalwy, F., Brass, A., and Davies, A. (2021). *A Blockchain-Based Dynamic Consent Architecture to Support Clinical Genomic Data Sharing (ConsentChain): Proof-of-Concept Study*. JMIR Medical Informatics, 9(11), e27816. [DOI 10.2196/27816][consentchain] · [Publisher full text](https://medinform.jmir.org/2021/11/e27816)
 4. Phuyal, S., Bhandari, M., Bista, R., and Ferreira, J. C. (2026). *Blockchain-Based Dynamic and Revocable Consent for Secondary Health Data Use: Systematic Review*. JMIR Medical Informatics, 14, e88536. [DOI 10.2196/88536][review]
 5. ASTP/ONC (2025). *Individuals' Access and Use of Patient Portals and Smartphone Health Apps, 2024*. Data Brief No. 77. [Data brief][portal]
 6. HL7 International. *FHIR R4 (4.0.1)*. [RDF representation][fhir] · [Security](https://hl7.org/fhir/R4/security.html) · [Consent resource](https://hl7.org/fhir/R4/consent.html)

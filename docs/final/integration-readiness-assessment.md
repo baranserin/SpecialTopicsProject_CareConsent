@@ -181,7 +181,7 @@ The new source is attributable to `7d0b623` and `377e70d` on the gateway branch.
 
 ### Independently reproduced Mode A on 7 December
 
-The prior integration review used Anaconda Python 3.14.6 and Git 2.56.1.windows.1 on Windows at reviewed main. The final execution of each documented check exited 0. [Exact Mode A commands](../demo-script.md#mode-a--reference-and-fixture-verification) · [7 December report](final-project-report-draft.md#184-independently-reproduced-portable-mode-a) · [Issue #8 evidence]
+The table records a summary of the prior 7 December integration review, which used Anaconda Python 3.14.6 and Git 2.56.1.windows.1 on Windows at reviewed main. The final execution of each documented check exited 0. A separate transcript for that execution is not currently published. The historical Issue #8 artifacts document earlier runs and retain their original execution dates and revisions. [Exact Mode A commands](../demo-script.md#mode-a--reference-and-fixture-verification) · [7 December report](final-project-report-draft.md#184-independently-reproduced-portable-mode-a) · [Issue #8 evidence]
 
 | Check | Exit | Observed |
 | --- | ---: | --- |

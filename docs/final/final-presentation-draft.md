@@ -46,7 +46,7 @@
 - ConsentChain (2021) · dynamic consent for genomic sharing
 - Phuyal et al. (2026) · limited evidence of withdrawal enforcement beyond the ledger
 
-**Speaker notes.** Phuyal et al. reviewed 55 studies and identified limited evidence of off-chain withdrawal enforcement. This motivates the final gateway check and the planned revocation and usability evidence. **Proposed speaker.** Enes. **Finalise.** Retain source attribution on the visual. [MedRec](https://ieeexplore.ieee.org/document/7573685) · [FHIRChain](https://pubmed.ncbi.nlm.nih.gov/30108685/) · [ConsentChain](https://medinform.jmir.org/2021/11/e27816) · [Systematic review](https://medinform.jmir.org/2026/1/e88536) · [Related work](../related-work.md)
+**Speaker notes.** Phuyal et al. reviewed 55 studies and identified limited evidence of off-chain withdrawal enforcement. This motivates the final gateway check and the planned revocation and usability evidence. **Proposed speaker.** Enes. **Finalise.** Retain source attribution on the visual. [MedRec](https://ieeexplore.ieee.org/document/7573685) · [MedRec conference paper PDF](https://sites.pitt.edu/~babay/courses/cs3551/papers/MedRec.pdf) · [FHIRChain](https://pubmed.ncbi.nlm.nih.gov/30108685/) · [ConsentChain publisher full text](https://medinform.jmir.org/2021/11/e27816) · [Systematic review](https://medinform.jmir.org/2026/1/e88536) · [Related work](../related-work.md)
 
 ## 05. Why Blockchain?
 
