@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { GATEWAY_GAP } from "../../api/records";
+import { USE_MOCK } from "../../api/records";
 import { useWorkspace } from "../../app/workspace";
 import { listGrantsReceived, type GrantRow } from "../../chain/grants";
 import { endingSoon, groupByStatus, timeLeft } from "../../chain/grantView";
 import { listReleasesTo } from "../../chain/releases";
 import { TX_CONFIRMED_EVENT } from "../../chain/transactions";
+import { SentRequests } from "../../components/SentRequests";
 import { SourceChip, StatCard } from "../../components/DataCards";
 import { formatEpoch, shortHex } from "../../components/format";
 import { PageHeader } from "../../components/PageHeader";
@@ -41,9 +42,11 @@ export function ClinicianAccessPage() {
   const { live, account, base } = useWorkspace();
   const [load, setLoad] = useState<LoadState>({ kind: "loading" });
   const [filter, setFilter] = useState<Filter>("all");
+  const [reloadKey, setReloadKey] = useState(0);
 
   const refresh = useCallback(async (me: Address) => {
     setLoad({ kind: "loading" });
+    setReloadKey((k) => k + 1);
     try {
       const [{ rows, chainTime }, releases] = await Promise.all([listGrantsReceived(me), listReleasesTo(me)]);
       const perGrant = new Map<string, number>();
@@ -72,7 +75,7 @@ export function ClinicianAccessPage() {
 
   const header = (
     <PageHeader
-      sources={["chain", "gateway"]}
+      sources={USE_MOCK ? ["chain", "gateway"] : ["chain", "gateway-live"]}
       title="Patient access"
       description="Permissions patients have given you, read from the chain. No health data is shown on this page."
       actions={
@@ -229,18 +232,7 @@ export function ClinicianAccessPage() {
         )}
       </section>
 
-      <section className="panel" aria-labelledby="req-heading">
-        <header className="panel-head">
-          <div className="row">
-            <h2 id="req-heading">Requests you sent</h2>
-            <SourceChip source="gateway" />
-          </div>
-        </header>
-        <p className="notice notice-info">
-          Pending and refused requests are kept by the gateway, {GATEWAY_GAP}, so none are listed. Once a
-          patient approves a request, the permission appears in the table above.
-        </p>
-      </section>
+      <SentRequests reloadKey={reloadKey} />
     </>
   );
 }
