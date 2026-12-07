@@ -154,7 +154,6 @@ abstract class LiveStackSupport {
 		registry.add("spring.datasource.url", () -> "jdbc:h2:mem:acceptance;DB_CLOSE_DELAY=-1");
 		registry.add("careconsent.keys.kek-path", () -> kekDir.resolve("acceptance.kek").toString());
 		registry.add("careconsent.keys.generate-if-missing", () -> "true");
-		registry.add("careconsent.chain.poll-interval", () -> "50ms");
 		for (Wallet w : PATIENTS) {
 			registry.add("careconsent.auth.roles[" + w.address().value() + "]", () -> "patient");
 		}

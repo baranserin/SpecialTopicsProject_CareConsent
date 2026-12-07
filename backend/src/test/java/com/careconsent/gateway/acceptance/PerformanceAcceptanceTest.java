@@ -138,7 +138,7 @@ class PerformanceAcceptanceTest extends LiveStackSupport {
 		result.put("environment", environment(chain));
 		result.put("policy", Map.of("concurrency", 1, "client", "java.net.http.HttpClient over loopback, System.nanoTime",
 				"warmUp", "one request per template before the sample, excluded", "excluded", "import, registration, grant",
-				"chainMining", "Anvil automine", "gatewayReceiptPoll", "50ms"));
+				"chainMining", "Anvil automine", "gatewayReceiptPoll", "250ms (shipped default, not tuned)"));
 		result.put("warmUp", warmUp);
 		result.put("requests", rows.size());
 		result.put("complete", complete);

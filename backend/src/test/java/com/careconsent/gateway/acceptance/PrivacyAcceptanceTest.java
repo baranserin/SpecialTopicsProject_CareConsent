@@ -74,9 +74,15 @@ class PrivacyAcceptanceTest extends LiveStackSupport {
 
 	final Map<Exchange, Wallet> ownView = new LinkedHashMap<>();
 
+	/** The dev profile logs com.careconsent at DEBUG; the scan covers that level too. */
+	ch.qos.logback.classic.Level previousLevel;
+
 	@BeforeAll
 	void run() {
 		chain = new AnvilTestChain();
+		ch.qos.logback.classic.Logger app = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger("com.careconsent");
+		previousLevel = app.getLevel();
+		app.setLevel(ch.qos.logback.classic.Level.DEBUG);
 		logs = LogCapture.attach();
 		chain.fund(SEC_P01.address());
 		chain.fund(SEC_P02.address());
@@ -135,6 +141,7 @@ class PrivacyAcceptanceTest extends LiveStackSupport {
 
 	@AfterAll
 	void close() {
+		((ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger("com.careconsent")).setLevel(previousLevel);
 		if (logs != null) {
 			logs.detach();
 		}
@@ -328,6 +335,7 @@ class PrivacyAcceptanceTest extends LiveStackSupport {
 		controls.put("databaseCellsWithStudyPurpose", db.stream().filter(c -> c.contains("Synthetic antibiotic exposure study")).count());
 		controls.put("logLinesWithAnchoredRelease", logLines.stream().filter(l -> l.contains("anchored with")).count());
 		controls.put("logLinesScanned", logLines.size());
+		controls.put("debugLogLinesScanned", logLines.stream().filter(l -> l.startsWith("DEBUG")).count());
 		controls.put("chainItemsScanned", chainData.size());
 		controls.put("apiExchangesScanned", exchanges.size());
 		controls.put("researchExportRecords", researchExport.isEmpty() ? 0 : JSON.readTree(researchExport.get(0)).path("records").size());
@@ -357,6 +365,7 @@ class PrivacyAcceptanceTest extends LiveStackSupport {
 		assertThat(controls.get("markerInStoredPlaintext")).isEqualTo(true);
 		assertThat((long) controls.get("databaseCellsWithStudyPurpose")).isPositive();
 		assertThat((long) controls.get("logLinesWithAnchoredRelease")).isPositive();
+		assertThat((long) controls.get("debugLogLinesScanned")).isPositive();
 		assertThat((int) controls.get("researchExportRecords")).isPositive();
 		assertThat(failures).isEmpty();
 	}
