@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { GATEWAY_GAP, USE_MOCK } from "../../api/records";
 import { useWorkspace } from "../../app/workspace";
 import { listRegisteredVersions, loadResearcherLedger, fundResearch, syntheticVersionsFor, type RegisteredVersion } from "../../chain/research";
 import { RESEARCH_DURATIONS, parseFee, parsePatient } from "../../chain/researchView";
@@ -24,7 +25,7 @@ type Versions =
 /**
  * R2: fund a research request on chain. The patient, the record versions (opaque identifiers the
  * patient registered on chain), the expiry and the fee are real contract inputs. The study purpose
- * and requested fields travel through the gateway, which is not connected, so they are not asked for.
+ * and requested fields travel through the gateway, which does not take them yet, so they are not asked for.
  */
 export function ResearcherNewRequestPage() {
   const { live, account, base } = useWorkspace();
@@ -156,7 +157,7 @@ export function ResearcherNewRequestPage() {
       <div className="notice notice-info notice-row">
         <p>
           <strong>The patient can refuse this request but cannot approve it yet:</strong> the study purpose and fields
-          travel through the gateway, which is not connected.
+          travel through the gateway, {GATEWAY_GAP}.
         </p>
         <InfoTip label="What the patient sees">
           <p>Today the patient sees your address, the fee, the expiry and a commitment to the chosen record versions.</p>
@@ -230,7 +231,7 @@ export function ResearcherNewRequestPage() {
           {versions.kind === "ready" && versions.list.length === 0 && (
             <EmptyState
               title="No record versions registered for this patient"
-              detail="This is not an error. Versions are registered when the patient imports records through the gateway, which is not connected yet. Without a registered version there is nothing to request."
+              detail={`This is not an error. Versions are registered when the patient imports records through the gateway${USE_MOCK ? ", which is not connected yet" : ""}. Without a registered version there is nothing to request.`}
             />
           )}
           {versions.kind === "ready" && versions.list.length > 0 && (

@@ -10,6 +10,7 @@
 .source { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; font-size: 0.6875rem; font-weight: 650; letter-spacing: 0.01em; white-space: nowrap; }
 .source-chain { background: #eaf0f2; color: #3d5b6c; }
 .source-gateway { background: var(--warn-soft); color: var(--warn); }
+.source-gateway-live { background: #eaf0f2; color: #3d5b6c; }
 .source-demo { background: var(--warn-soft); color: var(--warn); border: 1px dashed #d9b36f; }
 
 .ov-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px;

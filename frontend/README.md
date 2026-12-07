@@ -6,6 +6,13 @@ Patient dashboard and access history (React + TypeScript + MetaMask).
 
 ## Current status
 
+**Live gateway mode** (`VITE_USE_MOCK=false`, gateway branch `gateway_api`): sign-in, the patient's
+records, FHIR import, correction and on-chain registration go through the real gateway. See
+[Live mode with the gateway](#live-mode-with-the-gateway). Requirement-by-requirement status:
+[docs/requirements-status.md](docs/requirements-status.md); endpoints still needed from other
+modules: [docs/gateway-requests.md](docs/gateway-requests.md); step-by-step live setup:
+[docs/live-mode-setup.md](docs/live-mode-setup.md).
+
 Patient pages (all of them work in the synthetic demo; the chain-backed parts need MetaMask + Anvil):
 
 - **Overview**: summary cards read from the chain, recent activity, sharing status and permissions ending soon
@@ -18,8 +25,10 @@ Patient pages (all of them work in the synthetic demo; the chain-backed parts ne
   until the gateway provides the requested versions and fields
 - **Shared with others**: the patient's grants read from `GrantCreated` events, grouped as Active /
   Expired / Revoked, with a revocation dialog that states what revocation does and does not do.
-  The version list of a grant is shown only from a copy kept in this browser, and only if it
-  reproduces the on-chain scope commitment
+  The version list of a grant is shown only during the session in which it was shared (opaque
+  version ids kept in memory, titled from the records loaded in that session), and only if it
+  reproduces the on-chain scope commitment. Nothing is written to browser storage; sign-out,
+  account or network change and reload forget it, and titles left by older builds are removed
 - **Activity**: real `ReleaseRecorded` events for the patient's grants. A release is marked
   **Verified** only when the receipt details hash to the commitment on chain; otherwise
   **Not verified** or **Verification failed**. Without a gateway, receipt details are unavailable
@@ -56,9 +65,33 @@ Researcher workspace (chain; test credits have no monetary value):
   requested fields and exports go through the gateway, so they are labelled "not connected" and are
   not asked for. The patient can refuse such a request but not approve it until the gateway exists
 
-Not implemented yet (blocked on other modules): gateway API integration (real treatment requests,
-receipt details, requested research versions and fields, query results, clinician requests,
-research exports), approving research requests, FHIR import screen.
+Gateway features (live mode, `VITE_USE_MOCK=false`):
+
+- **Wallet sign-in on the gateway** (FR-01, FR-02, NFR-03): the gateway issues the challenge and
+  verifies signature, nonce, expiry, origin, chain and role. The browser signs only a challenge that
+  names this site, this account and this chain. The session token is kept in memory only, sent as
+  `Authorization: Bearer`, and dropped with a `POST /api/auth/logout` when MetaMask changes account or
+  network, on sign-out and on expiry; a `401` ends the session in the app as well
+- **My records from the gateway** (`GET /api/records`): only versions the gateway verified carry
+  clinical text. Each version shows its registration: registered, pending (not on chain yet, cannot be
+  shared), mismatch or integrity failure. Only registered versions can be ticked for sharing
+- **Import records** (S1, FR-03/04): choose or paste a synthetic FHIR R4 Bundle. A rejected bundle
+  lists each rule and field (e.g. `R02 · Condition.subject`) and nothing is stored; another patient's
+  bundle is refused. Accepted resources become encrypted versions, **pending** until the patient's
+  wallet registers each one with `RecordRegistry.registerVersion` (FR-08); after each confirmation the
+  gateway's registration check confirms owner and digest
+- **Register pending records (N)**, next to Import records while the gateway reports pending versions:
+  continues a registration that was stopped (rejected in MetaMask, dialog closed, browser closed)
+  without importing again. It reuses the import dialog's step, one MetaMask confirmation per version,
+  and asks the gateway first, so a version already on the chain is never sent twice (UC-03 exception
+  flow: an unsigned version stays unconfirmed until the patient signs it)
+- **Correct** a registered version (S11, FR-15): stored as a new version linked by
+  `replacesVersionId`; the earlier version is unchanged and existing permissions do not include it
+- Distinct states: unavailable (gateway or a dependency down), signed out, empty, rejected
+
+Not implemented yet (the gateway has no endpoint for them yet, see
+[docs/gateway-requests.md](docs/gateway-requests.md)): treatment access requests, query results,
+release receipt details, research terms, approval and exports. These stay disabled and labelled.
 ## Run locally
 
 **Quick start (one command, for the demo):**
@@ -92,8 +125,24 @@ With `VITE_USE_MOCK=true` (the default) the app shows synthetic records for pati
 same page in a clearly marked preview. Use the **Records / Empty / Service error** switch, or open
 `?demo=empty` / `?demo=unavailable` (under "Demo tools" at the bottom of My records), to check each result state by hand.
 
-With `VITE_USE_MOCK=false` the app reports the record service as unavailable and sign-in fails
-closed, because the gateway endpoints are not defined yet; it never falls back to invented data.
+With `VITE_USE_MOCK=false` the app uses the gateway (next section). If the gateway cannot answer,
+sign-in fails closed and pages report "service unavailable"; the app never falls back to invented data.
+
+### Live mode with the gateway
+
+Needs the gateway from the `gateway_api` branch (JDK 21, two private Kubo nodes; see `backend/README.md`
+there), started with the `dev` profile and pointed at the same chain as the app.
+
+```bash
+# .env.local
+VITE_USE_MOCK=false
+VITE_GATEWAY_URL=http://localhost:8080
+```
+
+The gateway only accepts browser calls from the origins in `CC_CORS_ALLOWED_ORIGINS` (default
+`http://localhost:5173`). On a computer whose Java locale is Turkish, start the gateway with
+`-Duser.language=en` until the registration-state bug in docs/gateway-requests.md is fixed: otherwise it
+reports `regıstered`, which the app refuses as an unreadable answer.
 
 ## MetaMask + Anvil
 
@@ -152,20 +201,25 @@ Notes:
 - Changing account or network ends the session; a sign-in that finishes after such a change is
   discarded. A session lasts 30 minutes.
 - **Disconnect** forgets the account and asks MetaMask to revoke this site's permission.
-- **Keep the MetaMask chain persistent and for manual use only.** MetaMask keeps its own list of
-  each account's transactions and numbers the next one after the highest it knows. If the chain is
-  restarted or rolled back (or a queued transaction is dropped from the node), MetaMask still counts
-  transactions the chain no longer has, so it numbers the next one too high and the node queues it
-  forever; the app then says "MetaMask numbered this transaction 15, but the chain expects number 1".
-  - **Prevent it:** start the manual chain with `npm run chain:manual` (Anvil on 8545 with its state
-    saved in `frontend/.anvil/`, written every 5 seconds). A restart, a closed terminal or a crash
-    continues from the same block, nonces and grants. To move an Anvil that is already running onto
-    this, run `npm run chain:save` (it only reads the chain), stop that Anvil, then `npm run chain:manual`.
-  - **Fix it once:** in MetaMask first select the affected account and the local network, then
-    Settings › Developer tools › **Delete activity and nonce data** (older versions: Settings ›
-    Advanced › Clear activity tab data), close and reopen the browser. If the next transaction still shows a high nonce, remove the
-    local network in MetaMask (network menu › the network › Delete), add it again (RPC
-    `http://127.0.0.1:8545`, chain ID `31337`, symbol ETH) and repeat the deletion for each account.
+- **Transaction numbers (nonces).** Before every transaction the app reads the account's next nonce
+  from the chain the wallet is connected to (`eth_getTransactionCount`, "pending") and passes it to
+  MetaMask (`chainNonce` in `src/chain/transactions.ts`). Without it MetaMask numbers a transaction
+  from its own list of unconfirmed transactions, which outlives a restarted chain or a dropped
+  transaction, even after "Delete activity and nonce data", so the node would queue the transaction
+  forever. MetaMask 13.59 uses a nonce the site supplies; only a nonce edited by hand in the
+  confirmation's advanced details overrides it. This was checked against an unmodified copy of
+  MetaMask 13.59 on an isolated chain: without a nonce it proposed 2 while the chain expected 0; with
+  the app's nonce the transaction was mined with 0. If a nonce is still edited by hand, the app says
+  "MetaMask numbered this transaction X, but the chain expects number Y" instead of waiting forever.
+  - Keep the manual chain persistent: `npm run chain:manual` (Anvil on 8545 with its state saved in
+    `frontend/.anvil/`, written every 5 seconds). A restart continues from the same block, nonces and
+    grants. To move an Anvil that is already running onto this, run `npm run chain:save` (it only
+    reads the chain), stop that Anvil, then `npm run chain:manual`.
+  - **Chain clock.** Anvil resumes a saved chain at the time of its last block, so the time the
+    chain was stopped would be missing (new grants dated days in the past). On start,
+    `chain:manual` moves the clock forward to the real UTC time with one empty block when it is more
+    than 60 seconds behind (`MANUAL_CHAIN_CLOCK_TOLERANCE`). Earlier blocks, dates, grants and nonces
+    are unchanged and the clock never moves back; the start message says what it did.
   - Whoever runs Anvil drops a queued transaction with
     `cast rpc anvil_dropTransaction <hash> --rpc-url http://127.0.0.1:8545`, so it is not confirmed later.
   - The end-to-end checks use their own chain on port 8546 and never touch 8545.
@@ -186,8 +240,8 @@ Notes:
 | 10 | Deploy, Refresh | Three contracts "deployed", researcher #4 shows 1000 test credits |
 | 11 | Click Disconnect | Back to Connect wallet |
 
-Troubleshooting: after restarting Anvil, MetaMask may keep old nonces. Use MetaMask
-Settings → Advanced → **Clear activity tab data** for the account.
+Nonces: the app passes the chain's next nonce to MetaMask with every transaction, so old
+MetaMask activity after an Anvil restart does not block new transactions (see above).
 
 ## Application structure and routes
 
@@ -256,20 +310,19 @@ gateway exists, these parts run on **clearly labelled synthetic data** or stay d
 
 | Needed from | What | Current behaviour in the frontend |
 |---|---|---|
-| Gateway (E2, backend owner) | Wallet-challenge issue and verify endpoints | Sign-in is checked **in the browser** and labelled "mock check". It is not a security check |
-| Gateway (E2) | Health record API (records, versions, summaries) | Synthetic records (`src/mocks/mockData.ts`). With `VITE_USE_MOCK=false` the page reports "service unavailable" |
+| Gateway (E2, backend owner) | Wallet-challenge issue and verify endpoints | **Connected** (live mode). In the synthetic setup sign-in is checked in the browser only and labelled so |
+| Gateway (E2) | Health record API (records, versions, summaries), import, correction, registration check | **Connected** (live mode). Synthetic records in the synthetic setup |
 | Gateway (E2) | Treatment access-request API | Synthetic requests, labelled "Demo data". Refusing a request is not sent anywhere |
 | Gateway (E2) | Release receipt API (versions, outcome, time) | Not connected. Real `ReleaseRecorded` events are read from the chain; without receipt details they show **Not verified**. Synthetic receipts are labelled "Demo data" and are never shown as verified |
-| Gateway (E2) | Research request details (requested versions and fields) | Not available. Research requests are read from the chain (commitment only). **Approving a research request is disabled**, because the patient must see what they approve. Refusing works on chain |
-| Gateway (E2) | Receipt and key services for FHIR import | No import screen yet |
+| Gateway (E2) | Research request details (requested versions and fields) | Not available. Research requests are read from the chain (commitment only). **Approving a research request is disabled**, because the patient must see what they approve. Refusing works on chain. Fees paid to the patient (balance and `ResearchSettled` history) are shown on Requests → Research payments |
 | Contracts (E3/E6) | `ConsentManager`, `RecordRegistry`, `ResearchSettlement`, ABIs | Used as they are, from `contracts/abi/`. No contract or ABI is modified here |
 | Gateway (E2) | Clinician request API (create, pending, refused) | Not connected. "Requests you sent" says so; **Send request is disabled** |
 | Gateway (E2) + semantic module (E4) | Query execution and results for T1 to T5 | Templates are listed from `semantic/queries/README.md`; **Run question is disabled**. No result is shown |
 | Gateway (E2) | Research terms (study purpose, requested fields) and exports | Not connected. New request does not ask for them; Exports says so; a settled request says the export needs the gateway |
-| Gateway (E2) | Record import and version registration | Researchers choose versions the patient registered on chain. Until registration exists, New request offers P01's synthetic versions, labelled as not registered; for any other patient without versions it says so and cannot be funded |
+| Gateway (E2) | Record import and version registration | **Connected** (live mode): versions imported and registered by the patient appear in the researcher's New request. In the synthetic setup New request offers P01's synthetic versions, labelled as not registered |
 
-Not implemented because it depends on the above: gateway API integration, approving research
-requests, clinician requests and query results, research terms and exports, FHIR import screen.
+Not implemented because it depends on the above: approving research requests, clinician requests and
+query results, receipt details, research terms and exports.
 
 ## Tests
 
@@ -277,9 +330,11 @@ Two kinds of checks, both run from `frontend/`. `npm run build` also type-checks
 
 ```bash
 npm run build         # type check + production build
-npm run test:logic    # 54 logic tests, no chain or browser needed
-npm run test:e2e      # 262 end-to-end checks on their own Anvil (port 8546, see prerequisites)
-npm run test:chain    # 8 checks that the manual chain survives save, restart and crash (ports 8547/8548)
+npm run test:logic    # 76 logic tests (61 app rules + 15 gateway client), no chain or browser needed
+npm run test:gateway  # 62 checks against a REAL gateway (see below)
+npm run test:e2e      # 273 end-to-end checks on their own Anvil (port 8546, see prerequisites)
+E2E_CPU_THROTTLE=4 npm run test:e2e  # same checks on a 4x slower page CPU, to find timing-dependent checks
+npm run test:chain    # 14 checks: the manual chain survives save, restart and crash, and its clock catches up (ports 8547/8548)
 ```
 
 **Logic tests** (`tests/logic.test.mjs`) bundle the real TypeScript sources with esbuild and run them
@@ -289,6 +344,31 @@ copy of a grant's version list (shown only if it reproduces the on-chain commitm
 routing, grouping permissions by status with chain-time expiry, the T1 to T5 evaluation window, and
 why a sent transaction is not confirmed (nonce gap, replaced, slow, unreachable, timeout), and the
 researcher's test-credit ledger, refund eligibility and form validation.
+
+**Gateway client tests** (`tests/gateway.test.mjs`) bundle the gateway client, the records API and
+the wallet challenge in live mode with a recording `fetch`: bearer token only from memory, typed and
+fixed error messages (server text never shown), import errors reduced to rule/field/message, `401`
+ends the session, malformed answers refused, only registered versions selectable, the challenge
+signed only for this site/account/chain, a single-use challenge token, the gateway's role used,
+logout.
+
+**Gateway integration checks** (`tests/gateway/run.mjs`, `npm run test:gateway`) run against a real
+gateway, its IPFS nodes and an Anvil test chain that must already be running (default gateway
+`http://localhost:8081` with an in-memory database, chain `http://127.0.0.1:8549`; the manual
+gateway on 8080 and the manual chain on 8545 are refused). The script starts its own
+live-mode dev server on `http://localhost:5175` and a headless browser with the test wallet, and stops
+both by their own process ids. It checks: the TC-AUTH-002 variants A01, A04, A06, A07 and A08, no
+session for a wallet without a role, CORS for another origin, clinician and researcher refused the
+patient's records; in the browser, sign-in through challenge and verify, token not in browser
+storage, the N01 rejection (R02 · Condition.subject) with nothing stored, another patient's bundle
+refused, the P01 bundle stored as 25 pending versions, 25 wallet registrations each matched by the
+gateway, a correction stored, registered and shown as Current over a Superseded version, an
+unavailable gateway shown as unavailable (not empty), logout and a dead token after an account change,
+and the new screens at 390 px and 768 px; Overview counts gateway records; Requests and Activity say
+their gateway feature is not offered yet (not an outage). The chain is not rolled back (the gateway's manifest must
+keep matching it); each run imports fresh versions. Variables: `GATEWAY_URL`, `RPC_URL`, `APP_URL`,
+`BROWSER_PATH`, `GATEWAY_SHOTS` (a folder for screenshots). The gateway must allow the app's origin in
+`CC_CORS_ALLOWED_ORIGINS`.
 
 **End-to-end checks** (`tests/e2e/run.mjs`) drive a headless Edge or Chrome and talk to a real Anvil
 node. A test-only wallet (`tests/e2e/wallet-shim.js`) forwards requests to Anvil's unlocked dev
@@ -350,12 +430,12 @@ src/
     transactions.ts        MetaMask transaction phases, custom-error messages, tx-confirmed event
     grants.ts              grantAccess / revokeGrant, grants by owner (patient) or by grantee (clinician)
     grantView.ts           pure helpers: group by status, ending soon, time left (chain time)
-    grantMemory.ts         browser copy of a grant's version list (shown only if it matches the chain)
+    grantMemory.ts         in-memory version ids of grants shared this session (no titles, no storage)
     releases.ts            ReleaseRecorded events for the patient's grants or to a grantee
     receipts.ts            receipt digest and verification rule (verified / unverified / failed)
     research.ts            research requests (by patient or researcher), fund, refund, refuse, credits,
-                           versions registered by a patient
-    researchView.ts        pure helpers: test-credit ledger, refund rule, fee and patient validation
+                           versions registered by a patient, research fees paid to a patient (ResearchSettled)
+    researchView.ts        pure helpers: test-credit ledger, refund rule, fee and patient validation, patient payment summary
     txHealth.ts            why a sent transaction is not confirmed (nonce gap, slow, timeout)
   components/              record list, versions, selection bar, sharing dialog, grant list,
                            request inbox, research requests, activity, wallet controls, network bar
@@ -370,7 +450,10 @@ src/
 
 - `Purpose`, `GrantStatus` and `RequestStatus` use the same `uint8` values as the Solidity enums.
 - `grantStatusAt` applies the contract rule: revoked first, expired when `now >= expiresAt`,
-  where `now` is the chain time shown in the Network & contracts panel.
+  where `now` is the chain time shown in the Network & contracts panel (the latest confirmed block).
+- A new grant's or research request's expiry is the chosen duration added to the chain time of the
+  block it will be in (the node's pending block), not of the latest block, which on a local chain
+  can be hours old; otherwise every grant would be shortened by the time the chain sat idle.
 - `computeScopeCommitment(patient, versionIds)` = `keccak256(abi.encode(address, bytes32[]))`
   with version IDs sorted strictly ascending; empty lists, zero IDs and duplicates are rejected.
 - Mock `versionId`s follow `sha256("CareConsent:Version:v1:" || uuid)`. Mock `ciphertextDigest`s
@@ -382,7 +465,6 @@ with the backend API.
 
 ## Planned next steps
 
-- Replace mock sign-in with the gateway challenge/verify endpoints
-- Connect the gateway request and receipt APIs, then enable research approval
+- Connect the gateway request and receipt APIs once they exist, then enable research approval
 - Connect the clinician request and query APIs (enable Send request and Run question)
 - Connect research terms and exports (R3) once the gateway provides them, then enable approval

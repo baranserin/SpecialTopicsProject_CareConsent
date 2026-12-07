@@ -3,7 +3,7 @@
  * confirmed | rejected | reverted. The UI must only show a new on-chain state after `confirmed`
  * (docs/design/frontend-screen-flow.md §3.3).
  */
-import { isError, type ContractTransactionResponse } from "ethers";
+import { isError, type ContractTransactionResponse, type Signer } from "ethers";
 import { CONTRACT_INTERFACES, CONTRACT_NAMES } from "./contracts";
 import { judgePending, stuckMessage } from "./txHealth";
 
@@ -98,6 +98,22 @@ export function decodeContractError(e: unknown): DecodedContractError | null {
     name,
     message: ERROR_TEXT[name] ?? `The contract refused the transaction (${name}).`,
   };
+}
+
+/**
+ * Transaction overrides carrying the account's next nonce, read from the chain the wallet is connected
+ * to ("pending": mined transactions plus any still waiting in the node).
+ *
+ * Without it MetaMask numbers a transaction from its own list of unconfirmed transactions. That list
+ * outlives a local Anvil restart or a dropped transaction, so MetaMask can keep proposing a number far
+ * ahead of the chain (a nonce gap), even after "Clear activity tab data". MetaMask uses a nonce the
+ * site supplies (its transaction controller: "Using existing nonce"); only a nonce the person edits
+ * in MetaMask's own advanced settings takes precedence. Checked against MetaMask 13.59 on an isolated
+ * chain: without a nonce it proposed 2 while the chain expected 0; with this override the transaction
+ * was mined with nonce 0. The value is read from the node, never raised or invented.
+ */
+export async function chainNonce(signer: Signer): Promise<{ nonce: number }> {
+  return { nonce: await signer.getNonce("pending") };
 }
 
 /** Dispatched on `window` after every confirmed transaction. */

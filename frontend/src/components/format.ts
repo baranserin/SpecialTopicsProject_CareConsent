@@ -16,8 +16,10 @@ const DATE_TIME_FMT = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
+/** A date, or "—" when there is none (an unverified gateway version carries no clinical date). */
 export function formatDate(iso: string): string {
-  return DATE_FMT.format(new Date(iso));
+  const d = new Date(iso);
+  return iso && !Number.isNaN(d.getTime()) ? DATE_FMT.format(d) : "—";
 }
 
 export function formatEpoch(seconds: number): string {

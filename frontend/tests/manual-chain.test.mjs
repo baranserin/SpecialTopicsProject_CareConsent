@@ -1,6 +1,7 @@
 /**
  * Checks that the manual chain keeps its state across a save, a restart and a crash, so MetaMask's
- * nonces stay valid (scripts/manual-chain.mjs).
+ * nonces stay valid, and that after a stop its clock is brought forward to real time without
+ * changing earlier blocks (scripts/manual-chain.mjs).
  *
  *   npm run test:chain
  *
@@ -75,8 +76,8 @@ function stopPid(pid) {
 }
 
 /** Starts `npm run chain:manual` for a test port and state file; returns the wrapper and Anvil PIDs. */
-async function startManual(port, state) {
-  const child = track(spawn(process.execPath, [SCRIPT, "start"], { cwd: FRONTEND, env: { ...process.env, MANUAL_CHAIN_PORT: String(port), MANUAL_CHAIN_STATE: state } }));
+async function startManual(port, state, extraEnv = {}) {
+  const child = track(spawn(process.execPath, [SCRIPT, "start"], { cwd: FRONTEND, env: { ...process.env, MANUAL_CHAIN_PORT: String(port), MANUAL_CHAIN_STATE: state, ...extraEnv } }));
   let out = "";
   child.stdout.on("data", (d) => (out += d));
   child.stderr.on("data", (d) => (out += d));
@@ -149,6 +150,29 @@ async function main() {
     await crash(8547, m);
     m = await startManual(8547, stateB);
     check("restarting the new chain keeps it and does not deploy again", /Continued from the saved state/.test(m.out()) && JSON.stringify(await snapshot(8547)) === JSON.stringify(fresh), JSON.stringify(fresh));
+    check("a short restart leaves the clock alone (within the tolerance)", /Chain clock matches real time/.test(m.out()), m.out().match(/Chain clock.*/)?.[0]);
+
+    // ------------------------------------------------ 8547: clock after the chain was stopped
+    const block = (n) => rpc(8547, "eth_getBlockByNumber", [n, false]);
+    const grantOf = () => cast("call", CM, "getGrant(bytes32)((address,address,uint8,bytes32,uint64,uint64,bool,uint64))", hex(0xa1), "--rpc-url", url(8547));
+    const head0 = await block("latest");
+    const grant0 = grantOf();
+    await waitForSave();
+    await crash(8547, m);
+    await sleep(12000); // stopped for a while: Anvil would resume at the old block time
+    m = await startManual(8547, stateB, { MANUAL_CHAIN_CLOCK_TOLERANCE: "5" });
+    const wall = Math.floor(Date.now() / 1000);
+    const head1 = await block("latest");
+    const ts1 = parseInt(head1.timestamp, 16);
+    check("after a stop, the clock is moved forward to real time", /Moved forward to/.test(m.out()) && Math.abs(ts1 - wall) <= 3, `chain ${ts1}, real ${wall}, before ${parseInt(head0.timestamp, 16)}`);
+    check("the move adds exactly one empty block and no transaction", parseInt(head1.number, 16) === parseInt(head0.number, 16) + 1 && head1.transactions.length === 0);
+    const old = await block(head0.number);
+    check("earlier blocks keep their hash and timestamp", old.hash === head0.hash && old.timestamp === head0.timestamp);
+    check("grants and nonces are unchanged by the clock move", grantOf() === grant0 && (await snapshot(8547)).nonce === fresh.nonce, grant0);
+    const t2 = Number(cast("block", "latest", "-f", "timestamp", "--rpc-url", url(8547)));
+    send(8547, PATIENT, CM, "grantAccess(bytes32,address,uint8,bytes32,uint64)", hex(0xa2), CLINICIAN, "1", hex(0xb1), String(t2 + 30 * 86400));
+    const ts2 = Number(cast("block", "latest", "-f", "timestamp", "--rpc-url", url(8547)));
+    check("a transaction after the move is dated at real time", Math.abs(ts2 - Math.floor(Date.now() / 1000)) <= 3, `block time ${ts2}`);
     await crash(8547, m);
   } catch (e) {
     check("the chain test completed without an unexpected error", false, e.message);

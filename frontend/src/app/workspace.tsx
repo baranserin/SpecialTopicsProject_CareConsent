@@ -52,7 +52,8 @@ export function WorkspaceProvider({ mode, role = "patient", children }: { mode: 
       mode,
       role,
       base: mode === "demo" ? `/demo/${role}` : `/${role}`,
-      patient: MOCK_PATIENT.address,
+      // The signed-in wallet in the live workspace (its scope commitments and grants); P01 in the demo.
+      patient: mode === "live" && wallet.session ? wallet.session.address : MOCK_PATIENT.address,
       account: mode === "demo" ? null : ((wallet.session?.address as Address | undefined) ?? null),
       live,
       signBlock,

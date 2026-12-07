@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { USE_MOCK, loadPatientRecords } from "../../api/records";
 import { loadAccessRequests } from "../../api/requests";
 import { loadReceipts } from "../../api/receipts";
 import { recallGrant } from "../../chain/grantMemory";
@@ -17,7 +18,7 @@ import { Recipient, recipientName } from "../../components/Recipient";
 import { RecordIcon } from "../../components/RecordIcon";
 import { AccessDenied, ServiceUnavailable } from "../../components/StatusMessage";
 import { MOCK_RECORDS } from "../../mocks/mockData";
-import { GrantStatus, PURPOSE_LABEL, type AccessReceipt } from "../../types/models";
+import { GrantStatus, PURPOSE_LABEL, type AccessReceipt, type HealthRecord } from "../../types/models";
 import { ExpiryTimeline } from "../../components/Charts";
 import { NETWORK_NAME } from "../../wallet/wallet";
 
@@ -134,20 +135,37 @@ function SharingStatus({ active, expired, revoked }: { active: number; expired: 
   );
 }
 
-function RecordsSnapshot({ base, onChain }: { base: string; onChain?: { count: number | null; loading: boolean } }) {
+/**
+ * Record counts per category. `gateway`: the patient's records from the gateway (live mode); `null` while
+ * loading, "unavailable" when the gateway cannot answer. Without it: the synthetic records, labelled.
+ */
+function RecordsSnapshot({
+  base,
+  onChain,
+  gateway,
+}: {
+  base: string;
+  onChain?: { count: number | null; loading: boolean };
+  gateway?: HealthRecord[] | null | "unavailable";
+}) {
+  const source = gateway === undefined ? MOCK_RECORDS : Array.isArray(gateway) ? gateway : [];
   const rows = useMemo(() => {
-    const map = new Map<string, { type: (typeof MOCK_RECORDS)[number]["resourceType"]; records: number; versions: number }>();
-    for (const r of MOCK_RECORDS) {
+    const map = new Map<string, { type: HealthRecord["resourceType"]; records: number; versions: number }>();
+    for (const r of source) {
       const e = map.get(r.resourceType) ?? { type: r.resourceType, records: 0, versions: 0 };
       e.records += 1;
       e.versions += r.versions.length;
       map.set(r.resourceType, e);
     }
     return [...map.values()];
-  }, []);
+  }, [source]);
   const label = { Condition: "Conditions", MedicationStatement: "Medications", AllergyIntolerance: "Allergies", Observation: "Observations" } as const;
   return (
-    <Card title="Records" action={<span className="source source-demo">Synthetic</span>} className="ov-records">
+    <Card
+      title="Records"
+      action={gateway === undefined ? <span className="source source-demo">Synthetic</span> : <SourceChip source="gateway-live" />}
+      className="ov-records"
+    >
       <ul className="snapshot">
         {rows.map((r) => (
           <li key={r.type}>
@@ -157,7 +175,14 @@ function RecordsSnapshot({ base, onChain }: { base: string; onChain?: { count: n
           </li>
         ))}
       </ul>
-      <p className="small muted">These records are synthetic and are not registered on the chain.</p>
+      {gateway === undefined && <p className="small muted">These records are synthetic and are not registered on the chain.</p>}
+      {gateway === null && <p className="small muted" role="status">Reading your records from the gateway…</p>}
+      {gateway === "unavailable" && (
+        <p className="small error-text" role="alert">The gateway could not list your records right now. This is not an empty history.</p>
+      )}
+      {Array.isArray(gateway) && gateway.length === 0 && (
+        <p className="small muted">No records imported yet. Import a synthetic FHIR bundle on My records.</p>
+      )}
       {onChain && (
         <p className="onchain-note small">
           <SourceChip source="chain" />
@@ -177,6 +202,21 @@ function LiveOverview() {
   const { wallet } = useSession();
   const { patient, base, grantsVersion, live } = useWorkspace();
   const [state, setState] = useState<{ kind: "loading" } | { kind: "ready"; data: OverviewData } | { kind: "error" }>({ kind: "loading" });
+
+  // Live gateway mode: the record counts come from the gateway, not from synthetic data.
+  const [gatewayRecords, setGatewayRecords] = useState<HealthRecord[] | null | "unavailable">(null);
+  useEffect(() => {
+    if (!live || USE_MOCK) return;
+    let current = true;
+    setGatewayRecords(null);
+    loadPatientRecords().then(
+      (r) => current && setGatewayRecords(r),
+      () => current && setGatewayRecords("unavailable"),
+    );
+    return () => {
+      current = false;
+    };
+  }, [live, grantsVersion]);
 
   const refresh = useCallback(
     async (quiet = false) => {
@@ -219,7 +259,7 @@ function LiveOverview() {
     recipient: r.grantee,
     purpose: r.purpose,
     time: r.recordedAt,
-    // Receipt details come from the gateway, which is not connected: without them nothing is "Verified".
+    // Receipt details come from the gateway, which does not offer them yet: without them nothing is "Verified".
     check: verifyRelease(r.receiptCommitment, undefined),
     demo: false,
   }));
@@ -304,7 +344,7 @@ function LiveOverview() {
                         who: (
                           <>
                             <Recipient address={grant.grantee} />
-                            {memory && <span className="small muted">{memory.labels.length} {memory.labels.length === 1 ? "record version" : "record versions"}</span>}
+                            {memory && <span className="small muted">{memory.versionIds.length} {memory.versionIds.length === 1 ? "record version" : "record versions"}</span>}
                           </>
                         ),
                         grantedAt: grant.grantedAt,
@@ -316,7 +356,7 @@ function LiveOverview() {
               )}
             </Card>
 
-            <RecordsSnapshot base={base} onChain={{ count: data?.registeredVersions ?? null, loading }} />
+            <RecordsSnapshot base={base} onChain={{ count: data?.registeredVersions ?? null, loading }} gateway={USE_MOCK ? undefined : gatewayRecords} />
 
             <Card title="Waiting for your decision" className="ov-requests">
               <ul className="waiting">

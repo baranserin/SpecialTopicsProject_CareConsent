@@ -6,7 +6,8 @@ import { sha256, toUtf8Bytes } from "ethers";
 import { ANVIL_ACCOUNTS, MOCK_RECORDS } from "../mocks/mockData";
 import { receiptDigest } from "../chain/receipts";
 import { Purpose, type AccessReceipt, type Bytes32 } from "../types/models";
-import { ServiceUnavailableError, USE_MOCK } from "./records";
+import { NotOfferedError } from "./gateway";
+import { USE_MOCK } from "./records";
 
 const MOCK_LATENCY_MS = 300;
 
@@ -50,7 +51,7 @@ function demoReceipts(): AccessReceipt[] {
 
 export async function loadReceipts(): Promise<AccessReceipt[]> {
   if (!USE_MOCK) {
-    throw new ServiceUnavailableError("The gateway receipt service is not connected yet (VITE_USE_MOCK=false).");
+    throw new NotOfferedError("The gateway does not offer receipt details yet.");
   }
   await new Promise((resolve) => setTimeout(resolve, MOCK_LATENCY_MS));
   return demoReceipts();

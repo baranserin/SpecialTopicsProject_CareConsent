@@ -12,6 +12,12 @@
  *   npm run chain:save      copy the state of the Anvil already running on 8545 into that file
  *                           (read-only for the chain), so the next chain:manual continues from it
  *
+ * Clock: Anvil restarts a saved chain at the time of its last block, so every hour the chain was
+ * stopped would be missing from chain time (grants would show old dates and last longer than chosen).
+ * On start the chain clock is therefore moved FORWARD to the real time, with one empty block, if it is
+ * more than MANUAL_CHAIN_CLOCK_TOLERANCE seconds (default 60) behind. Earlier blocks, timestamps,
+ * grants and nonces are not changed, and the clock is never moved back.
+ *
  * Automated end-to-end checks never use this chain; they start their own on port 8546.
  * Development keys only (Anvil's public test accounts). Never use this with real funds.
  */
@@ -56,6 +62,31 @@ async function save() {
   console.log("Nothing on the chain was changed. Stop that Anvil when you are ready, then run: npm run chain:manual");
 }
 
+const CLOCK_TOLERANCE = Number(process.env.MANUAL_CHAIN_CLOCK_TOLERANCE ?? 60);
+const utc = (s) => new Date(s * 1000).toISOString().replace(".000Z", "Z");
+
+/**
+ * Brings the chain clock up to the real time after a restart (see the header). Returns a line for the
+ * start message. Never moves the clock back: a chain ahead of real time is only reported.
+ */
+async function syncClock() {
+  const latest = await rpc("eth_getBlockByNumber", ["latest", false]);
+  const chainTime = parseInt(latest.timestamp, 16);
+  const now = Math.floor(Date.now() / 1000);
+  const behind = now - chainTime;
+  if (behind > CLOCK_TOLERANCE) {
+    await rpc("anvil_setTime", [now]);
+    await rpc("evm_mine", []);
+    const head = await rpc("eth_getBlockByNumber", ["latest", false]);
+    return (
+      `Chain clock was ${behind} s behind real time (the chain was stopped). Moved forward to ${utc(parseInt(head.timestamp, 16))} ` +
+      `with one empty block ${parseInt(head.number, 16)}; earlier blocks, grants and nonces are unchanged.`
+    );
+  }
+  if (-behind > CLOCK_TOLERANCE) return `Warning: chain clock is ${-behind} s AHEAD of real time (${utc(chainTime)}); it was left as it is.`;
+  return `Chain clock matches real time (${utc(chainTime)}).`;
+}
+
 async function start() {
   if (await up()) {
     throw new Error(
@@ -77,10 +108,12 @@ async function start() {
   if (!deployed) {
     execFileSync(bin("forge"), ["script", "script/DeployCareConsent.s.sol:DeployCareConsent", "--rpc-url", RPC, "--private-key", DEPLOYER_KEY, "--broadcast"], { cwd: CONTRACTS_DIR, stdio: "ignore" });
   }
+  const clock = await syncClock();
   const block = parseInt(await rpc("eth_blockNumber"), 16);
   console.log(
     `\nCareConsent manual chain on ${RPC} (chain 31337), block ${block}. ` +
       (resumed ? "Continued from the saved state." : deployed ? "New chain." : "New chain; contracts deployed.") +
+      `\n${clock}` +
       `\nState file: ${STATE}\nAnvil PID: ${node.pid}\nStop with Ctrl+C. The next 'npm run chain:manual' continues from here, so MetaMask's nonces stay valid.\n`,
   );
   const stop = () => node.kill("SIGINT");
