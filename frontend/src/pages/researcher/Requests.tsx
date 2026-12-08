@@ -57,10 +57,18 @@ type ExportState =
 
 /** Where the request stands, and the next step, in one line each. */
 const STAGE_TEXT: Record<Exclude<ResearchStage, "closed">, string> = {
-  "needs-terms": "Terms not sent. Next: send them so the patient can review the request.",
-  "awaiting-approval": "Waiting for the patient's approval. Next: nothing for you to do.",
-  "ready-to-export": "Approved: ready to export. Next: export the approved records once.",
-  exported: "Exported, payment not settled. Next: the payment settles on the chain.",
+  "needs-terms": "Next: send the terms so the patient can review the request.",
+  "awaiting-approval": "Next: nothing for you to do until the patient decides.",
+  "ready-to-export": "Next: export the approved records once.",
+  exported: "Next: the payment settles on the chain once the export was delivered.",
+};
+
+/** The badge of a funded request once the gateway's stage is known: what is true now, not only the chain status. */
+const STAGE_BADGE: Record<Exclude<ResearchStage, "closed">, { label: string; className: string }> = {
+  "needs-terms": { label: "Terms not sent", className: "badge-warn" },
+  "awaiting-approval": { label: "Waiting for the patient", className: "badge-warn" },
+  "ready-to-export": { label: "Approved", className: "badge-active" },
+  exported: { label: "Exported", className: "badge-active" },
 };
 
 const credits = (n: bigint) => `${n.toString()} test credit${n === 1n ? "" : "s"}`;
@@ -308,6 +316,7 @@ export function ResearcherRequestsPage() {
                   const st = STATUS[r.status] ?? { label: "Unknown", className: "badge-neutral" };
                   const f = factsFor(r);
                   const stageText = f.stage !== "closed" && !USE_MOCK && load.gw !== null ? STAGE_TEXT[f.stage] : null;
+                  const badge = stageText && f.stage !== "closed" ? STAGE_BADGE[f.stage] : st;
                   return (
                     <tr key={r.requestId} className="rr-row" data-request-id={r.requestId.toLowerCase()} data-stage={f.stage}>
                       <td data-label="Patient">
@@ -329,8 +338,8 @@ export function ResearcherRequestsPage() {
                         )}
                       </td>
                       <td data-label="Status">
-                        <span className="cell-stack">
-                          <span className={`badge ${st.className}`}>{st.label}</span>
+                        <span className="cell-stack status-cell">
+                          <span className={`badge status-badge ${badge.className}`}>{badge.label}</span>
                           {stageText && <span className="small muted">{stageText}</span>}
                         </span>
                       </td>

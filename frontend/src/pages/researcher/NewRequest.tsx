@@ -8,6 +8,7 @@ import { RESEARCH_DURATIONS, parseFee, parsePatient } from "../../chain/research
 import type { TxState } from "../../chain/transactions";
 import { SourceChip } from "../../components/DataCards";
 import { formatEpoch, shortHex } from "../../components/format";
+import { Icon } from "../../components/icons";
 import { InfoTip } from "../../components/InfoTip";
 import { PageHeader } from "../../components/PageHeader";
 import { recipientName } from "../../components/Recipient";
@@ -39,7 +40,7 @@ export function ResearcherNewRequestPage() {
   const [feeTouched, setFeeTouched] = useState(false);
   const [balance, setBalance] = useState<bigint | null>(null);
   const [tx, setTx] = useState<TxState>({ phase: "idle" });
-  const [done, setDone] = useState<{ fee: bigint; expiresAt: number; requestId: Bytes32; versionIds: Bytes32[]; purpose: string; fields: string[] } | null>(null);
+  const [done, setDone] = useState<{ fee: bigint; expiresAt: number; requestId: Bytes32; versionIds: Bytes32[]; purpose: string; fields: string[]; patient: Address } | null>(null);
   const [purposeText, setPurposeText] = useState("");
   const [purposeTouched, setPurposeTouched] = useState(false);
   const [fields, setFields] = useState<Set<string>>(new Set());
@@ -122,7 +123,7 @@ export function ResearcherNewRequestPage() {
       setTx,
     );
     if (result.tx.phase === "confirmed") {
-      const d = { fee: fee.value, expiresAt: result.expiresAt, requestId: result.requestId, versionIds: [...picked], purpose: purposeText.trim(), fields: [...fields].sort() };
+      const d = { fee: fee.value, expiresAt: result.expiresAt, requestId: result.requestId, versionIds: [...picked], purpose: purposeText.trim(), fields: [...fields].sort(), patient: patientAddr };
       setDone(d);
       setPicked(new Set());
       void loadBalance(account);
@@ -133,6 +134,17 @@ export function ResearcherNewRequestPage() {
         void deliverTerms(account, d);
       }
     }
+  }
+
+  /** Back to an empty form for a new request (the funded one stays in Research requests). */
+  function startAnother() {
+    setDone(null);
+    setTerms({ phase: "idle" });
+    setTx({ phase: "idle" });
+    setPicked(new Set());
+    setFields(new Set());
+    setPurposeText("");
+    setPurposeTouched(false);
   }
 
   async function deliverTerms(researcher: string, d: { requestId: Bytes32; versionIds: Bytes32[]; purpose: string; fields: string[] }) {
@@ -171,28 +183,62 @@ export function ResearcherNewRequestPage() {
     <>
       {header}
 
-      {done && (
-        <div className="notice notice-ok" role="status">
-          <p>
+      {done ? (
+        <section className="panel funded-summary" aria-labelledby="funded-heading" data-funded={done.requestId.toLowerCase()}>
+          <div className="done-head">
+            <span className="done-icon" aria-hidden="true"><Icon name="check" size={20} /></span>
+            <div>
+              <h2 id="funded-heading">Request funded</h2>
+              <p className="small muted">Confirmed on the chain. Test credits only: no real money is involved.</p>
+            </div>
+          </div>
+          <p className="notice notice-ok" role="status">
             Request funded. {done.fee.toString()} test credits are in escrow until {formatEpoch(done.expiresAt)} (chain time).
             The patient can refuse it, which returns the fee to you.
           </p>
-          <p><Link className="link-btn" to={`${base}/requests`}>See it in Research requests</Link></p>
-        </div>
-      )}
-      {done && terms.phase === "sending" && <p className="notice notice-info" role="status">Sending the study purpose, fields and versions to the gateway…</p>}
-      {done && terms.phase === "sent" && (
-        <p className="notice notice-ok" role="status" data-terms="sent">
-          Terms fixed at the gateway: the patient now sees the purpose, the fields ({done.fields.map(fieldLabel).join(", ")}) and the versions, and can approve or refuse.
-        </p>
-      )}
-      {done && terms.phase === "failed" && (
-        <div className="notice notice-error" role="alert" data-terms="failed">
-          <p>{terms.message} Until the terms are sent, the patient sees the request without them and cannot approve it.</p>
-          <button type="button" className="btn btn-sm" onClick={() => { if (account) void deliverTerms(account, done); }}>Send terms again</button>
-        </div>
-      )}
-
+          <dl className="kv small">
+            <dt>Patient</dt>
+            <dd>{recipientName(done.patient) ?? "Patient"} <span className="mono muted" title={done.patient}>{shortHex(done.patient, 6, 4)}</span></dd>
+            <dt>Record versions</dt>
+            <dd>{done.versionIds.length}</dd>
+            {!USE_MOCK && (
+              <>
+                <dt>Fields</dt>
+                <dd>{done.fields.map(fieldLabel).join(", ")}</dd>
+                <dt>Study purpose</dt>
+                <dd>{done.purpose}</dd>
+              </>
+            )}
+            <dt>Fee in escrow</dt>
+            <dd>{done.fee.toString()} test credits</dd>
+            <dt>Ends</dt>
+            <dd>{formatEpoch(done.expiresAt)} (chain time)</dd>
+            <dt>Available balance</dt>
+            <dd data-balance>{balance === null ? "…" : `${balance.toString()} test credits`}</dd>
+            <dt>Request ID</dt>
+            <dd className="mono" title={done.requestId}>{shortHex(done.requestId, 10, 8)}</dd>
+          </dl>
+          {terms.phase === "sending" && <p className="notice notice-info" role="status">Sending the study purpose, fields and versions to the gateway…</p>}
+          {terms.phase === "sent" && (
+            <p className="notice notice-ok" role="status" data-terms="sent">
+              Terms fixed at the gateway: the patient now sees the purpose, the fields ({done.fields.map(fieldLabel).join(", ")}) and the versions, and can approve or refuse.
+            </p>
+          )}
+          {terms.phase === "failed" && (
+            <div className="notice notice-error" role="alert" data-terms="failed">
+              <p>{terms.message} Until the terms are sent, the patient sees the request without them and cannot approve it.</p>
+              <button type="button" className="btn btn-sm" onClick={() => { if (account) void deliverTerms(account, done); }}>Send terms again</button>
+            </div>
+          )}
+          <div className="row-gap">
+            <Link className="btn" to={`${base}/requests`}>View your request</Link>
+            <button type="button" className="btn btn-outline" onClick={startAnother} disabled={terms.phase === "sending"}>
+              Create another request
+            </button>
+          </div>
+        </section>
+      ) : (
+        <>
       <div className="notice notice-info notice-row">
         <p>
           {USE_MOCK ? (
@@ -409,6 +455,8 @@ export function ResearcherNewRequestPage() {
           </div>
         </section>
       </form>
+        </>
+      )}
     </>
   );
 }

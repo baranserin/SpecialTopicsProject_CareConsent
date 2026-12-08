@@ -34,6 +34,30 @@ export const RESEARCH_FIELDS: { id: string; label: string }[] = [
 ];
 export const fieldLabel = (id: string) => RESEARCH_FIELDS.find((f) => f.id === id)?.label ?? id;
 
+/**
+ * Which research fields a FHIR R4 resource of each type can hold at its top level. The gateway exports
+ * only the requested fields a record actually has and leaves the others out, so a field a record type
+ * cannot have gives no value for that record.
+ */
+export const FIELDS_BY_TYPE: Record<string, readonly string[]> = {
+  MedicationStatement: ["medicationCodeableConcept", "effectivePeriod", "status", "category"],
+  Condition: ["code", "category", "clinicalStatus", "verificationStatus", "onsetDateTime", "abatementDateTime"],
+  AllergyIntolerance: ["code", "category", "clinicalStatus", "verificationStatus", "onsetDateTime", "criticality"],
+  Observation: ["code", "category", "status", "effectiveDateTime", "valueQuantity", "interpretation"],
+};
+
+/**
+ * The requested versions for which none of the requested fields can exist (by record type). Unknown
+ * types are never reported: only what is certain is said.
+ */
+export function versionsWithoutFields(versionIds: readonly string[], fields: readonly string[], typeOf: (versionId: string) => string | null): string[] {
+  return versionIds.filter((v) => {
+    const t = typeOf(v);
+    const can = t ? FIELDS_BY_TYPE[t] : undefined;
+    return !!can && !fields.some((f) => can.includes(f));
+  });
+}
+
 /** The gateway requires 8–500 characters of plain text. */
 export function checkStudyPurpose(text: string): string | null {
   const t = text.trim();

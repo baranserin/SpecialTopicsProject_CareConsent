@@ -12,6 +12,8 @@ import { GrantForm } from "./GrantForm";
 import { Modal } from "./Modal";
 import { ResearchPayments } from "./ResearchPayments";
 import { ResearchRequests } from "./ResearchRequests";
+import { Tabs, tabPanelProps } from "./Tabs";
+import { useSearchParams } from "react-router-dom";
 import { EmptyState, Loading, ServiceUnavailable } from "./StatusMessage";
 
 type LoadState =
@@ -177,6 +179,11 @@ export function RequestInbox({ patient, live, signBlock, onGrantCreated }: Reque
   const [refusing, setRefusing] = useState<AccessRequestItem | null>(null);
   const [refuseState, setRefuseState] = useState<{ phase: "idle" | "sending" } | { phase: "failed"; message: string }>({ phase: "idle" });
   const [label, setLabel] = useState<Labeller>(() => labellerFor(USE_MOCK ? MOCK_RECORDS : []));
+  // The FHIR type of each of the patient's versions (to say when a research field cannot apply).
+  const [types, setTypes] = useState<Map<string, string>>(() => new Map());
+  const [researchWaiting, setResearchWaiting] = useState<number | null>(null);
+  const [params, setParams] = useSearchParams();
+  const tab: "treatment" | "research" = params.get("tab") === "research" ? "research" : "treatment";
   const [demoRefused, setDemoRefused] = useState<Set<string>>(() => new Set());
   // The patient's own permissions (chain), to tell how many requested versions each approval covers.
   const [grants, setGrants] = useState<Map<string, GrantRow>>(() => new Map());
@@ -206,7 +213,14 @@ export function RequestInbox({ patient, live, signBlock, onGrantCreated }: Reque
   useEffect(() => {
     void refresh();
     // Readable names for the requested versions come from the patient's own records.
-    if (!USE_MOCK) loadPatientRecords().then((r) => setLabel(() => labellerFor(r)), () => undefined);
+    if (!USE_MOCK)
+      loadPatientRecords().then(
+        (r) => {
+          setLabel(() => labellerFor(r));
+          setTypes(new Map(r.flatMap((rec) => rec.versions.map((v) => [v.versionId.toLowerCase(), v.resourceType] as const))));
+        },
+        () => undefined,
+      );
   }, [refresh]);
 
   const treatment = load.kind === "ready" ? load.requests.filter((r) => r.kind === "treatment" && !demoRefused.has(r.requestId)) : [];
@@ -246,6 +260,17 @@ export function RequestInbox({ patient, live, signBlock, onGrantCreated }: Reque
 
   return (
     <div className="stack">
+      <Tabs<"treatment" | "research">
+        label="Requests by kind"
+        idBase="requests"
+        value={tab}
+        onChange={(t) => setParams(t === "research" ? { tab: "research" } : {}, { replace: true })}
+        items={[
+          { id: "treatment", label: "Treatment requests", alert: load.kind === "ready" ? waiting.length : undefined, alertLabel: "waiting for your decision" },
+          { id: "research", label: "Research requests", alert: researchWaiting ?? undefined, alertLabel: "waiting for your decision" },
+        ]}
+      />
+      <div {...tabPanelProps("requests", "treatment")} hidden={tab !== "treatment"}>
       <section className="panel" aria-labelledby="treatment-heading">
         <header className="panel-head">
           <div className="row">
@@ -373,15 +398,20 @@ export function RequestInbox({ patient, live, signBlock, onGrantCreated }: Reque
           </Modal>
         )}
       </section>
+      </div>
 
-      <ResearchRequests
-        patient={patient}
-        live={live}
-        signBlock={signBlock}
-        terms={load.kind === "ready" ? load.requests.filter((r) => r.kind === "research") : null}
-        label={label}
-      />
-      <ResearchPayments patient={patient} live={live} />
+      <div {...tabPanelProps("requests", "research")} hidden={tab !== "research"} className="stack">
+        <ResearchRequests
+          patient={patient}
+          live={live}
+          signBlock={signBlock}
+          terms={load.kind === "ready" ? load.requests.filter((r) => r.kind === "research") : null}
+          label={label}
+          typeOf={(v) => types.get(v.toLowerCase()) ?? null}
+          onWaitingCount={setResearchWaiting}
+        />
+        <ResearchPayments patient={patient} live={live} />
+      </div>
     </div>
   );
 }
