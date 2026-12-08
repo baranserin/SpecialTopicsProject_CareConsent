@@ -193,7 +193,10 @@ async function main() {
     const blockNow = async () => parseInt(String(await text(".netstatus-label")).match(/block (\d+)/)?.[1] ?? "-1", 10);
     const guide = () => text(".how-now strong");
     const go = async (url) => { await send("Page.navigate", { url }); await sleep(1800); };
-    const count = async (n) => parseInt(await ev(`document.querySelector("#grp-${n} .count")?.textContent ?? (document.querySelector(".group") ? "-1" : "0")`), 10);
+    // "Shared with others" has one tab per status (1 Active, 2 Expired, 3 Revoked), each with its count.
+    const GRP = ["", "active", "expired", "revoked"];
+    const count = async (n) => parseInt(await ev(`document.querySelector("#shared-tab-${GRP[n]} .count")?.textContent ?? (document.querySelector(".group") ? "-1" : "0")`), 10);
+    const showGroup = async (n) => { await ev(`document.querySelector("#shared-tab-${GRP[n]}")?.click()`); await sleep(250); };
     const signIn = async () => {
       await waitFor("!!document.querySelector('.login-cta')");
       // First press connects the wallet; the page then preselects the wallet's own role.
@@ -388,6 +391,7 @@ async function main() {
     await shot("07-revert");
     await click(".modal .btn-outline", "Keep sharing"); await click(".panel-head .btn", "Refresh"); await sleep(1500);
     check("revoked grant moved from Active to Revoked", (await count(3)) === base.revoked + 1 && (await count(1)) === base.active, `active ${await count(1)}, revoked ${await count(3)}`);
+    await showGroup(3);
     check("revoked grant shows 'Revoked on'", /Revoked on/.test(await text(".item-grant-revoked")));
     await shot("08-revoked");
 
@@ -415,6 +419,7 @@ async function main() {
     await rpc("evm_increaseTime", [40 * 24 * 3600]); await rpc("evm_mine");
     await click(".panel-head .btn", "Refresh"); await sleep(1500);
     check("Expired group gained grants after the end date passed", (await count(2)) > base.expired, `expired ${base.expired} -> ${await count(2)}`);
+    await showGroup(2);
     check("an expired grant has no stop-sharing button", (await ev("!document.querySelector('.item-grant-expired .btn')")) === true);
     check("an unknown wallet is labelled as unknown, never given a name", (await ev("[...document.querySelectorAll('.item-grant-expired')].some(e => /Unknown wallet/.test(e.innerText))")) === true);
     await shot("09-expired");
@@ -464,7 +469,7 @@ async function main() {
     await axeCheck("the sign-in page with a connected wallet");
     await signIn(); await sleep(800);
     check("after signing in again the selection is empty and the page is the Overview", (await ev("!document.querySelector('.sharebar')")) === true && (await ev("document.querySelector('.sidebar .nav-link[aria-current=page]')?.textContent.trim()")) === "Overview");
-    await nav("Shared with others"); await waitFor("!!document.querySelector('.group')");
+    await nav("Shared with others"); await waitFor("!!document.querySelector('.group')"); await showGroup(3);
     check("privacy: after the session ended, the shared item list is gone; the page says it is kept only for the session", !/· version/.test(await text(".item-grant-revoked")) && /only for the session in which you shared/.test(await text(".item-grant-revoked")));
     check("privacy: nothing about grants or records is left in browser storage after sign-out and sign-in", (await ev(`JSON.stringify(Object.entries({...localStorage, ...sessionStorage}).filter(([k]) => !k.startsWith('shim-')))`)) === "[]", await ev(`JSON.stringify(Object.entries({...localStorage, ...sessionStorage}).filter(([k]) => !k.startsWith('shim-')))`));
 
@@ -641,7 +646,10 @@ async function main() {
       (await ev("document.querySelectorAll('.perm-table tbody tr').length")) === cBase.expired);
     check("the filter state is exposed with aria-pressed", (await ev("document.querySelector('.filters button[aria-pressed=true]')?.textContent.startsWith('Expired')")) === true);
     await click(".filters button", "All"); await sleep(200);
-    check("pending and refused requests are labelled as gateway data that is not connected", /not connected/.test(await text("section[aria-labelledby=req-heading]")));
+    await click("#access-tab-requests"); await sleep(300);
+    check("pending and refused requests are labelled as gateway data that is not connected", /not connected/.test(await text("#access-panel-requests")));
+    check("the Sent requests tab is a keyboard tab with its panel", (await ev("document.querySelector('#access-tab-requests').getAttribute('aria-selected') === 'true' && document.querySelector('#access-panel-requests')?.getAttribute('aria-labelledby') === 'access-tab-requests'")) === true);
+    await click("#access-tab-permissions"); await sleep(300);
     const noHealth = (t) => !/Amoxicillin|Metformin|diabetes|Sulfonamide|\bmg\b/i.test(t);
     check("the permissions page shows no health data", noHealth(await text("main")));
     let problems = await a11y();
@@ -769,8 +777,17 @@ async function main() {
     check("funding is confirmed on chain before the page says so", await waitFor("/Request funded/.test(document.querySelector('.notice-ok')?.innerText||'')", 20000));
     check("the fee left the researcher's balance on chain", credits() === bal0 - 40n, `${bal0} -> ${credits()}`);
     await sleep(500);
-    check("the form shows the new balance and clears the selection", new RegExp(`Available: ${bal0 - 40n} `).test(await text("#rq-fee-help")) && (await ev("document.querySelectorAll('.pick input:checked').length")) === 0, await text("#rq-fee-help"));
+    await waitFor("/test credits/.test(document.querySelector('section[data-funded] [data-balance]')?.textContent || '')", 10000);
+    check("after funding a summary replaces the form: the new balance from the chain, the fee in escrow and 'View your request'",
+      (await ev("!document.querySelector('form.rq-form') && !!document.querySelector('section[data-funded]')")) === true &&
+      (await text("section[data-funded] [data-balance]")) === `${bal0 - 40n} test credits` && /40 test credits/.test(await text("section[data-funded]")) &&
+      (await ev("[...document.querySelectorAll('section[data-funded] a')].some(a => a.textContent.trim() === 'View your request' && a.getAttribute('href').endsWith('/requests'))")) === true,
+      await text("section[data-funded] [data-balance]"));
+    await axeCheck("researcher 'New request' after funding (summary)");
     await shot("13-researcher-new");
+    await click("section[data-funded] .btn", "Create another request"); await sleep(300);
+    check("'Create another request' shows an empty form with the new balance and no selection",
+      new RegExp(`Available: ${bal0 - 40n} `).test(await text("#rq-fee-help")) && (await ev("document.querySelectorAll('.pick input:checked').length")) === 0, await text("#rq-fee-help"));
 
     await nav("Research requests"); await waitFor("!!document.querySelector('.rr-table')", 10000); await sleep(400);
     check("the balance card matches the chain", (await stat("Available balance")) === Number(bal0 - 40n), `${await stat("Available balance")}`);
@@ -811,7 +828,9 @@ async function main() {
     await click(".page-head-actions .btn", "Refresh"); await sleep(1500);
     const setRow = `.rr-table tbody tr:has([title="${hex(0xf801)}"])`;
     check("a gateway-attested settlement shows as Settled and counts as paid to the patient", /Settled/.test(await text(setRow)) && (await stat("Paid to patients")) === paid0 + 30, `paid ${paid0} -> ${await stat("Paid to patients")}`);
-    check("a settled request does not show an export; it says the export needs the gateway", /Export needs the gateway/.test(await text(setRow)) && /not connected/.test(await text("section[aria-labelledby=exp-heading]")));
+    check("a settled request does not show an export; it says the export needs the gateway, and the chain release is listed as paid without any exported records",
+      /Export needs the gateway/.test(await text(setRow)) && /no gateway, so no export can be run/.test(await text("section[aria-labelledby=exp-heading]")) &&
+      (await ev(`document.querySelector('li[data-release-id="${hex(0xe801)}"]')?.dataset.paid`)) === "yes" && (await ev("document.querySelectorAll('.export-table').length")) === 0);
     check("the balance card agrees with the chain balance", (await stat("Available balance")) === Number(credits()), `${await stat("Available balance")} vs ${credits()}`);
     problems = await a11y();
     check("a11y: 'Research requests' passes the structural audit", problems.length === 0, problems.slice(0, 3).join("; "));
@@ -863,6 +882,13 @@ async function main() {
     // ---------------------------------------------------------------- S10: the patient sees the research payment
     const patientCredits = BigInt(cast("call", RS, "creditBalances(address)(uint256)", PATIENT, "--rpc-url", RPC_URL).split(" ")[0]);
     await nav("Requests");
+    check("Requests separates treatment and research into tabs; treatment is the default and research is hidden",
+      (await waitFor("document.getElementById('requests-tab-treatment')?.getAttribute('aria-selected') === 'true'", 8000)) &&
+      (await ev("getComputedStyle(document.getElementById('requests-panel-research')).display === 'none' && getComputedStyle(document.getElementById('requests-panel-treatment')).display !== 'none' && !document.querySelector('#research-heading')?.getClientRects().length")) === true);
+    await click("#requests-tab-research", "Research requests");
+    check("the Research tab shows the research panel and keeps the choice in the address (?tab=research)",
+      (await waitFor("!document.getElementById('requests-panel-research').hidden && location.search.includes('tab=research')", 5000)) &&
+      (await ev("getComputedStyle(document.getElementById('requests-panel-treatment')).display === 'none' && !document.querySelector('#treatment-heading')?.getClientRects().length && getComputedStyle(document.getElementById('requests-panel-research')).display !== 'none'")) === true);
     await waitFor("!!document.querySelector('section[aria-labelledby=payments-heading] table, section[aria-labelledby=payments-heading] .state-empty')", 15000);
     const payText = await text("section[aria-labelledby=payments-heading]");
     const payRows = await ev(`[...document.querySelectorAll('section[aria-labelledby=payments-heading] tbody tr')].filter(r => r.querySelector('[title="${hex(0xf801)}"]') && r.querySelector('[title="${hex(0xe801)}"]')).length`);

@@ -466,6 +466,8 @@ async function main() {
         t.replace(/\s+/g, " ").slice(0, 200));
     }
     const actText = await text("main");
+    check("Activity's header shows the live gateway session, not 'feature not available yet'",
+      /Gateway · signed in/.test(await text(".ph-marks")) && !/not available yet|not connected/.test(await text(".ph-marks")), await text(".ph-marks"));
     check("H06 Activity shows none of P02's receipts", !(await ev(`!!document.querySelector('li[data-release-id="${lc(relP2)}"]')`)));
     check("Activity carries the 'a release does not mean anyone read the data' notice", /does not mean the person opened or read the data/.test(actText));
     await shot("1-activity-live");
@@ -473,6 +475,8 @@ async function main() {
     await nav("Overview");
     await waitFor(`!!document.querySelector('tr[data-release-id="${lc(rel1)}"]')`, 30000);
     await waitFor(`/Verified/.test(document.querySelector('tr[data-release-id="${lc(rel1)}"]')?.innerText || '')`, 15000);
+    check("Overview's header shows the live gateway session, not 'feature not available yet'",
+      /Gateway · signed in/.test(await text(".ph-marks")) && !/not available yet|not connected/.test(await text(".ph-marks")), await text(".ph-marks"));
     const ovRows = await ev(`[...document.querySelectorAll('tr[data-release-id]')].map(tr=>[tr.dataset.releaseId, tr.querySelector('td:last-child').innerText.trim()])`);
     await nav("Activity");
     await waitFor("!!document.querySelector('li[data-release-id]')", 30000);

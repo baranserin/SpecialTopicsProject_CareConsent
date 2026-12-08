@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { GATEWAY_GAP } from "../../api/records";
+import { USE_MOCK } from "../../api/records";
+import { loadAccessRequests, type AccessRequestItem } from "../../api/requests";
+import {
+  checkSettlement, classifyExportFailure, clearTermsDraft, loadTermsDraft, researchStage, runExport, sendTerms, termsErrorMessage,
+  type ExportFailure, type ExportResult, type ResearchStage,
+} from "../../api/research";
+import { listGrantsReceived, type GrantRow } from "../../chain/grants";
+import { checkAnchor, listReleasesTo, type OnChainRelease } from "../../chain/releases";
+import { ResearchExportFailure, ResearchExportView, type AnchorCheck } from "../../components/ResearchExport";
 import { useWorkspace } from "../../app/workspace";
 import { timeLeft } from "../../chain/grantView";
 import { loadResearcherLedger, refundExpired, type ResearchRequestRow } from "../../chain/research";
@@ -15,7 +23,7 @@ import { PageHeader } from "../../components/PageHeader";
 import { Recipient } from "../../components/Recipient";
 import { AccessDenied, EmptyState, Loading, ServiceUnavailable } from "../../components/StatusMessage";
 import { TxProgress } from "../../components/TxProgress";
-import { RequestStatus, type Address, type UnixSeconds } from "../../types/models";
+import { GrantStatus, Purpose, RequestStatus, type Address, type Bytes32, type UnixSeconds } from "../../types/models";
 import { NETWORK_NAME } from "../../wallet/wallet";
 
 type Filter = "all" | "waiting" | "expired" | "settled" | "returned";
@@ -38,8 +46,30 @@ const STATUS: Record<number, { label: string; className: string }> = {
 
 type LoadState =
   | { kind: "loading" }
-  | { kind: "ready"; rows: ResearchRequestRow[]; balance: bigint; chainTime: UnixSeconds }
+  | { kind: "ready"; rows: ResearchRequestRow[]; balance: bigint; chainTime: UnixSeconds; gw: AccessRequestItem[] | null; grants: GrantRow[]; releases: OnChainRelease[] }
   | { kind: "unavailable" };
+
+type ExportState =
+  | { phase: "idle" }
+  | { phase: "running"; requestId: Bytes32 }
+  | { phase: "done"; result: ExportResult; anchor: AnchorCheck }
+  | { phase: "failed"; requestId: Bytes32; grantId: Bytes32; kind: ExportFailure };
+
+/** Where the request stands, and the next step, in one line each. */
+const STAGE_TEXT: Record<Exclude<ResearchStage, "closed">, string> = {
+  "needs-terms": "Next: send the terms so the patient can review the request.",
+  "awaiting-approval": "Next: nothing for you to do until the patient decides.",
+  "ready-to-export": "Next: export the approved records once.",
+  exported: "Next: the payment settles on the chain once the export was delivered.",
+};
+
+/** The badge of a funded request once the gateway's stage is known: what is true now, not only the chain status. */
+const STAGE_BADGE: Record<Exclude<ResearchStage, "closed">, { label: string; className: string }> = {
+  "needs-terms": { label: "Terms not sent", className: "badge-warn" },
+  "awaiting-approval": { label: "Waiting for the patient", className: "badge-warn" },
+  "ready-to-export": { label: "Approved", className: "badge-active" },
+  exported: { label: "Exported", className: "badge-active" },
+};
 
 const credits = (n: bigint) => `${n.toString()} test credit${n === 1n ? "" : "s"}`;
 
@@ -51,12 +81,22 @@ export function ResearcherRequestsPage() {
   const [target, setTarget] = useState<ResearchRequestRow | null>(null);
   const [tx, setTx] = useState<TxState>({ phase: "idle" });
   const [notice, setNotice] = useState<string | null>(null);
+  const [exp, setExp] = useState<ExportState>({ phase: "idle" });
+  const [termsBusy, setTermsBusy] = useState<Bytes32 | null>(null);
+  const [termsError, setTermsError] = useState<string | null>(null);
+  const [payCheck, setPayCheck] = useState<{ releaseId: Bytes32; text: string } | null>(null);
 
   const refresh = useCallback(async (me: Address) => {
     setLoad((l) => (l.kind === "ready" ? l : { kind: "loading" }));
     try {
-      const data = await loadResearcherLedger(me);
-      setLoad({ kind: "ready", ...data });
+      const [data, gw, grants, releases] = await Promise.all([
+        loadResearcherLedger(me),
+        // The gateway is read separately: when it is down the chain ledger still shows, without the terms.
+        USE_MOCK ? Promise.resolve(null) : loadAccessRequests().catch(() => null),
+        listGrantsReceived(me).then((g) => g.rows.filter((r) => r.grant.purpose === Purpose.Research)),
+        listReleasesTo(me).then((r) => r.filter((x) => x.purpose === Purpose.Research)),
+      ]);
+      setLoad({ kind: "ready", ...data, gw: gw ? gw.filter((r) => r.kind === "research") : null, grants, releases });
     } catch {
       setLoad({ kind: "unavailable" });
     }
@@ -83,6 +123,65 @@ export function ResearcherRequestsPage() {
 
   const busy = tx.phase === "awaiting-signature" || tx.phase === "pending";
 
+  /** The patient's Research grants matching this request's commitment, and an export release under one of them. */
+  function factsFor(r: ResearchRequestRow) {
+    if (load.kind !== "ready") return { stage: "closed" as ResearchStage, grant: null, release: null, terms: null };
+    const sameScope = load.grants.filter((g) => g.grant.owner.toLowerCase() === r.patient.toLowerCase() && g.grant.scopeCommitment.toLowerCase() === r.scopeCommitment.toLowerCase());
+    const grant = sameScope.find((g) => g.status === GrantStatus.Active) ?? null;
+    const ids = new Set(sameScope.map((g) => g.grant.grantId.toLowerCase()));
+    const release = load.releases.find((x) => ids.has(x.grantId.toLowerCase()) && x.recordedAt >= r.fundedAt) ?? null;
+    const terms = load.gw?.find((t) => t.requestId.toLowerCase() === r.requestId.toLowerCase() && t.studyPurpose) ?? null;
+    const stage = researchStage({ funded: r.status === RequestStatus.Funded, hasTerms: !!terms, activeResearchGrant: !!grant, exportRelease: !!release });
+    return { stage, grant, release, terms };
+  }
+
+  async function resendTerms(r: ResearchRequestRow) {
+    if (!account) return;
+    const d = loadTermsDraft(account, r.requestId);
+    if (!d) return;
+    setTermsBusy(r.requestId);
+    setTermsError(null);
+    try {
+      await sendTerms(r.requestId, d.studyPurpose, d.fields, d.versionIds);
+      clearTermsDraft(account, r.requestId);
+      setNotice("Terms sent. The patient can now review and approve the request.");
+      await refresh(account);
+    } catch (e) {
+      setTermsError(termsErrorMessage(e));
+    } finally {
+      setTermsBusy(null);
+    }
+  }
+
+  /** Safe settlement retry (TC-ERR-002): the gateway reads the chain first and never pays twice. */
+  async function checkPayment(releaseId: Bytes32) {
+    setPayCheck({ releaseId, text: "Checking…" });
+    try {
+      const r = await checkSettlement(releaseId);
+      setPayCheck({ releaseId, text: r.settlement === "settled" ? "Paid to the patient, once." : `Settlement: ${r.settlement}. Nothing was paid twice.` });
+      if (account) await refresh(account);
+    } catch {
+      setPayCheck({ releaseId, text: "The gateway refused or could not check the payment (for example, the delivery was not confirmed). Nothing was paid." });
+    }
+  }
+
+  async function exportNow(requestId: Bytes32, grantId: Bytes32) {
+    setNotice(null);
+    setExp({ phase: "running", requestId });
+    let result: ExportResult;
+    try {
+      result = await runExport(requestId, grantId);
+    } catch (e) {
+      setExp({ phase: "failed", requestId, grantId, kind: classifyExportFailure(e) });
+      return;
+    }
+    setExp({ phase: "done", result, anchor: "checking" });
+    // Read at the block the gateway names: the wallet's own "latest" may still be one block behind.
+    const anchor: AnchorCheck = await checkAnchor({ releaseId: result.releaseId, receiptCommitment: result.receipt.receiptCommitment, anchorBlock: result.receipt.anchorBlock });
+    setExp((x) => (x.phase === "done" && x.result.releaseId === result.releaseId ? { phase: "done", result, anchor } : x));
+    if (account) void refresh(account);
+  }
+
   async function confirmRefund() {
     if (!target || !account) return;
     const result = await refundExpired(target.requestId, account, setTx);
@@ -95,7 +194,7 @@ export function ResearcherRequestsPage() {
 
   const header = (
     <PageHeader
-      sources={["chain", "gateway"]}
+      sources={USE_MOCK ? ["chain", "gateway"] : ["chain", "gateway-live"]}
       title="Research requests"
       description="Requests you funded with test credits, read from the chain. Test credits have no monetary value."
       actions={
@@ -127,24 +226,24 @@ export function ResearcherRequestsPage() {
       {header}
 
       <div className="stat-grid">
-        <StatCard icon="key" label="Available balance" value={load.kind === "ready" ? load.balance.toString() : 0} hint="Test credits you can use for new requests." source="chain" loading={loading} />
+        <StatCard icon="key" label="Available balance" value={load.kind === "ready" ? load.balance.toString() : 0} hint="Test credits you can use for new requests. No real money." source="chain" loading={loading} />
         <StatCard
           icon="lock"
           label="Held in escrow"
           value={L ? (L.waiting.credits + L.refundable.credits).toString() : 0}
-          hint={L ? `${L.waiting.count} waiting, ${L.refundable.count} expired` : "Waiting or expired requests."}
+          hint={L ? `Locked for ${L.waiting.count} open and ${L.refundable.count} expired request${L.waiting.count + L.refundable.count === 1 ? "" : "s"}; paid out or returned later.` : "Locked for open or expired requests."}
           source="chain"
           loading={loading}
         />
-        <StatCard icon="check" label="Paid to patients" value={L ? L.settled.credits.toString() : 0} hint={L ? `${L.settled.count} settled release${L.settled.count === 1 ? "" : "s"}` : "Settled releases."} source="chain" loading={loading} />
-        <StatCard icon="activity" label="Returned to you" value={L ? L.returned.credits.toString() : 0} hint={L ? `${L.returned.count} refused or refunded` : "Refused or refunded."} source="chain" loading={loading} />
+        <StatCard icon="check" label="Paid to patients" value={L ? L.settled.credits.toString() : 0} hint={L ? `Paid for ${L.settled.count} exported release${L.settled.count === 1 ? "" : "s"}; final.` : "Paid for exported releases; final."} source="chain" loading={loading} />
+        <StatCard icon="activity" label="Returned to you" value={L ? L.returned.credits.toString() : 0} hint={L ? `Back in your balance from ${L.returned.count} refused or refunded request${L.returned.count === 1 ? "" : "s"}.` : "Back in your balance from refused or refunded requests."} source="chain" loading={loading} />
       </div>
 
       {load.kind === "ready" && L && (
         <section className="panel" aria-labelledby="cr-heading">
           <header className="viz-head">
             <h2 id="cr-heading">Where your test credits are</h2>
-            <span className="small muted">Read from the chain. Test credits have no monetary value.</span>
+            <span className="small muted">Read from the chain. Test credits only: no real money is involved.</span>
           </header>
           <CreditBar available={load.balance} escrow={L.waiting.credits + L.refundable.credits} paid={L.settled.credits} />
         </section>
@@ -165,7 +264,7 @@ export function ResearcherRequestsPage() {
             <span className="row-tools">
               <InfoTip align="end">
                 <p>The chain stores the patient, the fee, the expiry and a commitment to the requested record versions.</p>
-                <p>The study purpose, the requested fields and the export itself are handled by the gateway, {GATEWAY_GAP}.</p>
+                <p>The study purpose, the requested fields and the export itself are handled by the gateway. The export happens once; the patient is paid after it was delivered.</p>
               </InfoTip>
               <SourceChip source="chain" />
             </span>
@@ -181,6 +280,10 @@ export function ResearcherRequestsPage() {
           )}
         </header>
 
+        {load.kind === "ready" && !USE_MOCK && load.gw === null && (
+          <p className="notice notice-warn" role="status">The gateway could not be reached, so terms and exports are not shown. The chain ledger below is complete.</p>
+        )}
+        {termsError && <p className="notice notice-error" role="alert">{termsError}</p>}
         {load.kind === "loading" && <Loading label="Reading your research requests from the chain…" />}
         {load.kind === "unavailable" && (
           <ServiceUnavailable
@@ -211,8 +314,11 @@ export function ResearcherRequestsPage() {
               <tbody>
                 {view!.shown.map((r) => {
                   const st = STATUS[r.status] ?? { label: "Unknown", className: "badge-neutral" };
+                  const f = factsFor(r);
+                  const stageText = f.stage !== "closed" && !USE_MOCK && load.gw !== null ? STAGE_TEXT[f.stage] : null;
+                  const badge = stageText && f.stage !== "closed" ? STAGE_BADGE[f.stage] : st;
                   return (
-                    <tr key={r.requestId} className="rr-row">
+                    <tr key={r.requestId} className="rr-row" data-request-id={r.requestId.toLowerCase()} data-stage={f.stage}>
                       <td data-label="Patient">
                         <span className="cell-stack">
                           <Recipient address={r.patient} />
@@ -231,14 +337,38 @@ export function ResearcherRequestsPage() {
                           </span>
                         )}
                       </td>
-                      <td data-label="Status"><span className={`badge ${st.className}`}>{st.label}</span></td>
+                      <td data-label="Status">
+                        <span className="cell-stack status-cell">
+                          <span className={`badge status-badge ${badge.className}`}>{badge.label}</span>
+                          {stageText && <span className="small muted">{stageText}</span>}
+                        </span>
+                      </td>
                       <td data-label="Action">
-                        {canRefund(r.status) ? (
+                        {stageText && f.stage === "needs-terms" ? (
+                          account && loadTermsDraft(account, r.requestId) ? (
+                            <button type="button" className="btn btn-sm" disabled={termsBusy !== null} onClick={() => void resendTerms(r)}>
+                              {termsBusy === r.requestId ? "Sending…" : "Send terms again"}
+                            </button>
+                          ) : (
+                            <span className="small muted">The terms are not held in this tab (they are kept only until sign-out, in the tab that funded the request). The request can be refunded after it expires.</span>
+                          )
+                        ) : stageText && f.stage === "ready-to-export" && f.grant ? (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            disabled={exp.phase === "running"}
+                            onClick={() => void exportNow(r.requestId, f.grant!.grant.grantId)}
+                          >
+                            {exp.phase === "running" && exp.requestId === r.requestId ? "Exporting…" : "Export"}
+                          </button>
+                        ) : stageText && f.stage === "exported" ? (
+                          <span className="small muted">Exported once; see payment state below</span>
+                        ) : canRefund(r.status) ? (
                           <button type="button" className="btn btn-outline btn-sm" onClick={() => { setTx({ phase: "idle" }); setNotice(null); setTarget(r); }}>
-                            Refund…
+                            Refund
                           </button>
                         ) : r.status === RequestStatus.Settled ? (
-                          <span className="small muted">Export needs the gateway</span>
+                          <span className="small muted">{USE_MOCK ? "Export needs the gateway" : "Exported and paid"}</span>
                         ) : r.status === RequestStatus.Funded ? (
                           <span className="small muted">No action needed</span>
                         ) : (
@@ -254,17 +384,60 @@ export function ResearcherRequestsPage() {
         )}
       </section>
 
+      {exp.phase === "running" && <Loading label="The gateway is preparing the export…" />}
+      {exp.phase === "failed" && <ResearchExportFailure kind={exp.kind} onRetry={() => void exportNow(exp.requestId, exp.grantId)} />}
+      {exp.phase === "done" && <ResearchExportView key={exp.result.releaseId} result={exp.result} anchor={exp.anchor} />}
+
       <section className="panel" aria-labelledby="exp-heading">
         <header className="panel-head">
           <div className="row">
-            <h2 id="exp-heading">Exports</h2>
-            <SourceChip source="gateway" />
+            <h2 id="exp-heading">Exports anchored on the chain</h2>
+            <SourceChip source="chain" />
           </div>
+          <p className="small muted">
+            Each export the gateway released to you, as recorded on the chain. The gateway does not keep a copy to show again:
+            the records are shown once, right after the export.
+          </p>
+          {USE_MOCK && (
+            <p className="notice notice-info" data-exports="no-gateway">
+              This synthetic setup has no gateway, so no export can be run or shown here. Releases below are read from the chain only.
+            </p>
+          )}
         </header>
-        <p className="notice notice-info">
-          Approved exports are delivered by the gateway, {GATEWAY_GAP}, so none are listed. A settled request
-          above shows only what the chain recorded: the fee was paid once for one gateway-attested release.
-        </p>
+        {load.kind === "ready" && load.releases.length === 0 && (
+          <EmptyState title="No exports yet" detail="An export appears here once the patient approved and you exported. This is not an error." />
+        )}
+        {load.kind === "ready" && load.releases.length > 0 && (
+          <ul className="item-list">
+            {load.releases.map((x) => {
+              const settled = load.rows.find((r) => r.settledReleaseId.toLowerCase() === x.releaseId.toLowerCase());
+              return (
+                <li key={x.releaseId} className="item" data-release-id={x.releaseId.toLowerCase()} data-paid={settled ? "yes" : "no"}>
+                  <div className="row item-head">
+                    <strong className="mono" title={x.releaseId}>Release {shortHex(x.releaseId, 8, 6)}</strong>
+                    <span className={`badge ${settled ? "badge-ok" : "badge-warn"}`}>{settled ? "Paid to the patient" : "Not paid on the chain"}</span>
+                  </div>
+                  <dl className="kv small">
+                    <dt>Recorded</dt>
+                    <dd>{formatEpoch(x.recordedAt)} (chain time)</dd>
+                    <dt>Receipt commitment</dt>
+                    <dd className="mono" title={x.receiptCommitment}>{shortHex(x.receiptCommitment, 12, 10)}</dd>
+                    <dt>Transaction</dt>
+                    <dd className="mono" title={x.txHash}>{shortHex(x.txHash, 10, 8)}</dd>
+                  </dl>
+                  {!settled && !USE_MOCK && (
+                    <div className="item-actions">
+                      <button type="button" className="btn btn-outline btn-sm" onClick={() => void checkPayment(x.releaseId)} disabled={payCheck?.text === "Checking…"}>
+                        Check payment
+                      </button>
+                    </div>
+                  )}
+                  {payCheck?.releaseId === x.releaseId && <p className="small" role="status">{payCheck.text}</p>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
 
       {target && (

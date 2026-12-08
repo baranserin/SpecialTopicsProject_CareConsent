@@ -134,10 +134,11 @@ export function SelectionSummary({
       )}
 
       {open && scope && "value" in scope && (
-        <Modal title="Share record versions" locked={busy} onClose={closeDialog}>
+        <Modal title="Share record versions" showTitle locked={busy} onClose={closeDialog}>
           <GrantForm
             patient={patientAddress}
             scopeCommitment={scope.value}
+            versionIds={items.map((i) => i.version.versionId)}
             versionCount={items.length}
             itemLabels={labels}
             signBlock={signBlock}

@@ -1,4 +1,5 @@
 import { clearGrantMemory } from "../chain/grantMemory";
+import { clearAllTermsDrafts } from "../api/termsDraft";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getAddress } from "ethers";
 import { onGatewaySessionExpired } from "../api/gateway";
@@ -124,11 +125,16 @@ export function useWallet(enabled = true): UseWallet {
 
   // A gateway session ends with the UI session: account or network change, sign-out, expiry. The
   // gateway cannot see wallet changes itself, so the browser logs out (TC-AUTH-001 step 3).
+  // A researcher's unsent terms draft ends with a signed-in session too, but not on the first render of
+  // a reload (no session yet), so a failed send can still be repeated after signing in again.
+  const hadSession = useRef(false);
   useEffect(() => {
     if (!session) {
       void gatewayLogout();
       clearGrantMemory();
+      if (hadSession.current) clearAllTermsDrafts();
     }
+    hadSession.current = session !== null;
   }, [session]);
 
   // The gateway refused the token (expired, restarted, logged out elsewhere): end the session here too.

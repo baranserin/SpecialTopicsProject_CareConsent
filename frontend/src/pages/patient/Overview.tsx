@@ -219,6 +219,21 @@ function LiveOverview() {
     };
   }, [live, grantsVersion]);
 
+  // Live gateway mode: treatment requests waiting for the patient (GET /api/access-requests).
+  const [treatmentWaiting, setTreatmentWaiting] = useState<number | null | "unavailable">(null);
+  useEffect(() => {
+    if (!live || USE_MOCK) return;
+    let current = true;
+    setTreatmentWaiting(null);
+    loadAccessRequests().then(
+      (r) => current && setTreatmentWaiting(r.filter((x) => x.kind === "treatment" && x.status === "pending" && !x.grantId).length),
+      () => current && setTreatmentWaiting("unavailable"),
+    );
+    return () => {
+      current = false;
+    };
+  }, [live, grantsVersion]);
+
   // Live gateway mode: the patient's receipts (GET /api/receipts), hashed in the browser for the check.
   // Without the gateway they stay empty, so nothing is marked Verified.
   const [gatewayReceipts, setGatewayReceipts] = useState<Map<string, AccessReceipt>>(() => new Map());
@@ -283,7 +298,7 @@ function LiveOverview() {
   return (
     <>
       <PageHeader
-        sources={["chain", "gateway"]}
+        sources={["chain", "gateway-live"]}
         title="Overview"
         description="What you share, who can still receive it and what the gateway released, read from the chain."
         actions={
@@ -381,7 +396,13 @@ function LiveOverview() {
                     <strong>Treatment requests</strong>
                     <span className="small muted">Clinicians ask through the gateway.</span>
                   </span>
-                  <SourceChip source="gateway" />
+                  {USE_MOCK ? (
+                    <SourceChip source="gateway" />
+                  ) : (
+                    <span className="waiting-count num" data-waiting="treatment" title={treatmentWaiting === "unavailable" ? "The gateway could not be reached" : undefined}>
+                      {treatmentWaiting === null ? "…" : treatmentWaiting === "unavailable" ? "–" : treatmentWaiting}
+                    </span>
+                  )}
                 </li>
                 <li>
                   <span>

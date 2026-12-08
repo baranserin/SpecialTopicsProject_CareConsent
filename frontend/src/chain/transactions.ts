@@ -118,6 +118,8 @@ export async function chainNonce(signer: Signer): Promise<{ nonce: number }> {
 
 /** Dispatched on `window` after every confirmed transaction. */
 export const TX_CONFIRMED_EVENT = "careconsent:tx-confirmed";
+/** The chain moved without a transaction of this page (for example the gateway anchored a release): re-read the head. */
+export const CHAIN_MOVED_EVENT = "careconsent:chain-moved";
 
 function isUserRejection(e: unknown): boolean {
   if (isError(e, "ACTION_REJECTED")) return true;

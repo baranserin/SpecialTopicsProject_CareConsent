@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { formatEther } from "ethers";
 import { readChainStatus, type ChainStatus } from "../chain/chainStatus";
 import { CONTRACT_ADDRESSES, CONTRACT_NAMES, type ContractName } from "../chain/contracts";
-import { TX_CONFIRMED_EVENT } from "../chain/transactions";
+import { CHAIN_MOVED_EVENT, TX_CONFIRMED_EVENT } from "../chain/transactions";
 import { Icon } from "../components/icons";
 import { formatEpoch, shortHex } from "../components/format";
 import { getBrowserProvider, NETWORK_NAME } from "../wallet/wallet";
@@ -51,9 +51,11 @@ export function NetworkStatus() {
   useEffect(() => {
     const quiet = () => void refresh(true);
     window.addEventListener(TX_CONFIRMED_EVENT, quiet);
+    window.addEventListener(CHAIN_MOVED_EVENT, quiet);
     window.addEventListener("focus", quiet);
     return () => {
       window.removeEventListener(TX_CONFIRMED_EVENT, quiet);
+      window.removeEventListener(CHAIN_MOVED_EVENT, quiet);
       window.removeEventListener("focus", quiet);
     };
   }, [refresh]);

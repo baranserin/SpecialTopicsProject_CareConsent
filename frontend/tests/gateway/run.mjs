@@ -41,7 +41,8 @@ const fixture = (p) => readFileSync(join(REPO, "semantic", "fixtures", p), "utf8
 const PATIENT = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"; // #2, bound to P01 in the dev profile
 const CLINICIAN = "0x90F79bf6EB2c4f870365E785982E1f101E93b906"; // #3
 const RESEARCHER = "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65"; // #4
-const NO_ROLE = "0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc"; // #5, no role on the gateway
+// Anvil #7: no role on the gateway. (#5 and #6 receive test-only roles in the receipts and flows stacks.)
+const NO_ROLE = "0x14dC79964da2C08b23698B3D3cc7Ca32193d9955";
 
 const BROWSER_CANDIDATES = [
   env.BROWSER_PATH,
@@ -257,23 +258,26 @@ async function main() {
     check("Overview counts the patient's gateway records, not synthetic ones",
       /Gateway/.test(ovRecords) && !ovDemo && !/These records are synthetic/.test(ovRecords), ovRecords.replace(/\s+/g, " ").slice(0, 70));
     await nav("Requests");
-    await waitFor("/does not offer treatment access requests yet/.test(document.querySelector('main')?.innerText || '')");
+    // The gateway now serves GET /api/access-requests: this patient has none, which is an empty state.
+    await waitFor("/No treatment requests waiting/.test(document.querySelector('main')?.innerText || '')", 20000);
     const reqText = await text("main");
-    check("Requests says the gateway does not offer access requests yet (not an outage, no demo data)", /does not offer treatment access requests yet/.test(reqText) && !/Service unavailable/.test(reqText) && !/synthetic demo data/.test(reqText));
+    check("Requests reads the live gateway: an empty list, not an outage, no demo data and no 'not offered yet' wording",
+      /No treatment requests waiting/.test(reqText) && /Gateway · signed in/.test(await text(".ph-marks")) && !/Service unavailable/.test(reqText) &&
+      !/Demo data|synthetic demo data/.test(reqText) && !/does not offer|not connected yet/.test(reqText));
     await nav("Activity");
-    // A gateway with GET /api/receipts (IR-03) is read; an older one is named as not offering it. The
-    // receipt verification itself is checked in tests/gateway/receipts.mjs.
-    await waitFor("!!document.querySelector('main li[data-release-id], main .state-empty') || /Receipt details are not available yet/.test(document.querySelector('main')?.innerText || '')", 30000);
+    // The gateway on main serves GET /api/receipts (IR-03): Activity must read it, never fall back to
+    // "not available yet". The receipt verification itself is checked in tests/gateway/receipts.mjs.
+    await waitFor("!!document.querySelector('main li[data-release-id], main .state-empty') || /Receipt details are not available yet|could not be loaded/.test(document.querySelector('main')?.innerText || '')", 30000);
     const actText = await text("main");
     const readReceipts = requests.some((r) => r.url === "/api/receipts" && /^Bearer /.test(r.auth ?? ""));
-    check("Activity reads GET /api/receipts with the session token (or says the gateway does not offer it), and loads it",
-      (readReceipts && !/could not be loaded/.test(actText)) || /Receipt details are not available yet/.test(actText),
-      readReceipts ? "read /api/receipts" : actText.replace(/\s+/g, " ").slice(0, 200));
+    check("Activity reads GET /api/receipts with the session token and loads it (no 'not available yet', no load failure)",
+      readReceipts && !/could not be loaded/.test(actText) && !/Receipt details are not available yet/.test(actText),
+      readReceipts ? actText.replace(/\s+/g, " ").slice(0, 200) : "GET /api/receipts was not read with a session token");
 
     // ------------------------------------------------ records from the gateway (S1)
     await nav("My records");
     await waitFor("/Gateway · signed in/.test(document.querySelector('.ph-marks')?.innerText || '')");
-    check("My records shows the live gateway session in its header", /Gateway · signed in until/.test(await text(".ph-marks")));
+    check("My records shows the live gateway session in its header", /Gateway · signed in · session ends/.test(await text(".ph-marks")));
     const recordsCall = requests.find((r) => r.url === "/api/records");
     check("records are read from GET /api/records with the bearer token", !!recordsCall && /^Bearer [A-Za-z0-9_-]+$/.test(recordsCall.auth ?? ""));
     await waitFor("!!document.querySelector('.records-actions .btn, .state-empty .btn')");
@@ -475,9 +479,13 @@ async function main() {
     await liveWording("clinician", ["Patient access", "Clinical queries", "Request access"]);
     await nav("Clinical queries");
     await waitFor("!!document.querySelector('#run-why')", 15000);
-    check("Clinical queries says the gateway does not offer the query service yet, and Run stays disabled",
-      /does not offer the query service yet/.test(await text("main")) && /does not answer clinical questions yet/.test(await text("#run-why")) &&
-      (await ev("document.querySelector('[aria-describedby=run-why]').disabled")) === true, (await text(".notice-warn")).slice(0, 120));
+    // The query service is connected: Run is enabled and nothing is requested until it is pressed
+    // (running each template is covered by tests/gateway/flows.mjs).
+    const queryCalls = requests.filter((r) => r.url.startsWith("/api/queries/")).length;
+    check("Clinical queries is connected to the gateway: Run is enabled, the header shows the live gateway, and nothing is queried before Run",
+      !/does not offer|not connected/.test(await text("main")) && /source version and the receipt/.test(await text("#run-why")) &&
+      (await ev("document.querySelector('[aria-describedby=run-why]').disabled")) === false && /Gateway · signed in/.test(await text(".ph-marks")) &&
+      queryCalls === 0, await text("#run-why"));
     await ev(`window.__wallet.permit([${JSON.stringify(RESEARCHER)}])`);
     await waitFor("location.pathname === '/login'", 10000);
     await liveWording("researcher", ["Research requests", "New request"]);

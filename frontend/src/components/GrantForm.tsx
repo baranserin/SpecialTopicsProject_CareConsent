@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { getAddress, isAddress } from "ethers";
 import { ANVIL_ACCOUNTS } from "../mocks/mockData";
+import { USE_MOCK } from "../api/records";
+import { registerScope, scopeErrorMessage } from "../api/scopes";
 import { EXPIRY_PRESETS, createGrant, readGrant, readNextBlockTime } from "../chain/grants";
 import type { TxState } from "../chain/transactions";
 import { PURPOSE_LABEL, Purpose, type Address, type Bytes32 } from "../types/models";
 import { formatEpoch, shortHex } from "./format";
+import { Icon } from "./icons";
 import { TxProgress } from "./TxProgress";
 
 const CUSTOM = "custom";
@@ -18,6 +21,8 @@ const DURATION_HINT: Record<string, string> = {
 interface GrantFormProps {
   patient: Address;
   scopeCommitment: Bytes32;
+  /** The versions behind `scopeCommitment`; registered with the gateway before the wallet signs (IR-02). */
+  versionIds: Bytes32[];
   versionCount: number;
   /** Readable names of the record versions being shared. */
   itemLabels: string[];
@@ -32,15 +37,20 @@ interface GrantFormProps {
   onCancel: () => void;
   /** Called once the grant is confirmed on chain and read back. */
   onCreated: (grantId: Bytes32) => void;
+  /** Shown on the confirmation screen above its button (for example the link to a request). */
+  doneNote?: ReactNode;
 }
 
 type Step = 1 | 2 | 3;
+type ScopeState = { phase: "idle" | "registering" | "registered" } | { phase: "failed"; message: string };
+
 const STEP_LABELS = ["Who", "How long", "Confirm"];
 
 /** Treatment-sharing wizard: who → how long → review and confirm in MetaMask. */
 export function GrantForm({
   patient,
   scopeCommitment,
+  versionIds,
   versionCount,
   itemLabels,
   signBlock,
@@ -50,17 +60,19 @@ export function GrantForm({
   onProgress,
   onCancel,
   onCreated,
+  doneNote,
 }: GrantFormProps) {
   const [step, setStep] = useState<Step>(fixedRecipient ? 2 : 1);
   const [recipientChoice, setRecipientChoice] = useState<string>(fixedRecipient ?? ANVIL_ACCOUNTS.clinician);
   const [customRecipient, setCustomRecipient] = useState("");
   const [expiryId, setExpiryId] = useState(EXPIRY_PRESETS[0].id);
   const [tx, setTx] = useState<TxState>({ phase: "idle" });
+  const [scope, setScope] = useState<ScopeState>({ phase: "idle" });
   const [doneGrant, setDoneGrant] = useState<{ id: Bytes32; expiresAt: number } | null>(null);
   const [chainNow, setChainNow] = useState<number | null>(null);
 
   const canSign = signBlock === null;
-  const busy = tx.phase === "awaiting-signature" || tx.phase === "pending";
+  const busy = tx.phase === "awaiting-signature" || tx.phase === "pending" || scope.phase === "registering";
   useEffect(() => onBusyChange?.(busy), [busy, onBusyChange]);
   useEffect(() => {
     onProgress?.(doneGrant ? "done" : step === 3 ? "review" : "choose");
@@ -116,6 +128,17 @@ export function GrantForm({
 
   async function submit() {
     if (!recipient) return;
+    // IR-02: the gateway must hold the list before the grant exists. Registering again is harmless.
+    if (!USE_MOCK && scope.phase !== "registered") {
+      setScope({ phase: "registering" });
+      try {
+        await registerScope(patient, versionIds);
+        setScope({ phase: "registered" });
+      } catch (e) {
+        setScope({ phase: "failed", message: scopeErrorMessage(e) });
+        return;
+      }
+    }
     const result = await createGrant(
       { patient, grantee: recipient, purpose: Purpose.Treatment, scopeCommitment, durationSeconds: preset.seconds },
       setTx,
@@ -174,13 +197,21 @@ export function GrantForm({
   if (doneGrant) {
     return (
       <div className="wizard" aria-live="polite">
-        <h3>Permission created</h3>
-        <p className="notice notice-ok" role="status">
-          Confirmed on the chain. The recipient can receive only the record versions below, for this purpose, until the
-          end date.
-        </p>
+        <div className="done-head">
+          <span className="done-icon" aria-hidden="true"><Icon name="check" size={20} /></span>
+          <div>
+            <h3>Permission created</h3>
+            <p className="small muted" role="status">Confirmed on the chain.</p>
+          </div>
+        </div>
         {summary}
-        <p className="small muted">You can end this permission at any time under “Shared with others”.</p>
+        <p className="small muted">
+          {USE_MOCK
+            ? "Synthetic setup: no gateway holds this list of versions, so nothing can be released under it here."
+            : "The gateway holds exactly this list of versions (registered before you signed), so it can release only these, for this purpose, until the end date."}{" "}
+          You can end it at any time under “Shared with others”.
+        </p>
+        {doneNote}
         <details className="tech">
           <summary>Technical details</summary>
           <dl className="kv small">
@@ -282,9 +313,11 @@ export function GrantForm({
               </button>
             ))}
           </div>
-          <p className="small muted">
-            Access ends {expiryText}. You can end it earlier whenever you like.
-          </p>
+          <div className="expiry-callout" role="status">
+            <span className="expiry-label">Access ends</span>
+            <span className="expiry-value">{expiryText}</span>
+            <span className="small muted">You can end it earlier whenever you like.</span>
+          </div>
         </section>
       )}
 
@@ -307,6 +340,16 @@ export function GrantForm({
           {signBlock && (
             <p className="notice notice-warn" role="status">
               {signBlock}
+            </p>
+          )}
+          {scope.phase === "registering" && (
+            <p className="notice notice-info" role="status">
+              Registering the list of versions with the gateway. MetaMask opens next.
+            </p>
+          )}
+          {scope.phase === "failed" && (
+            <p className="notice notice-error" role="alert">
+              {scope.message}
             </p>
           )}
           <TxProgress state={tx} />
@@ -334,7 +377,7 @@ export function GrantForm({
           </button>
         ) : (
           <button type="button" className="btn" onClick={() => void submit()} disabled={!canSubmit}>
-            {busy ? "Waiting…" : tx.phase === "idle" || tx.phase === "confirmed" ? "Confirm in MetaMask" : "Try again"}
+            {busy ? "Waiting…" : scope.phase === "failed" || (tx.phase !== "idle" && tx.phase !== "confirmed") ? "Try again" : "Confirm in MetaMask"}
           </button>
         )}
       </div>
