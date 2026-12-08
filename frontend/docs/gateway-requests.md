@@ -34,8 +34,9 @@ Not called: `GET /api/auth/session` (the token is in memory only; a reload signs
    export. The screens show each result once and then only chain facts. Intended (less data kept)?
    If a history endpoint is planned, the clinician and researcher pages can list it.
 3. **Research terms are a separate step after funding (K3).** A funded request without terms cannot be
-   approved. The frontend keeps the unsent terms in the researcher's browser and offers "Send terms
-   again" without funding again; from another browser the researcher cannot send them. Would an
+   approved. The frontend keeps the unsent terms in the researcher's tab (`sessionStorage`, per account, removed
+   at sign-out) and offers "Send terms again" without funding again; from another tab, browser or after
+   sign-out the researcher cannot send them. Would an
    endpoint to read a request's own terms state, or accepting terms before funding, be simpler?
 4. **NO_MATCH answers are anchored (K4 open).** Every NO_MATCH answer records a release on chain and
    appears in the patient's Activity as a release with no rows. The UI words it "the permission allowed

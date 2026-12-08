@@ -16,11 +16,11 @@ Evidence (automated; real results of the last run on 2026-12-08):
 
 | Key | Command | Checks | Runs against |
 |---|---|---|---|
-| **L** | `npm test` (logic + integration) | 116 / 116 | real sources, no chain or browser; gateway answers recorded in `tests/integration.test.mjs` |
+| **L** | `npm test` (logic + integration) | 117 / 117 | real sources, no chain or browser; gateway answers recorded in `tests/integration.test.mjs` |
 | **E** | `npm run test:e2e` | 273 / 273 | synthetic setup, own Anvil, headless browser |
-| **G** | `npm run test:gateway` | 62 / 62 | real gateway from `main` + IPFS + fresh Anvil, live-mode browser |
+| **G** | `npm run test:gateway` | 62 / 62 | real gateway from `main` + IPFS + fresh Anvil, live-mode browser (needs a fresh stack: it expects P01 without treatment requests) |
 | **R** | `npm run test:receipts` | 58 / 58 | same stack; receipts, IR-03, S8, header labels |
-| **F** | `npm run test:flows` | 60 / 60 | same stack; IR-02 scopes, T1–T5, requests C01–C05, research terms/approval/export/settlement, a11y, 390/768/1024 px |
+| **F** | `npm run test:flows` | 67 / 67 | same stack; IR-02 scopes (also a declined and a failed signature after registration), T1–T5, requests C01–C05, research terms/approval/export/settlement, terms draft storage and sign-out, a11y, 390/768/1024 px |
 
 The test stack is isolated from the manual setup: Anvil 8551, gateway 8083 (in-memory database, own key
 file), its own IPFS pair, app 5176. Chain 8545, gateway 8080 and their IPFS, database and key file were
@@ -68,7 +68,7 @@ but **not yet run**.
 | NFR-02 | Access control at gateway and contracts | ✅ (UI) | UI never sends an owner field; role and recipient isolation shown as 403 (G, F) |
 | NFR-03 | Nonce, domain, chain, expiry against replay | ✅ | G |
 | NFR-04 | Keys in key service; no wallet private key | ✅ | MetaMask signs; token in memory only (G) |
-| NFR-04/06 | No clinical text in persistent browser storage | ✅ | Only the researcher's own unsent terms draft (study purpose, field names, opaque version ids) is kept in `localStorage` until the gateway has it; no clinical text |
+| NFR-04/06 | No clinical text in persistent browser storage | ✅ | Nothing persistent. Only the researcher's own unsent terms draft (study purpose, field names, opaque version ids) is kept in `sessionStorage` (this tab), under the researcher's address, until the gateway has it; removed on sign-out, disconnect, account or network change and an expired session (L, F) |
 | NFR-05 | Nothing sensitive on chain | ✅ | Wallet sends only ids, digests and commitments |
 | NFR-06 | No sensitive data in routine logs | ✅ (frontend) | No `console` logging in `src/` |
 | NFR-07 | Only authorised records and fields | ✅ (UI) | Export parsing refuses unapproved fields (L); query rows = API rows (F). Enforcement is the gateway's |
@@ -189,19 +189,26 @@ receipt that has no chain event in the page rather than with a gateway-listed on
 
 ## Design decisions to note
 
-- **Scope before signature (IR-02).** The plan said "register the scope after the grant is
-  confirmed". The grant dialog registers it **before** MetaMask opens: if `POST /api/scopes` fails,
+- **Scope before signature (IR-02).** This is the order `docs/backend-api.md` gives for an approval
+  (1. `POST /api/scopes`, 2. the wallet signs `grantAccess`, 3. link after confirmation); the plan's
+  wording "after the grant is confirmed" applies to the linking step. The grant dialog registers it **before** MetaMask opens: if `POST /api/scopes` fails,
   nothing is signed and the step can be retried; no grant can exist on chain without its version
   list at the gateway. `/api/scopes` is idempotent, so a retry after a lost answer is safe.
   A research grant does not call `/api/scopes`: the terms endpoint already stored that manifest.
+  A registered list on its own opens nothing: the gateway's consent guard first requires the grant on
+  chain (exists, grantee, purpose, owner, not revoked or expired, `isAccessAuthorized`). F checks that a
+  signature declined in the wallet, or a transaction that could not be sent, after registration leaves no
+  grant (`getGrantStatus` = NotFound) and that a query under that grant id is refused (403, no rows).
 - **Request linking after confirmation.** A treatment approval is signed first, then linked with
   `POST /api/access-requests/{id}/grant`. If linking fails, the dialog says the permission is on
   chain and offers "Try linking again"; the request stays pending until then (F IR-02, C03).
 - **Results are shown once.** The gateway has no endpoint to read a past query result or a research
   export again, so the screens show them once and keep only chain facts (releases, settlement).
 - **Terms after funding (K3).** Funding is a transaction, the terms a separate gateway call. If the
-  call fails the request stays funded; the researcher sends the terms again (also after a reload,
-  from the unsent draft) without funding again. Until then the patient can refuse but not approve.
+  call fails the request stays funded; the researcher sends the terms again (also after a reload in
+  the same tab, from the unsent draft) without funding again. The draft is kept in `sessionStorage` under
+  the researcher's address and removed when the session ends; in another tab or after sign-out it is
+  gone, and the request can only be refunded after it expires. Until then the patient can refuse but not approve.
 
 ## Branches (local, not pushed)
 

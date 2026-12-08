@@ -336,10 +336,10 @@ Two kinds of checks, both run from `frontend/`. `npm run build` also type-checks
 
 ```bash
 npm run build         # type check + production build
-npm test              # 116 logic and integration tests (app rules, gateway client, recorded gateway answers), no chain or browser
+npm test              # 117 logic and integration tests (app rules, gateway client, recorded gateway answers), no chain or browser
 npm run test:gateway  # 62 checks against a REAL gateway (see below)
 npm run test:receipts # 58 receipt checks (IR-03, TC-AUD-001/002, S8) against a REAL gateway, chain and IPFS (see below)
-npm run test:flows    # 60 checks: scopes, T1–T5, treatment requests, research flow, through the UI on a REAL gateway (see below)
+npm run test:flows    # 67 checks: scopes, T1–T5, treatment requests, research flow, through the UI on a REAL gateway (see below)
 npm run test:e2e      # 273 end-to-end checks on their own Anvil (port 8546, see prerequisites)
 E2E_CPU_THROTTLE=4 npm run test:e2e  # same checks on a 4x slower page CPU, to find timing-dependent checks
 npm run test:chain    # 14 checks: the manual chain survives save, restart and crash, and its clock catches up (ports 8547/8548)
