@@ -26,11 +26,14 @@
  *                                         recently used account first, so the picked one is not first
  *   window.__wallet.select(addr)       -> the person selects addr in the extension (moves it first)
  *   window.__wallet.permit(list)       -> the site's permitted accounts change in the extension
+ *   window.__wallet.lagBlocks = n      -> like MetaMask's block tracker, which polls: "latest" (eth_blockNumber,
+ *                                         and calls or block reads at "latest") is n blocks behind the node;
+ *                                         a call at an explicit block number is answered by the node as is
  */(() => {
   const RPC = window.__SHIM_RPC || "http://127.0.0.1:8546";
   // Account #2 (patient) by default; a test switches account with sessionStorage "shim-account".
   let ACCT = sessionStorage.getItem("shim-account") || "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
-  const L = {}; const w = (window.__wallet = { reject: false, failSend: false, nonceOffset: 0, staleNonce: 0, sent: [], rejectAfter: null, nextAccount: null, log: [] });
+  const L = {}; const w = (window.__wallet = { lagBlocks: 0, reject: false, failSend: false, nonceOffset: 0, staleNonce: 0, sent: [], rejectAfter: null, nextAccount: null, log: [] });
   const rpc = (method, params) => fetch(RPC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method, params }) })
     .then(r => r.json()).then(j => { if (j.error) { const e = new Error(j.error.message); e.code = j.error.code; e.data = j.error.data; throw e; } return j.result; });
   const rejectErr = () => { const e = new Error("User rejected the request."); e.code = 4001; return e; };
@@ -76,7 +79,17 @@
             return rpc(method, [{ ...params[0], from: ACCT, nonce: "0x" + (next + (w.nonceOffset || w.staleNonce)).toString(16) }]);
           }
           return rpc(method, [{ ...params[0], from: fromOf(params[0]?.from) }]);
-        default: return rpc(method, params);
+        default: {
+          if (w.lagBlocks > 0) {
+            const head = Math.max(0, parseInt(await rpc("eth_blockNumber", []), 16) - w.lagBlocks);
+            const tag = "0x" + head.toString(16);
+            if (method === "eth_blockNumber") return tag;
+            if ((method === "eth_call" || method === "eth_getBlockByNumber") && (params[1] === "latest" || params[0] === "latest")) {
+              return rpc(method, method === "eth_call" ? [params[0], tag] : [tag, ...params.slice(1)]);
+            }
+          }
+          return rpc(method, params);
+        }
       }
     },
     on: (ev, fn) => { (L[ev] = L[ev] || []).push(fn); },

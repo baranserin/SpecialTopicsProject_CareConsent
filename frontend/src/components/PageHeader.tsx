@@ -5,7 +5,7 @@ import { useSession } from "../app/session";
 import { useWorkspace } from "../app/workspace";
 import { gatewayReachable, onGatewayReachability } from "../api/gateway";
 import { USE_MOCK } from "../api/records";
-import { TX_CONFIRMED_EVENT } from "../chain/transactions";
+import { CHAIN_MOVED_EVENT, TX_CONFIRMED_EVENT } from "../chain/transactions";
 import { getBrowserProvider } from "../wallet/wallet";
 import { Icon } from "./icons";
 
@@ -42,7 +42,11 @@ function useChainHead(enabled: boolean) {
     void read();
     const onTx = () => void read();
     window.addEventListener(TX_CONFIRMED_EVENT, onTx);
-    return () => window.removeEventListener(TX_CONFIRMED_EVENT, onTx);
+    window.addEventListener(CHAIN_MOVED_EVENT, onTx);
+    return () => {
+      window.removeEventListener(TX_CONFIRMED_EVENT, onTx);
+      window.removeEventListener(CHAIN_MOVED_EVENT, onTx);
+    };
   }, [enabled, read]);
   return head;
 }

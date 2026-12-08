@@ -7,7 +7,7 @@ import {
   type ExportFailure, type ExportResult, type ResearchStage,
 } from "../../api/research";
 import { listGrantsReceived, type GrantRow } from "../../chain/grants";
-import { listReleasesTo, readRelease, type OnChainRelease } from "../../chain/releases";
+import { checkAnchor, listReleasesTo, type OnChainRelease } from "../../chain/releases";
 import { ResearchExportFailure, ResearchExportView, type AnchorCheck } from "../../components/ResearchExport";
 import { useWorkspace } from "../../app/workspace";
 import { timeLeft } from "../../chain/grantView";
@@ -168,14 +168,9 @@ export function ResearcherRequestsPage() {
       return;
     }
     setExp({ phase: "done", result, anchor: "checking" });
-    let anchor: AnchorCheck;
-    try {
-      const onChain = await readRelease(result.releaseId);
-      anchor = !onChain ? "missing" : onChain.receiptCommitment.toLowerCase() === result.receipt.receiptCommitment.toLowerCase() ? "match" : "mismatch";
-    } catch {
-      anchor = "unreadable";
-    }
-    setExp({ phase: "done", result, anchor });
+    // Read at the block the gateway names: the wallet's own "latest" may still be one block behind.
+    const anchor: AnchorCheck = await checkAnchor({ releaseId: result.releaseId, receiptCommitment: result.receipt.receiptCommitment, anchorBlock: result.receipt.anchorBlock });
+    setExp((x) => (x.phase === "done" && x.result.releaseId === result.releaseId ? { phase: "done", result, anchor } : x));
     if (account) void refresh(account);
   }
 

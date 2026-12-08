@@ -3,7 +3,7 @@ import { checkSettlement, fieldLabel, renderExportValue, type ExportFailure, typ
 import { shortHex } from "./format";
 import { AccessDenied, EmptyState, ServiceUnavailable } from "./StatusMessage";
 
-export type AnchorCheck = "checking" | "match" | "mismatch" | "missing" | "unreadable";
+export type AnchorCheck = "checking" | "match" | "mismatch" | "missing" | "behind" | "unreadable";
 
 const SETTLEMENT: Record<Settlement, { label: string; cls: string; text: string }> = {
   pending: { label: "Payment pending", cls: "badge-warn", text: "The gateway pays the patient after the export was delivered completely. Check again in a moment." },
@@ -18,6 +18,7 @@ const ANCHOR: Record<AnchorCheck, string> = {
   match: "Verified: the chain holds this release with the same receipt commitment.",
   mismatch: "Mismatch: the chain holds a different commitment for this release. Do not rely on this export.",
   missing: "Not found on the chain: no release with this id was recorded.",
+  behind: "Not confirmed on the chain yet: the chain has not reached the block the gateway names. Nothing is claimed.",
   unreadable: "The chain could not be read, so nothing is claimed.",
 };
 

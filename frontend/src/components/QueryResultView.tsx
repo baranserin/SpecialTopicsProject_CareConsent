@@ -4,7 +4,7 @@ import { formatEpoch, shortHex } from "./format";
 import { AccessDenied, EmptyState, ServiceUnavailable } from "./StatusMessage";
 
 /** Whether the receipt the gateway names is the one anchored on chain for this release. */
-export type AnchorCheck = "checking" | "match" | "mismatch" | "missing" | "unreadable";
+export type AnchorCheck = "checking" | "match" | "mismatch" | "missing" | "behind" | "unreadable";
 
 const ISO_FMT = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
 const DAY_FMT = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
@@ -32,6 +32,7 @@ const ANCHOR_TEXT: Record<AnchorCheck, { text: string; cls: string }> = {
   match: { text: "Receipt matches the chain", cls: "badge-ok" },
   mismatch: { text: "Receipt differs from the chain", cls: "badge-bad" },
   missing: { text: "Receipt not found on the chain", cls: "badge-bad" },
+  behind: { text: "Receipt not confirmed on the chain yet", cls: "badge-warn" },
   unreadable: { text: "The chain could not be read", cls: "badge-warn" },
 };
 const ANCHOR_HELP: Record<AnchorCheck, string> = {
@@ -39,11 +40,23 @@ const ANCHOR_HELP: Record<AnchorCheck, string> = {
   match: "The release recorded on the chain carries the same receipt commitment the gateway returned.",
   mismatch: "Do not rely on this answer: the commitment on the chain is not the one the gateway returned.",
   missing: "No release with this id was found on the chain. Do not rely on this answer.",
+  behind: "The chain has not reached the block the gateway names yet, so the receipt cannot be compared. Do not rely on this answer until it matches.",
   unreadable: "The answer is shown, but its receipt could not be compared with the chain. Check the chain connection.",
 };
 
 /** A successful or empty answer, with its window, provenance and anchored receipt. */
-export function QueryResultView({ result, anchor, onRunAgain }: { result: QueryResult; anchor: AnchorCheck; onRunAgain: () => void }) {
+export function QueryResultView({
+  result,
+  anchor,
+  onRunAgain,
+  onCheckAgain,
+}: {
+  result: QueryResult;
+  anchor: AnchorCheck;
+  onRunAgain: () => void;
+  /** Reads the chain again for this same answer (no new query, no new release). */
+  onCheckAgain?: () => void;
+}) {
   const cols = result.columns;
   const a = ANCHOR_TEXT[anchor];
   return (
@@ -59,6 +72,9 @@ export function QueryResultView({ result, anchor, onRunAgain }: { result: QueryR
           <span className="small muted">
             {ANCHOR_HELP[anchor]} Recorded in block {result.receipt.anchorBlock}.
           </span>
+          {onCheckAgain && (anchor === "behind" || anchor === "unreadable" || anchor === "missing") && (
+            <button type="button" className="btn btn-outline btn-sm" onClick={onCheckAgain}>Check again</button>
+          )}
         </p>
       </header>
       {result.code === "NO_MATCH" ? (

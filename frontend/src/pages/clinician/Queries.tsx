@@ -7,7 +7,8 @@ import {
   type QueryFailure, type QueryResult, type TemplateId,
 } from "../../api/clinicalQueries";
 import { listGrantsReceived, readGrant, type GrantRow } from "../../chain/grants";
-import { readRelease } from "../../chain/releases";
+import { checkAnchor } from "../../chain/releases";
+import { CHAIN_MOVED_EVENT } from "../../chain/transactions";
 import { QueryFailureView, QueryResultView, type AnchorCheck } from "../../components/QueryResultView";
 import { groupByStatus, timeLeft } from "../../chain/grantView";
 import { SourceChip } from "../../components/DataCards";
@@ -106,19 +107,24 @@ export function ClinicianQueriesPage() {
       setRun({ kind: "failed", failure: classifyQueryFailure(e, now) });
       return;
     }
+    await verifyAnchor(result, grantId);
+  }
+
+  /**
+   * Compares the answer's receipt with the chain at the block the gateway names (see checkAnchor). Only
+   * reads the chain: running it again for the same answer sends no query and records no release.
+   */
+  async function verifyAnchor(result: QueryResult, grantId: Bytes32) {
     setRun({ kind: "done", result, anchor: "checking" });
-    let anchor: AnchorCheck;
-    try {
-      const onChain = await readRelease(result.releaseId);
-      anchor = !onChain
-        ? "missing"
-        : onChain.receiptCommitment.toLowerCase() === result.receipt.receiptCommitment.toLowerCase() && onChain.grantId.toLowerCase() === grantId.toLowerCase()
-          ? "match"
-          : "mismatch";
-    } catch {
-      anchor = "unreadable";
-    }
-    setRun({ kind: "done", result, anchor });
+    const anchor: AnchorCheck = await checkAnchor({
+      releaseId: result.releaseId,
+      receiptCommitment: result.receipt.receiptCommitment,
+      grantId,
+      anchorBlock: result.receipt.anchorBlock,
+    });
+    // Only the answer this check started for: a newer run replaces it.
+    setRun((r) => (r.kind === "done" && r.result.releaseId === result.releaseId ? { kind: "done", result, anchor } : r));
+    window.dispatchEvent(new Event(CHAIN_MOVED_EVENT));
   }
 
   const header = (
@@ -284,7 +290,12 @@ export function ClinicianQueriesPage() {
 
       <div aria-live="polite" ref={resultRef} className="result-anchor">
         {run.kind === "done" && (
-          <QueryResultView result={run.result} anchor={run.anchor} onRunAgain={() => void runQuestion(selected.grant.grantId, selected.grant.owner)} />
+          <QueryResultView
+            result={run.result}
+            anchor={run.anchor}
+            onRunAgain={() => void runQuestion(selected.grant.grantId, selected.grant.owner)}
+            onCheckAgain={() => void verifyAnchor(run.result, selected.grant.grantId)}
+          />
         )}
         {run.kind === "failed" && (
           <section className="panel" aria-labelledby="q-failed" data-query-failure={run.failure.kind}>
