@@ -56,7 +56,7 @@ but **not yet run**.
 | FR-18 | Antibiotic template rules | — | Semantic. UI shows the T1 interval and rows (F) | semantic |
 | FR-19 | Four remaining templates | — | Semantic. T2–T5 run from the UI (F) | semantic |
 | FR-20 | Recheck consent, confirmed receipt before release | — | Gateway. UI checks each answer's release on chain (`getRelease`), anchor = match (F); R: no answer before the anchor is mined | gateway ✅ |
-| FR-21 | Patient inspects receipts matching chain events | ✅ | IR-03 rule (L, R); manual run M1 | — |
+| FR-21 | Patient inspects receipts matching chain events | ✅ | IR-03 rule (L, R); manual runs M1 and M9 (Activity: 9 entries, 9 Verified) | — |
 | FR-22 | Research request: purpose, versions, fields, expiry, fee | ✅ | Funding on chain + terms at the gateway; terms retry without funding again (F K3) | — |
 | FR-23 | Separate research approval; no direct identifiers | ✅ | Separate Research grant, purpose 2, request's own commitment, no `/api/scopes` call (F S9); export rows refused if they hold any field outside the approved list (L) and contain no name/subject/identifier (F) | gateway projection ✅ |
 | FR-24 | Funded credits + trusted attestation before payment | ✅ | Payment shown only after the gateway's settlement; patient balance +fee (F S10) | — |
@@ -99,9 +99,9 @@ Each story's acceptance criterion from the proposal, split into parts, with the 
 | S5 clinician sees request state | ✅ | Pending, Refused, Active, Expired, Revoked (F S5); no health field (F C01, S5) | manual M2 |
 | S6 antibiotic query | ✅ (UI) | T1 from the UI: rows = API rows, interval shown, source versions and dates, receipt anchored (F). "exactly the permitted matching versions" and the entered-in-error rule are proven by the semantic fixtures (QF01–QF10), not by the frontend | fixture check: Ayset; manual M3 |
 | S7 four templates | ✅ (UI) | T2–T5 from the UI = API rows (F); empty match ≠ denial (F U02 vs U03/C05) | fixture check: Ayset; manual M3 |
-| S8 receipts | ✅ | recipient, purpose, version ids, time, commitment verified on the encrypted bytes; no viewing claim (R, L); manual M1 | M1 version comparison not yet reported by the tester |
-| S9 research request | ✅ | terms seen by the patient with own record names; approve or refuse; treatment grant cannot authorise the export (F) | manual M4 |
-| S10 fee once | ✅ | patient +fee once, one `ResearchSettled`; second export and settlement retry pay nothing (F) | manual M4 |
+| S8 receipts | ✅ | recipient, purpose, version ids, time, commitment verified on the encrypted bytes; no viewing claim (R, L); manual M1 | M9: Activity 9 entries, 9 Verified, 0 Not verified, 0 failed; the research receipt's two version ids equal the export table's. The M1 treatment version comparison is still not reported |
+| S9 research request | ✅ | terms seen by the patient with own record names; approve or refuse; treatment grant cannot authorise the export (F) | manual M9 (reported): funded block 62, approved in the Research tab block 65, exported block 66 with the receipt matching the chain. A refusal (M4 7) not run manually |
+| S10 fee once | ✅ | patient +fee once, one `ResearchSettled`; second export and settlement retry pay nothing (F) | manual M9 (reported): settled block 67, fee paid to the patient. A second export was not tried manually |
 | S11 correction | ✅ | G | — |
 | S12 clear failure | ✅ | distinct unavailable view, no rows, retry succeeds (F, 503 simulated); **real IPFS outage** through the UI on the test stack: unavailable, no rows, no release, retry gives one release (O); real chain refusal: no rows (R) | manual M5 (optional, on the test stack) |
 
@@ -129,8 +129,11 @@ Each story's acceptance criterion from the proposal, split into parts, with the 
   owner's assessment, not a team decision: a story is marked *delivered* in the proposal only after the
   team agrees (S6/S7 also need the semantic fixture evidence, S3/S5/S9/S10 the manual runs).
 - NFR-08: indicative measurement only (🟡); the official run is outside the frontend.
-- Manual acceptance of the new flows: **not run yet** (scenarios M2–M6 in
-  [manual-acceptance.md](manual-acceptance.md)). Nothing above is a manual result.
+- Manual acceptance of the new flows: **partly run**. Run M9 (2026-12-08, reported by the tester): the
+  receipt check after a clinical query, the research flow from funding to settlement, the request tabs
+  and Activity (9 / 9 Verified). M2, M3, M5, M6, M4 7 and the M7/M8 rows listed as not reported are
+  **not run**; see [manual-acceptance.md](manual-acceptance.md). Apart from the M1 and M9 notes, nothing
+  above is a manual result.
 
 ## Receipt verification (IR-03)
 
@@ -314,10 +317,14 @@ Changes, so this cannot happen by accident while a deliberate new request stays 
 Two branches, two pull requests, both from `origin/main` `d29d2c7`. The second branch contains the
 first; once the first PR is merged with "Create a merge commit", the second PR shows only its own commits.
 
+Checked against `origin/main` `b3536de` (fetched 2026-12-08): main gained 4 commits after `d29d2c7`
+(PR #20, documentation and the proposal's Work Log), none in `frontend/`. Both branches merge into it
+without conflicts (`git merge-tree`); no rebase is needed.
+
 | # | Branch | Commits | PR title | Content |
 |---|---|---|---|---|
 | 1 | `fix/frontend-receipt-commitment` | 12 | `fix(frontend): verify release receipts against the encrypted receipt bytes (IR-03)` | IR-03 receipt rule, S8 version ids, manual run M1 |
-| 2 | `feat/frontend-gateway-integration` | 40 (28 after PR 1 is merged) | `feat(frontend): connect scopes, clinical queries, access requests and research flow to the gateway` | header labels, IR-02 scopes, T1–T5, treatment requests, research flow, terms draft, this pass, docs |
+| 2 | `feat/frontend-gateway-integration` | 41 (29 after PR 1 is merged) | `feat(frontend): connect scopes, clinical queries, access requests and research flow to the gateway` | header labels, IR-02 scopes, T1–T5, treatment requests, research flow, terms draft, anchor check, request tabs, manual run M9, docs |
 
 The earlier stacked branch names (`fix/frontend-gateway-labels` … `fix/frontend-terms-draft-storage`)
 stay as local pointers to the same commits and are not pushed. Nothing is pushed, no PR is open; each
