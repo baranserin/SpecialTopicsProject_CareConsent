@@ -58,12 +58,15 @@ Until they exist, the matching buttons stay disabled and labelled "Gateway · fe
 
 ### 3. Release receipts for the patient (FR-21, NFR-13, S8) — gateway
 
-- `GET /api/receipts` (patient): per release `releaseId, grantId, versionIds, releasedAt, outcome
-  (released | delivery-unconfirmed)` and **whatever bytes the on-chain `receiptCommitment` is computed
-  over**. The demo script says the commitment is SHA-256 of the encrypted receipt bytes; the frontend
-  today recomputes it from a JSON form of the details. We need one agreed rule so the page can mark a
-  receipt **Verified** only when the recomputed value equals the chain value.
-- Frontend today: real `ReleaseRecorded` events are listed; without details they are "Not verified".
+- **Agreed (IR-03, 2026-12-07):** `receiptCommitment = sha256(exact encrypted receipt bytes)`. The
+  gateway sends those bytes as `encryptedReceipt` (standard base64) next to `details` and
+  `deliveryStatus`, which are not hashed. Contract and rule: [requirements-status.md, Receipt
+  verification](requirements-status.md#receipt-verification-ir-03).
+- Frontend today: `GET /api/receipts` is read in live mode; a release is **Verified** only when the
+  browser's own hash of the bytes equals the `ReleaseRecorded` commitment. Run against the gateway from
+  `main` (`npm run test:receipts`, 55 checks).
+- For the gateway owner: a refused anchor (gateway not allowlisted) answered 503 `UNAVAILABLE`, where
+  `docs/backend-api.md` says 403 `DENIED`; and such an attempt is not listed in `GET /api/receipts`.
 
 ### 4. Research terms, approval, export and settlement (FR-22–FR-25, S9, S10) — gateway + contracts (Hasan)
 

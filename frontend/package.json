@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test:logic": "node --test tests/logic.test.mjs tests/gateway.test.mjs",
     "test:gateway": "node tests/gateway/run.mjs",
+    "test:receipts": "node tests/gateway/receipts.mjs",
     "test:e2e": "node tests/e2e/run.mjs",
     "chain:manual": "node scripts/manual-chain.mjs start",
     "chain:save": "node scripts/manual-chain.mjs save",

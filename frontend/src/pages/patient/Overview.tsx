@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { USE_MOCK, loadPatientRecords } from "../../api/records";
 import { loadAccessRequests } from "../../api/requests";
-import { loadReceipts } from "../../api/receipts";
+import { demoChainEvidence, loadDemoReceipts, loadReceipts } from "../../api/receipts";
 import { recallGrant } from "../../chain/grantMemory";
 import { loadOverview, type OverviewData } from "../../chain/overview";
 import { verifyRelease, type Verification } from "../../chain/receipts";
@@ -72,7 +72,8 @@ interface ActivityRow {
   id: string;
   recipient: string;
   purpose: number;
-  time: number;
+  /** null: the time is not known; shown as "Not available", never as a made-up date. */
+  time: number | null;
   check: Verification;
   demo: boolean;
 }
@@ -94,10 +95,10 @@ function ActivityTable({ rows }: { rows: ActivityRow[] }) {
           {rows.map((r) => {
             const c = CHECK[r.check.kind];
             return (
-              <tr key={r.id}>
+              <tr key={r.id} data-release-id={r.id.toLowerCase()}>
                 <td data-label="Released to"><Recipient address={r.recipient} /></td>
                 <td data-label="Purpose">{PURPOSE_LABEL[r.purpose as 1 | 2] ?? "Unknown"}</td>
-                <td data-label="When" className="num">{formatEpoch(r.time)}</td>
+                <td data-label="When" className="num">{r.time === null ? "Not available" : formatEpoch(r.time)}</td>
                 <td data-label="Receipt check">
                   {r.demo && <span className="badge badge-demo">Demo</span>} <span className={`badge ${c.className}`}>{c.label}</span>
                 </td>
@@ -218,6 +219,21 @@ function LiveOverview() {
     };
   }, [live, grantsVersion]);
 
+  // Live gateway mode: the patient's receipts (GET /api/receipts), hashed in the browser for the check.
+  // Without the gateway they stay empty, so nothing is marked Verified.
+  const [gatewayReceipts, setGatewayReceipts] = useState<Map<string, AccessReceipt>>(() => new Map());
+  useEffect(() => {
+    if (!live || USE_MOCK) return;
+    let current = true;
+    loadReceipts().then(
+      (list) => current && setGatewayReceipts(new Map(list.map((r) => [r.releaseId.toLowerCase(), r]))),
+      () => current && setGatewayReceipts(new Map()),
+    );
+    return () => {
+      current = false;
+    };
+  }, [live, grantsVersion]);
+
   const refresh = useCallback(
     async (quiet = false) => {
       if (!live) return;
@@ -259,8 +275,8 @@ function LiveOverview() {
     recipient: r.grantee,
     purpose: r.purpose,
     time: r.recordedAt,
-    // Receipt details come from the gateway, which does not offer them yet: without them nothing is "Verified".
-    check: verifyRelease(r.receiptCommitment, undefined),
+    // The encrypted receipt comes from the gateway; without it nothing is "Verified".
+    check: verifyRelease(r.receiptCommitment, gatewayReceipts.get(r.releaseId.toLowerCase())),
     demo: false,
   }));
 
@@ -392,16 +408,18 @@ function DemoOverview() {
 
   useEffect(() => {
     loadAccessRequests().then((r) => setRequests(r.length), () => setRequests(null));
-    loadReceipts().then(setReceipts, () => setReceipts(null));
+    loadDemoReceipts().then(setReceipts, () => setReceipts(null));
   }, []);
 
   const versions = MOCK_RECORDS.reduce((n, r) => n + r.versions.length, 0);
+  // The same synthetic, labelled demo commitments as the demo Activity page, so both agree.
+  const evidence = demoChainEvidence();
   const activity: ActivityRow[] = (receipts ?? []).slice(0, 5).map((r) => ({
     id: r.releaseId,
     recipient: r.grantee,
     purpose: r.purpose,
     time: r.recordedAt,
-    check: verifyRelease(null, r),
+    check: verifyRelease(evidence.get(r.releaseId.toLowerCase()) ?? null, r),
     demo: true,
   }));
 
