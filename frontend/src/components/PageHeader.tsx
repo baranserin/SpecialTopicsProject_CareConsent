@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import { pageIcon } from "../app/nav";
 import { useSession } from "../app/session";
 import { useWorkspace } from "../app/workspace";
+import { gatewayReachable, onGatewayReachability } from "../api/gateway";
 import { USE_MOCK } from "../api/records";
 import { TX_CONFIRMED_EVENT } from "../chain/transactions";
 import { getBrowserProvider } from "../wallet/wallet";
@@ -65,19 +66,34 @@ function ChainMark({ live }: { live: boolean }) {
     );
   }
   return (
-    <li className="ph-mark ph-mark-ok" title="Read from the local chain. Expiry and time left use this chain time, not your computer's clock.">
+    <li className="ph-mark ph-mark-ok" title="The latest block's time on the local chain. Permission end dates and time left use this chain time, not your computer's clock.">
       <span className="ph-dot" aria-hidden="true" />
-      <span className="num">{head ? `Chain · block ${head.block} · ${TIME_FMT.format(new Date(head.time * 1000))} UTC` : "Chain · reading…"}</span>
+      <span className="num">{head ? `Chain · block ${head.block} · chain time ${TIME_FMT.format(new Date(head.time * 1000))} UTC` : "Chain · reading…"}</span>
     </li>
   );
 }
 
-const CLOCK_FMT = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
+const CLOCK_FMT = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+
+/** Re-renders when the gateway becomes reachable or unreachable, and once a minute for the session end. */
+function useGatewayView(): { reachable: boolean | null; now: number } {
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const off = onGatewayReachability(() => bump((n) => n + 1));
+    const t = window.setInterval(() => bump((n) => n + 1), 30_000);
+    return () => {
+      off();
+      window.clearInterval(t);
+    };
+  }, []);
+  return { reachable: gatewayReachable(), now: Date.now() };
+}
 
 /** Gateway session state for pages that use a real gateway endpoint. */
 function GatewayMark() {
   const { wallet } = useSession();
   const s = wallet.session;
+  const view = useGatewayView();
   if (USE_MOCK) {
     return (
       <li className="ph-mark ph-mark-warn" title="This setup uses synthetic records (VITE_USE_MOCK). Nothing is sent to a gateway.">
@@ -94,10 +110,26 @@ function GatewayMark() {
       </li>
     );
   }
+  if (view.reachable === false) {
+    return (
+      <li className="ph-mark ph-mark-bad" title="The last request did not reach the gateway. Your session is kept; pages retry when you try again.">
+        <span className="ph-dot" aria-hidden="true" />
+        Gateway · not reachable
+      </li>
+    );
+  }
+  if (s.expiresAt.getTime() <= view.now) {
+    return (
+      <li className="ph-mark ph-mark-bad">
+        <span className="ph-dot" aria-hidden="true" />
+        Gateway · session ended, sign in again
+      </li>
+    );
+  }
   return (
-    <li className="ph-mark ph-mark-ok" title="Signed in on the gateway with your wallet signature. The session lasts 30 minutes; sign in again after it ends.">
+    <li className="ph-mark ph-mark-ok" title="Signed in on the gateway with your wallet signature. This is when your gateway session ends (30 minutes after sign-in), not when a permission ends.">
       <span className="ph-dot" aria-hidden="true" />
-      <span className="num">Gateway · signed in until {CLOCK_FMT.format(s.expiresAt)}</span>
+      <span className="num">Gateway · signed in · session ends {CLOCK_FMT.format(s.expiresAt)} UTC</span>
     </li>
   );
 }

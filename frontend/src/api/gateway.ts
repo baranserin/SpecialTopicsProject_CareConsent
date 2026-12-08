@@ -107,6 +107,27 @@ export function onGatewaySessionExpired(fn: Listener): () => void {
   };
 }
 
+/**
+ * Whether the last request reached the gateway at all (any HTTP answer) or failed to connect. The header
+ * uses it so a valid session is never shown as a working connection while the gateway is down.
+ */
+let reachable: boolean | null = null;
+const reachListeners = new Set<Listener>();
+function setReachable(v: boolean): void {
+  if (reachable === v) return;
+  reachable = v;
+  reachListeners.forEach((f) => f());
+}
+export function gatewayReachable(): boolean | null {
+  return reachable;
+}
+export function onGatewayReachability(fn: Listener): () => void {
+  reachListeners.add(fn);
+  return () => {
+    reachListeners.delete(fn);
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Requests
 // ---------------------------------------------------------------------------
@@ -155,10 +176,12 @@ export async function gatewayFetch<T>(path: string, opts: GatewayRequest = {}): 
       credentials: "omit",
     });
   } catch {
+    setReachable(false);
     throw new ServiceUnavailableError("The gateway is not reachable. Check that it is running, then try again.");
   } finally {
     clearTimeout(timer);
   }
+  setReachable(true);
   if (res.status === 204) return null as T;
   let parsed: unknown = null;
   try {
