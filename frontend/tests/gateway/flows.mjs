@@ -263,6 +263,65 @@ async function main() {
     check("C01: the request status answer carries no clinical fields (no titles, codes or values)",
       !records.some((r) => statusJson.includes(r.title)) && !/J01|valueQuantity|medicationCodeableConcept/.test(statusJson));
     await b.shot(SHOTS, "c01-request-sent");
+    check("C01: 'See your requests' opens the Sent requests tab of Patient access",
+      (await b.ev("document.querySelector('#sent-heading')?.closest('section')?.querySelector('a[href$=\"access?tab=requests\"]') !== null")) === true);
+
+    // Duplicate guard: the same patient, versions and duration again asks first; nothing is sent until confirmed.
+    const countSame = async (ids, days) => (await clinicianRequests()).filter((r) => r.status === "pending" && !r.grantId && r.requestedDays === days && r.versionIds.length === ids.length && ids.every((v) => r.versionIds.map(lc).includes(lc(v)))).length;
+    const pickAndSend = async (ids, dayLabel) => {
+      await b.click("button.btn", "New request");
+      await b.waitFor("!!document.querySelector('#ar-patient-input')", 20000);
+      await b.type("#ar-patient-input", PATIENT);
+      await b.waitFor("document.querySelectorAll('.pick-list input[type=checkbox]').length > 0", 30000);
+      for (const v of ids) await b.ev(`document.querySelector('.pick-list input[value="${v}"]')?.click()`);
+      if (dayLabel) await b.ev(`[...document.querySelectorAll('[role=radio]')].find(x => x.textContent.trim() === ${JSON.stringify(dayLabel)})?.click()`);
+      await sleep(200);
+      await b.click("button.btn", "Send request");
+    };
+    const posts = () => b.requests.filter((r) => r.method === "POST" && r.path === "/api/access-requests").length;
+    const postsBefore = posts();
+    await pickAndSend([ms04.id, ms05.id]);
+    const dupShown = await b.waitFor("!!document.querySelector('[data-send=duplicate]')", 20000);
+    check("duplicate guard: sending the same patient, versions and duration again warns first and sends nothing",
+      dupShown && posts() === postsBefore && (await countSame([ms04.id, ms05.id], 30)) === 1, `posts ${posts() - postsBefore}`);
+    await b.shot(SHOTS, "c01b-duplicate-warning");
+    await b.click("[data-send=duplicate] .btn", "Send another request");
+    const dupSent = await b.waitFor("!!document.querySelector('#sent-heading')", 20000);
+    check("duplicate guard: a deliberate second request is still possible after confirming, and creates exactly one",
+      dupSent && posts() === postsBefore + 1 && (await countSame([ms04.id, ms05.id], 30)) === 2, `posts ${posts() - postsBefore}`);
+    const extra = await b.ev("document.querySelector('#sent-heading')?.closest('section')?.dataset.requestId");
+    await api(`/api/access-requests/${extra}/refuse`, { method: "POST", token: p1 }); // tidy: keep one pending copy
+
+    // Uncertain send: the answer is lost but the gateway stored it; Try again shows it instead of sending twice.
+    b.stub((path, m) => path === "/api/access-requests" && m === "POST", { status: 503, body: { code: "UNAVAILABLE" } });
+    await pickAndSend([a01], "1 day");
+    const uncertain = await b.waitFor("!!document.querySelector('[data-send=uncertain]')", 20000);
+    check("uncertain send: a send without a clear answer says it may or may not be stored and offers Try again",
+      uncertain && /may or may not have been stored/.test(await b.text("[data-send=uncertain]")) && /Try again/.test(await b.text("button[type=submit]")));
+    b.unstub();
+    const storedMeanwhile = (await api("/api/access-requests", { method: "POST", body: { patient: PATIENT, purpose: "treatment", versionIds: [a01], requestedDays: 1 }, token: cq })).body;
+    const postsRetry = posts();
+    await b.click("button[type=submit]", "Try again");
+    const recovered = await b.waitFor("!!document.querySelector('[data-send=recovered]')", 20000);
+    check("uncertain send: Try again finds the request the gateway stored and does not send it a second time",
+      recovered && posts() === postsRetry && lc(await b.ev("document.querySelector('#sent-heading')?.closest('section')?.dataset.requestId")) === lc(storedMeanwhile.requestId) && (await countSame([a01], 1)) === 1,
+      `posts ${posts() - postsRetry}`);
+    await api(`/api/access-requests/${storedMeanwhile.requestId}/refuse`, { method: "POST", token: p1 });
+    // The double-click guard: two clicks in the same moment send one request.
+    await b.click("button.btn", "New request");
+    await b.waitFor("!!document.querySelector('#ar-patient-input')", 20000);
+    await b.type("#ar-patient-input", PATIENT);
+    await b.waitFor("document.querySelectorAll('.pick-list input[type=checkbox]').length > 0", 30000);
+    await b.ev(`document.querySelector('.pick-list input[value="${a01}"]')?.click()`);
+    await b.ev(`[...document.querySelectorAll('[role=radio]')].find(x => x.textContent.trim() === "7 days")?.click()`);
+    await sleep(200);
+    const postsDbl = posts();
+    await b.ev("(() => { const f = document.querySelector('form.rq-form'); f.requestSubmit(); f.requestSubmit(); })()");
+    await b.waitFor("!!document.querySelector('#sent-heading')", 20000);
+    await sleep(600);
+    const dblId = await b.ev("document.querySelector('#sent-heading')?.closest('section')?.dataset.requestId");
+    check("in-flight guard: submitting twice at once sends one request", posts() === postsDbl + 1 && (await countSame([a01], 7)) === 1, `posts ${posts() - postsDbl}`);
+    await api(`/api/access-requests/${dblId}/refuse`, { method: "POST", token: p1 });
 
     // C02: the patient refuses it in the interface.
     check("the patient signs in again", await b.signInAs(PATIENT));
@@ -321,6 +380,9 @@ async function main() {
       Object.values(parts).every(Boolean), JSON.stringify({ ...parts, span, heldFor }));
     await b.shot(SHOTS, "c04-approved-linked");
     await b.click(".wizard-actions .btn", "Done");
+    const others = await Promise.all([sent, extra, storedMeanwhile.requestId, dblId].map(findReq));
+    check("approving one request changes no other request (the refused ones stay refused, without a grant)",
+      others.every((r) => r && r.status === "refused" && !r.grantId), JSON.stringify(others.map((r) => r?.status)));
 
     // C04: a grant naming a version that was not requested cannot be linked (a new request is needed).
     const r3 = (await api("/api/access-requests", { method: "POST", body: { patient: PATIENT, purpose: "treatment", versionIds: [ms04.id], requestedDays: 7 }, token: cq })).body;
@@ -343,7 +405,17 @@ async function main() {
 
     check("the clinician signs in again", await b.signInAs(CLINICIAN));
     await b.nav("Patient access");
+    await b.waitFor("!!document.querySelector('#access-tab-requests')", 30000);
+    await b.ev("document.querySelector('#access-tab-requests').click()");
     await b.waitFor("document.querySelectorAll('.sent-table tbody tr').length >= 5", 30000);
+    const pendingBadge = await b.ev("document.querySelector('#access-tab-requests .tab-alert')?.firstChild?.textContent ?? '0'");
+    const gwPending = (await clinicianRequests()).filter((r) => r.kind === "treatment" && r.status === "pending" && !r.grantId).length;
+    check("Patient access: the Sent requests tab shows the number of requests waiting for the patient", Number(pendingBadge) === gwPending, `${pendingBadge} vs ${gwPending}`);
+    const order = await b.ev("JSON.stringify([...document.querySelectorAll('.sent-table tbody tr')].map(tr => tr.dataset.requestId))");
+    const gwOrder = (await clinicianRequests()).filter((r) => r.kind === "treatment").sort((x, y) => y.requestedAt - x.requestedAt).map((r) => lc(r.requestId));
+    check("Patient access: sent requests are listed newest first", JSON.stringify(JSON.parse(order)) === JSON.stringify(gwOrder));
+    const counts2 = await b.ev(`JSON.stringify((() => { const c = document.querySelector('tr[data-request-id="${lc(r2.requestId)}"] [data-requested]'); return c ? [c.dataset.requested, c.dataset.approved] : null; })())`);
+    check("Patient access: a partly approved request shows Requested 2 and Approved 1 (worked out from the chain commitment)", counts2 === JSON.stringify(["2", "1"]), counts2);
     const states = await b.ev("Object.fromEntries([...document.querySelectorAll('.sent-table tbody tr')].map(tr => [tr.dataset.requestId, tr.dataset.status + '|' + tr.querySelector('.badge').textContent]))");
     const st = (id) => states[lc(id)] ?? "";
     check("S5: 'Requests you sent' shows Pending, Refused, Active, Expired and Revoked from the gateway, each worded",

@@ -277,7 +277,7 @@ async function main() {
     // ------------------------------------------------ records from the gateway (S1)
     await nav("My records");
     await waitFor("/Gateway · signed in/.test(document.querySelector('.ph-marks')?.innerText || '')");
-    check("My records shows the live gateway session in its header", /Gateway · signed in until/.test(await text(".ph-marks")));
+    check("My records shows the live gateway session in its header", /Gateway · signed in · session ends/.test(await text(".ph-marks")));
     const recordsCall = requests.find((r) => r.url === "/api/records");
     check("records are read from GET /api/records with the bearer token", !!recordsCall && /^Bearer [A-Za-z0-9_-]+$/.test(recordsCall.auth ?? ""));
     await waitFor("!!document.querySelector('.records-actions .btn, .state-empty .btn')");

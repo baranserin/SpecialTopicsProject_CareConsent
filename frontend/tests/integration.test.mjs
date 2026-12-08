@@ -43,6 +43,7 @@ const ENTRIES = {
   queries: "src/api/clinicalQueries.ts",
   requests: "src/api/requests.ts",
   research: "src/api/research.ts",
+  scopeMatch: "src/chain/scopeMatch.ts",
 };
 before(async () => {
   dir = mkdtempSync(join(tmpdir(), "careconsent-integration-logic-"));
@@ -402,4 +403,35 @@ test("terms drafts live in session storage under the researcher's address and ar
     globalThis.localStorage = savedLocal;
     globalThis.sessionStorage = savedSession;
   }
+});
+
+test("duplicate guard: an identical pending request is found, anything else is not", () => {
+  const base = { requestId: h(0xa1), kind: "treatment", patient: PATIENT, versionIds: [h(1), h(2)], requestedDays: 30, requestedAt: 100, status: "pending", grantId: null };
+  const draft = { patient: PATIENT.toLowerCase(), versionIds: [h(2), h(1)], requestedDays: 30 };
+  assert.equal(M.requests.findOpenDuplicate([base], draft)?.requestId, h(0xa1), "same patient, same versions in any order, same days");
+  assert.equal(M.requests.findOpenDuplicate([{ ...base, requestedDays: 7 }], draft), null, "another duration is a different request");
+  assert.equal(M.requests.findOpenDuplicate([{ ...base, versionIds: [h(1)] }], draft), null, "fewer versions is a different request");
+  assert.equal(M.requests.findOpenDuplicate([{ ...base, status: "refused" }], draft), null, "an answered request is no duplicate");
+  assert.equal(M.requests.findOpenDuplicate([{ ...base, grantId: h(0xf1) }], draft), null, "an approved request is no duplicate");
+  assert.equal(M.requests.findOpenDuplicate([{ ...base, kind: "research" }], draft), null, "research requests are separate");
+});
+
+test("uncertain send: the retry adopts a request the gateway stored meanwhile, never an older one", () => {
+  const old = { requestId: h(0xb1), kind: "treatment", patient: PATIENT, versionIds: [h(1)], requestedDays: 1, requestedAt: 50, status: "pending", grantId: null };
+  const fresh = { ...old, requestId: h(0xb2), requestedAt: 60 };
+  const draft = { patient: PATIENT, versionIds: [h(1)], requestedDays: 1 };
+  const before = new Set([h(0xb1)]);
+  assert.equal(M.requests.recordedSince(before, [old], draft), null, "nothing new: send again");
+  assert.equal(M.requests.recordedSince(before, [old, fresh], draft)?.requestId, h(0xb2), "the stored one is shown instead of a second send");
+  assert.equal(M.requests.recordedSince(before, [old, { ...fresh, requestedDays: 7 }], draft), null, "a different new request is not adopted");
+  assert.deepEqual(M.requests.newestFirst([old, fresh]).map((r) => r.requestId), [h(0xb2), h(0xb1)]);
+});
+
+test("approved count: the subset of requested versions that reproduces the grant commitment", () => {
+  const ids = [h(1), h(2), h(3)];
+  const commit = (v) => M.models.computeScopeCommitment(PATIENT, v);
+  assert.deepEqual(M.scopeMatch.matchScopeSubset(PATIENT, ids, commit([h(2)])), [h(2)], "one of three approved");
+  assert.deepEqual(M.scopeMatch.matchScopeSubset(PATIENT, ids, commit(ids)), ids, "all approved");
+  assert.equal(M.scopeMatch.matchScopeSubset(PATIENT, ids, commit([h(4)])), null, "a list outside the request is never claimed");
+  assert.equal(M.scopeMatch.matchScopeSubset(PATIENT, ids, h(0x99)), null);
 });

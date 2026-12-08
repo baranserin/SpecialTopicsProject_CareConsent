@@ -13,6 +13,7 @@
     "test:gateway": "node tests/gateway/run.mjs",
     "test:receipts": "node tests/gateway/receipts.mjs",
     "test:flows": "node tests/gateway/flows.mjs",
+    "test:outage": "node tests/gateway/outage.mjs",
     "test:e2e": "node tests/e2e/run.mjs",
     "chain:manual": "node scripts/manual-chain.mjs start",
     "chain:save": "node scripts/manual-chain.mjs save",

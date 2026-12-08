@@ -193,7 +193,10 @@ async function main() {
     const blockNow = async () => parseInt(String(await text(".netstatus-label")).match(/block (\d+)/)?.[1] ?? "-1", 10);
     const guide = () => text(".how-now strong");
     const go = async (url) => { await send("Page.navigate", { url }); await sleep(1800); };
-    const count = async (n) => parseInt(await ev(`document.querySelector("#grp-${n} .count")?.textContent ?? (document.querySelector(".group") ? "-1" : "0")`), 10);
+    // "Shared with others" has one tab per status (1 Active, 2 Expired, 3 Revoked), each with its count.
+    const GRP = ["", "active", "expired", "revoked"];
+    const count = async (n) => parseInt(await ev(`document.querySelector("#shared-tab-${GRP[n]} .count")?.textContent ?? (document.querySelector(".group") ? "-1" : "0")`), 10);
+    const showGroup = async (n) => { await ev(`document.querySelector("#shared-tab-${GRP[n]}")?.click()`); await sleep(250); };
     const signIn = async () => {
       await waitFor("!!document.querySelector('.login-cta')");
       // First press connects the wallet; the page then preselects the wallet's own role.
@@ -388,6 +391,7 @@ async function main() {
     await shot("07-revert");
     await click(".modal .btn-outline", "Keep sharing"); await click(".panel-head .btn", "Refresh"); await sleep(1500);
     check("revoked grant moved from Active to Revoked", (await count(3)) === base.revoked + 1 && (await count(1)) === base.active, `active ${await count(1)}, revoked ${await count(3)}`);
+    await showGroup(3);
     check("revoked grant shows 'Revoked on'", /Revoked on/.test(await text(".item-grant-revoked")));
     await shot("08-revoked");
 
@@ -415,6 +419,7 @@ async function main() {
     await rpc("evm_increaseTime", [40 * 24 * 3600]); await rpc("evm_mine");
     await click(".panel-head .btn", "Refresh"); await sleep(1500);
     check("Expired group gained grants after the end date passed", (await count(2)) > base.expired, `expired ${base.expired} -> ${await count(2)}`);
+    await showGroup(2);
     check("an expired grant has no stop-sharing button", (await ev("!document.querySelector('.item-grant-expired .btn')")) === true);
     check("an unknown wallet is labelled as unknown, never given a name", (await ev("[...document.querySelectorAll('.item-grant-expired')].some(e => /Unknown wallet/.test(e.innerText))")) === true);
     await shot("09-expired");
@@ -464,7 +469,7 @@ async function main() {
     await axeCheck("the sign-in page with a connected wallet");
     await signIn(); await sleep(800);
     check("after signing in again the selection is empty and the page is the Overview", (await ev("!document.querySelector('.sharebar')")) === true && (await ev("document.querySelector('.sidebar .nav-link[aria-current=page]')?.textContent.trim()")) === "Overview");
-    await nav("Shared with others"); await waitFor("!!document.querySelector('.group')");
+    await nav("Shared with others"); await waitFor("!!document.querySelector('.group')"); await showGroup(3);
     check("privacy: after the session ended, the shared item list is gone; the page says it is kept only for the session", !/· version/.test(await text(".item-grant-revoked")) && /only for the session in which you shared/.test(await text(".item-grant-revoked")));
     check("privacy: nothing about grants or records is left in browser storage after sign-out and sign-in", (await ev(`JSON.stringify(Object.entries({...localStorage, ...sessionStorage}).filter(([k]) => !k.startsWith('shim-')))`)) === "[]", await ev(`JSON.stringify(Object.entries({...localStorage, ...sessionStorage}).filter(([k]) => !k.startsWith('shim-')))`));
 
@@ -641,7 +646,10 @@ async function main() {
       (await ev("document.querySelectorAll('.perm-table tbody tr').length")) === cBase.expired);
     check("the filter state is exposed with aria-pressed", (await ev("document.querySelector('.filters button[aria-pressed=true]')?.textContent.startsWith('Expired')")) === true);
     await click(".filters button", "All"); await sleep(200);
-    check("pending and refused requests are labelled as gateway data that is not connected", /not connected/.test(await text("section[aria-labelledby=req-heading]")));
+    await click("#access-tab-requests"); await sleep(300);
+    check("pending and refused requests are labelled as gateway data that is not connected", /not connected/.test(await text("#access-panel-requests")));
+    check("the Sent requests tab is a keyboard tab with its panel", (await ev("document.querySelector('#access-tab-requests').getAttribute('aria-selected') === 'true' && document.querySelector('#access-panel-requests')?.getAttribute('aria-labelledby') === 'access-tab-requests'")) === true);
+    await click("#access-tab-permissions"); await sleep(300);
     const noHealth = (t) => !/Amoxicillin|Metformin|diabetes|Sulfonamide|\bmg\b/i.test(t);
     check("the permissions page shows no health data", noHealth(await text("main")));
     let problems = await a11y();
