@@ -43,7 +43,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 
 ### Work log
 
-52 entries; chain intact; head fingerprint 3bae2e01586d62bf7fa4c04aabf6fbc406f32c850668dd0e9744145b2834c7fc.
+54 entries; chain intact; head fingerprint 63fc61eb75d3569dd41fd39b9d929db504fbbd4af99ee0b34e6fcd4e3f526ef2.
 
 | No. | Time (UTC) | Member | Process | Hours | What | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -99,6 +99,8 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Proposal · Method: BRSF
 | 50 | 2026-12-07 19:42 | Bahattin Baran Serin | Verification | 1.5 | Ran the O2 storage acceptance on the real stack with one thousand encrypted round trips and the twenty ST-X tamper and wrong-key variants, plus a privacy marker scan and the 100-request latency run, and documented the results. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/7681a0b |
 | 51 | 2026-12-08 17:36 | Hasan Samet Yurtbilir | Verification | 1 | Independently verified post-PR #19 main baseline with 76 Foundry tests, 431 backend Maven unit tests, 9 live Anvil chain tests, and ReleasePipeline/ResearchSettlement integration review in docs/contracts-test-report.md. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/0829b3c4c19f920f8fb8f3dcffb1a0bd3ccf9b9c |
 | 52 | 2026-12-08 17:36 | Hasan Samet Yurtbilir | Architecture definition | 0.75 | Updated docs/blockchain-justification.md baseline, off-chain gateway data boundaries, evidence provenance tables, and open integration items against post-PR #19 implementation and test reports. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/7a283bfedc5f491d92b6989f942002a1307cb7a1 |
+| 53 | 2026-12-08 19:14 | Elif Naz Akdora | Integration | 1 | Integrated encrypted receipt verification into Activity and Overview, added released record version IDs, and validated receipt integrity against gateway and blockchain commitments. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/28 |
+| 54 | 2026-12-08 19:15 | Elif Naz Akdora | Integration | 0.5 | Integrated clinical queries, treatment requests and research workflows with the gateway. Improved all three role interfaces and verified access control, receipt integrity, research export, settlement and IPFS failure handling through automated and manual tests. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/29 |
 
 ## 1. Mission
 

@@ -4,7 +4,7 @@
  "stage": "proposal",
  "stageLabel": "Proposal",
  "stageFills": "The plan: who the system is for, what it will do, how it will be built and checked, and who does what. Nothing is implemented yet: the Delivery and evidence part stays empty.",
- "saved": "2026-12-08T17:37:05.039Z",
+ "saved": "2026-12-08T19:26:55.904Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -887,6 +887,34 @@
     "ref": "",
     "prev": "a3a4744aa548b981066dd069316c2cffd9916f22756dbe3cb1bce32821b5a3b2",
     "hash": "3bae2e01586d62bf7fa4c04aabf6fbc406f32c850668dd0e9744145b2834c7fc"
+   },
+   {
+    "seq": 53,
+    "ts": "2026-12-08T19:14:14.372Z",
+    "member": "Elif Naz Akdora",
+    "process": "P08",
+    "story": "S8",
+    "hours": 1,
+    "description": "Integrated encrypted receipt verification into Activity and Overview, added released record version IDs, and validated receipt integrity against gateway and blockchain commitments.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/28",
+    "kind": "work",
+    "ref": "",
+    "prev": "3bae2e01586d62bf7fa4c04aabf6fbc406f32c850668dd0e9744145b2834c7fc",
+    "hash": "9060543460e4b378b4eb44b3fa294c013c95450e06aa12a40cd16f4575565d09"
+   },
+   {
+    "seq": 54,
+    "ts": "2026-12-08T19:15:31.236Z",
+    "member": "Elif Naz Akdora",
+    "process": "P08",
+    "story": "S9",
+    "hours": 0.5,
+    "description": "Integrated clinical queries, treatment requests and research workflows with the gateway. Improved all three role interfaces and verified access control, receipt integrity, research export, settlement and IPFS failure handling through automated and manual tests.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/29",
+    "kind": "work",
+    "ref": "",
+    "prev": "9060543460e4b378b4eb44b3fa294c013c95450e06aa12a40cd16f4575565d09",
+    "hash": "63fc61eb75d3569dd41fd39b9d929db504fbbd4af99ee0b34e6fcd4e3f526ef2"
    }
   ],
   "customers": [],
