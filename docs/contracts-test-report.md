@@ -1,7 +1,7 @@
 # CareConsent Smart Contracts — Verification and Traceability Test Report
 
-- **Date:** 2026-12-07
-- **Baseline Commit:** `03a7d89` (`main`)
+- **Date:** 2026-12-08
+- **Baseline Commit:** `d29d2c7` (`main`, post-PR #19)
 - **Author:** Hasan Samet Yurtbilir (Smart-contract developer & Test engineer)
 - **Toolchain:** Foundry `v1.10.0` (`forge`, `anvil`, `cast`), Solidity `0.8.24` (EVM `paris`, optimizer `200` runs)
 - **Local Development Chain:** Anvil (`chainId = 31337`, `http://127.0.0.1:8545`)
@@ -48,7 +48,7 @@ Re-verified on `main` (`03a7d89`) via `forge test --match-contract ConsentManage
 
 ### 2.2 `TC-RES-001` — Contract-Level Settlement & Balance Reconciliation Matrix (`R01–R10`)
 
-Re-verified on `main` (`03a7d89`) via `forge test --match-contract ResearchSettlementTest -vvv` (**23 / 23 passed**, `INITIAL_CREDITS = 500`, `RESEARCH_FEE = 150`, 0 clinical fields on chain). Gateway HTTP export projection and live end-to-end attestation remain gated on **IR-01** (`gateway_api` merge & protected release wiring).
+Re-verified on `main` (`03a7d89` and re-confirmed at `d29d2c7`) via `forge test --match-contract ResearchSettlementTest -vvv` (**23 / 23 passed**, `INITIAL_CREDITS = 500`, `RESEARCH_FEE = 150`, 0 clinical fields on chain; full Foundry regression **76 / 76 passed**). Backend gateway HTTP export projection and settlement orchestration (`ReleasePipeline`, `ResearchExportEndpointsTest`) are now merged on `main` (`d29d2c7`); frontend UI wiring for live terms, requests, and receipt verification remains tracked under `IR-02` / `IR-03`.
 
 | Scenario | Foundry Test | Observed Balances (`RESEARCHER` / `PATIENT`) | Observed Outcome / Revert & Events | Contract Status |
 |---|---|---|---|---|
@@ -110,12 +110,20 @@ Reviewed and executed Bahattin Baran Serin's Java 21 / Spring Boot / Web3j EVM a
 - **Canonical `scopeCommitment` & Revert Safety:** [`ScopeCommitmentTest.java`](../backend/src/test/java/com/careconsent/gateway/chain/ScopeCommitmentTest.java) (**7 / 7 passed**) confirms bit-for-bit parity with `frontend/src/types/models.ts` and Foundry `cast keccak`/`abi-encode` vectors (`keccak256(abi.encode(patient, sortedVersionIds))`, unsigned ascending sort, empty/zero/duplicate rejection). [`ContractAbiTest.java`](../backend/src/test/java/com/careconsent/gateway/chain/ContractAbiTest.java) (**8 / 8 passed**) and `RevertDecoder` map 4-byte custom error selectors across all three contracts without leaking revert arguments or gateway private keys.
 - **Fail-Closed & Privacy Verification:** [`ChainConfig.java`](../backend/src/main/java/com/careconsent/gateway/chain/ChainConfig.java) enforces bounded RPC timeouts with no HTTP body logging; [`ChainClientReadTest.java`](../backend/src/test/java/com/careconsent/gateway/chain/ChainClientReadTest.java) (**7 / 7 passed**) verifies block-pinned snapshot reads (`now == expiresAt` treated as `EXPIRED`) and fail-closed `ChainUnavailableException` on wrong chain ID or unreachable RPC; [`PipelineLogLeakTest.java`](../backend/src/test/java/com/careconsent/gateway/storage/PipelineLogLeakTest.java) (**1 / 1 passed**) verifies that `DEBUG` logs never leak clinical plaintext, CIDs, full addresses/digests, wrapped keys, or the KEK.
 
-Observed backend Maven test results on Eclipse Temurin JDK `21.0.13.1`:
+Observed independent backend Maven test results on `main` (`d29d2c7`, Eclipse Temurin JDK `21.0.13.1`):
 
 | Backend Verification Suite | Command | Passed | Failed | Skipped | Focus |
 |---|---|---|---|---|---|
-| Default gateway suite | `.\mvnw.cmd test` | 199 | 0 | 0 | 27 test classes covering EVM ABI/commitment/client units, AES-GCM envelope crypto, tamper rejection, H2 manifest, log redaction, and mocked IPFS/chain pipeline |
+| Default gateway suite (post-PR #19) | `.\mvnw.cmd test` | 431 | 0 | 0 | 50 test classes covering wallet auth, Jena FHIR/RDF/SHACL import & T1–T5 query, `ConsentGuard` decision matrix, access requests, sealed scopes, protected query/research release, receipts, AES-GCM/H2 storage, and EVM client/ABI units |
 | Live Anvil chain suite (`@Tag("chain")`) | `.\mvnw.cmd test -Dgroups=chain -DexcludedGroups=` | 9 | 0 | 0 | [`AnvilChainIntegrationTest`](../backend/src/test/java/com/careconsent/gateway/chain/AnvilChainIntegrationTest.java) (**6 / 6**), [`ChainAnchoredPipelineIntegrationTest`](../backend/src/test/java/com/careconsent/gateway/storage/ChainAnchoredPipelineIntegrationTest.java) (**3 / 3** — confirms store → register → grant → load → `recordRelease` zero plaintext/CID/wrapped-key/nonce leakage in tx inputs and event logs) |
+
+### 3.5 Post-PR #19 Protected Release & Research Settlement Bridge Review (E3/E6 Lead Verification)
+
+Reviewed and independently executed the newly merged gateway enforcement and settlement layer (`gateway_api`, PR #19 `d29d2c7`) against `ConsentManager` and `ResearchSettlement`:
+
+- **Release State Machine ([`ReleasePipeline.java`](../backend/src/main/java/com/careconsent/gateway/release/ReleasePipeline.java)):** Enforces `Requested → Checked → Prepared → Rechecked → ReceiptConfirmed → ResponseAttempted`. Denials at initial `ConsentGuard` touch no keys; a `Rechecked` pass verifies the exact `scopeCommitment` and version list at a fresh snapshot before anchoring; `anchor(...)` seals `ReleaseReceipt` under the KEK and waits for a mined `ConsentManager.recordRelease(...)` receipt; only a completed write triggers `ResearchSettlement.settleResearch(...)` (interrupted exports stay `DELIVERY_UNCONFIRMED` with settlement `WITHHELD` per `K4`, and `reconcileSettlement` checks `anchors.isReleaseSettled(...)` on chain before retrying `UNCERTAIN` settlements).
+- **Receipt & Projection Controls ([`ReceiptService.java`](../backend/src/main/java/com/careconsent/gateway/release/ReceiptService.java), [`ResearchProjection.java`](../backend/src/main/java/com/careconsent/gateway/release/ResearchProjection.java)):** `ReceiptService` lists owner-only receipts and reconciles `SHA-256(encryptedReceipt)` with `ReleaseRecorded` (`verified`, `mismatch`, `no-chain-event`, `unavailable`). `ResearchProjection` restricts exports to `AccessRequestService.RESEARCH_FIELDS` and strips direct identifiers/free text (`DROPPED_KEYS`) at every JSON nesting depth.
+- **Verified E3 / E6 Gateway Suites (subset of the 431/431 Maven run):** [`ConsentDecisionMatrixTest`](../backend/src/test/java/com/careconsent/gateway/access/ConsentDecisionMatrixTest.java) (**27 / 27**), [`AccessEndpointsTest`](../backend/src/test/java/com/careconsent/gateway/access/AccessEndpointsTest.java) (**13 / 13**), [`ScopeManifestTest`](../backend/src/test/java/com/careconsent/gateway/access/ScopeManifestTest.java) (**9 / 9**), [`QueryReleaseEndpointsTest`](../backend/src/test/java/com/careconsent/gateway/release/QueryReleaseEndpointsTest.java) (**21 / 21**), [`ReceiptsEndpointTest`](../backend/src/test/java/com/careconsent/gateway/release/ReceiptsEndpointTest.java) (**9 / 9**), and [`ResearchExportEndpointsTest`](../backend/src/test/java/com/careconsent/gateway/release/ResearchExportEndpointsTest.java) (**14 / 14** — covering `R01`, `R03–R07`, `R09a/b`, `R10`, `TC-RES-002 P01–P05`, `TC-ERR-002`, and `TC-ERR-003`).
 
 ---
 
