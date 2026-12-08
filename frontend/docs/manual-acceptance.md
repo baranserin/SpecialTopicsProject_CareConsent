@@ -70,7 +70,7 @@ a chain mismatch and an unreachable chain. They cannot be produced safely on the
 
 These cover the flows connected after M1. Every step is done **in the interface**; no helper script is
 needed any more. Run them on the manual setup (chain 8545, gateway from `main` on 8080, app on 5173)
-with the frontend built from `feat/frontend-research-flow` (or `main` once merged). Nothing here may
+with the frontend from `fix/frontend-terms-draft-storage`, the top of the local stack (or `main` once merged). Nothing here may
 reset the chain, the database, IPFS or the key file. Record each result as reported by the tester,
 with the date; a row left empty is **not run**.
 
