@@ -55,11 +55,12 @@ type ExportState =
   | { phase: "done"; result: ExportResult; anchor: AnchorCheck }
   | { phase: "failed"; requestId: Bytes32; grantId: Bytes32; kind: ExportFailure };
 
+/** Where the request stands, and the next step, in one line each. */
 const STAGE_TEXT: Record<Exclude<ResearchStage, "closed">, string> = {
-  "needs-terms": "Terms not sent",
-  "awaiting-approval": "Waiting for the patient's approval",
-  "ready-to-export": "Approved: ready to export",
-  exported: "Exported, payment not settled",
+  "needs-terms": "Terms not sent. Next: send them so the patient can review the request.",
+  "awaiting-approval": "Waiting for the patient's approval. Next: nothing for you to do.",
+  "ready-to-export": "Approved: ready to export. Next: export the approved records once.",
+  exported: "Exported, payment not settled. Next: the payment settles on the chain.",
 };
 
 const credits = (n: bigint) => `${n.toString()} test credit${n === 1n ? "" : "s"}`;
@@ -222,24 +223,24 @@ export function ResearcherRequestsPage() {
       {header}
 
       <div className="stat-grid">
-        <StatCard icon="key" label="Available balance" value={load.kind === "ready" ? load.balance.toString() : 0} hint="Test credits you can use for new requests." source="chain" loading={loading} />
+        <StatCard icon="key" label="Available balance" value={load.kind === "ready" ? load.balance.toString() : 0} hint="Test credits you can use for new requests. No real money." source="chain" loading={loading} />
         <StatCard
           icon="lock"
           label="Held in escrow"
           value={L ? (L.waiting.credits + L.refundable.credits).toString() : 0}
-          hint={L ? `${L.waiting.count} waiting, ${L.refundable.count} expired` : "Waiting or expired requests."}
+          hint={L ? `Locked for ${L.waiting.count} open and ${L.refundable.count} expired request${L.waiting.count + L.refundable.count === 1 ? "" : "s"}; paid out or returned later.` : "Locked for open or expired requests."}
           source="chain"
           loading={loading}
         />
-        <StatCard icon="check" label="Paid to patients" value={L ? L.settled.credits.toString() : 0} hint={L ? `${L.settled.count} settled release${L.settled.count === 1 ? "" : "s"}` : "Settled releases."} source="chain" loading={loading} />
-        <StatCard icon="activity" label="Returned to you" value={L ? L.returned.credits.toString() : 0} hint={L ? `${L.returned.count} refused or refunded` : "Refused or refunded."} source="chain" loading={loading} />
+        <StatCard icon="check" label="Paid to patients" value={L ? L.settled.credits.toString() : 0} hint={L ? `Paid for ${L.settled.count} exported release${L.settled.count === 1 ? "" : "s"}; final.` : "Paid for exported releases; final."} source="chain" loading={loading} />
+        <StatCard icon="activity" label="Returned to you" value={L ? L.returned.credits.toString() : 0} hint={L ? `Back in your balance from ${L.returned.count} refused or refunded request${L.returned.count === 1 ? "" : "s"}.` : "Back in your balance from refused or refunded requests."} source="chain" loading={loading} />
       </div>
 
       {load.kind === "ready" && L && (
         <section className="panel" aria-labelledby="cr-heading">
           <header className="viz-head">
             <h2 id="cr-heading">Where your test credits are</h2>
-            <span className="small muted">Read from the chain. Test credits have no monetary value.</span>
+            <span className="small muted">Read from the chain. Test credits only: no real money is involved.</span>
           </header>
           <CreditBar available={load.balance} escrow={L.waiting.credits + L.refundable.credits} paid={L.settled.credits} />
         </section>
@@ -360,7 +361,7 @@ export function ResearcherRequestsPage() {
                           <span className="small muted">Exported once; see payment state below</span>
                         ) : canRefund(r.status) ? (
                           <button type="button" className="btn btn-outline btn-sm" onClick={() => { setTx({ phase: "idle" }); setNotice(null); setTarget(r); }}>
-                            Refund…
+                            Refund
                           </button>
                         ) : r.status === RequestStatus.Settled ? (
                           <span className="small muted">{USE_MOCK ? "Export needs the gateway" : "Exported and paid"}</span>

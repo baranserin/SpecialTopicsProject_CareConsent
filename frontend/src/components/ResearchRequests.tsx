@@ -235,7 +235,7 @@ export function ResearchRequests({ patient, live, signBlock, terms = null, label
                         setTarget(r);
                       }}
                     >
-                      Refuse…
+                      Refuse
                     </button>
                     {(() => {
                       const t = termsOf(r.requestId);
@@ -253,7 +253,7 @@ export function ResearchRequests({ patient, live, signBlock, terms = null, label
                               setApprove({ row: r, terms: t });
                             }}
                           >
-                            Review and approve research…
+                            Review and approve research
                           </button>
                           {!t && (
                             <p id={`why-${r.requestId}`} className="small muted">

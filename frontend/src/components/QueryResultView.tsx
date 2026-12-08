@@ -28,11 +28,18 @@ function windowText(w: { start: string; end: string }): string {
 }
 
 const ANCHOR_TEXT: Record<AnchorCheck, { text: string; cls: string }> = {
-  checking: { text: "Checking the chain…", cls: "badge-neutral" },
-  match: { text: "Anchored on chain: the commitment matches", cls: "badge-ok" },
-  mismatch: { text: "Chain commitment differs from the gateway's", cls: "badge-bad" },
-  missing: { text: "No anchor found on chain", cls: "badge-bad" },
+  checking: { text: "Checking the receipt on the chain…", cls: "badge-neutral" },
+  match: { text: "Receipt matches the chain", cls: "badge-ok" },
+  mismatch: { text: "Receipt differs from the chain", cls: "badge-bad" },
+  missing: { text: "Receipt not found on the chain", cls: "badge-bad" },
   unreadable: { text: "The chain could not be read", cls: "badge-warn" },
+};
+const ANCHOR_HELP: Record<AnchorCheck, string> = {
+  checking: "",
+  match: "The release recorded on the chain carries the same receipt commitment the gateway returned.",
+  mismatch: "Do not rely on this answer: the commitment on the chain is not the one the gateway returned.",
+  missing: "No release with this id was found on the chain. Do not rely on this answer.",
+  unreadable: "The answer is shown, but its receipt could not be compared with the chain. Check the chain connection.",
 };
 
 /** A successful or empty answer, with its window, provenance and anchored receipt. */
@@ -42,11 +49,17 @@ export function QueryResultView({ result, anchor, onRunAgain }: { result: QueryR
   return (
     <section className="panel" aria-labelledby="q-result" data-query-code={result.code} data-release-id={result.releaseId.toLowerCase()}>
       <header className="panel-head">
-        <div className="row">
-          <h2 id="q-result">{result.code === "OK" ? `Result · ${result.rows.length} record${result.rows.length === 1 ? "" : "s"}` : "Result · no matching records"}</h2>
+        <div className="result-head">
+          <h2 id="q-result" tabIndex={-1}>{result.code === "OK" ? `Result · ${result.rows.length} record${result.rows.length === 1 ? "" : "s"}` : "Result · no matching records"}</h2>
           <SourceChip source="gateway-live" />
           <button type="button" className="btn btn-outline btn-sm" onClick={onRunAgain}>Run again</button>
         </div>
+        <p className="check-row">
+          <span className={`badge ${a.cls}`} data-anchor={anchor}>{a.text}</span>{" "}
+          <span className="small muted">
+            {ANCHOR_HELP[anchor]} Recorded in block {result.receipt.anchorBlock}.
+          </span>
+        </p>
       </header>
       {result.code === "NO_MATCH" ? (
         <EmptyState
@@ -77,20 +90,18 @@ export function QueryResultView({ result, anchor, onRunAgain }: { result: QueryR
         <dd>{result.provenance.used.length} record version(s) in this permission, decrypted only for this run</dd>
       </dl>
       <details className="tech">
-        <summary>Release receipt and provenance</summary>
-        <dl className="kv small">
+        <summary>Technical details: receipt and provenance</summary>
+        <dl className="tech-grid">
           <dt>Release ID</dt>
-          <dd className="mono" title={result.releaseId}>{shortHex(result.releaseId, 12, 10)}</dd>
+          <dd className="hash" title={result.releaseId}>{shortHex(result.releaseId, 12, 10)}</dd>
           <dt>Receipt commitment</dt>
-          <dd className="mono" title={result.receipt.receiptCommitment}>{shortHex(result.receipt.receiptCommitment, 12, 10)}</dd>
-          <dt>Anchored in block</dt>
-          <dd>{result.receipt.anchorBlock} <span className="mono muted" title={result.receipt.transactionHash}>{shortHex(result.receipt.transactionHash, 10, 8)}</span></dd>
-          <dt>Chain check</dt>
-          <dd><span className={`badge ${a.cls}`} data-anchor={anchor}>{a.text}</span></dd>
-          <dt>Versions used</dt>
+          <dd className="hash" title={result.receipt.receiptCommitment}>{shortHex(result.receipt.receiptCommitment, 12, 10)}</dd>
+          <dt>Recorded on chain</dt>
+          <dd>Block {result.receipt.anchorBlock} · transaction <span className="hash" title={result.receipt.transactionHash}>{shortHex(result.receipt.transactionHash, 10, 8)}</span></dd>
+          <dt>Versions used ({result.provenance.used.length})</dt>
           <dd>
             <ul className="version-ids" aria-label="Decrypted record version ids">
-              {result.provenance.used.map((v) => <li key={v} className="mono" title={v}>{shortHex(v, 10, 8)}</li>)}
+              {result.provenance.used.map((v) => <li key={v} className="hash" title={v}>{shortHex(v, 10, 8)}</li>)}
             </ul>
           </dd>
         </dl>
@@ -108,9 +119,9 @@ export function QueryResultView({ result, anchor, onRunAgain }: { result: QueryR
 export function QueryFailureView({ failure, onRetry }: { failure: QueryFailure; onRetry: () => void }) {
   switch (failure.kind) {
     case "revoked":
-      return <AccessDenied title="Permission revoked" detail={`The patient revoked this permission on ${formatEpoch(failure.at)} (chain time). The gateway refused the question and released nothing.`} />;
+      return <AccessDenied tone="ended" title="Permission revoked" detail={`The patient revoked this permission on ${formatEpoch(failure.at)} (chain time). The gateway refused the question and released nothing.`} />;
     case "expired":
-      return <AccessDenied title="Permission expired" detail={`This permission ended on ${formatEpoch(failure.at)} (chain time). The gateway refused the question and released nothing. Ask the patient to share again.`} />;
+      return <AccessDenied tone="ended" title="Permission expired" detail={`This permission ended on ${formatEpoch(failure.at)} (chain time). The gateway refused the question and released nothing. Ask the patient to share again.`} />;
     case "denied":
       return <AccessDenied title="Access denied" detail="The gateway refused this question for this permission: it does not cover this patient, purpose or recipient, or its list of versions is not registered with the gateway. Nothing was released." />;
     case "integrity":

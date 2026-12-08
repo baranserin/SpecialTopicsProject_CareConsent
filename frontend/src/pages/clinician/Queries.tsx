@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { USE_MOCK } from "../../api/records";
 import { useWorkspace } from "../../app/workspace";
@@ -76,6 +76,18 @@ export function ClinicianQueriesPage() {
 
   // A new choice clears the previous answer, so a result is never shown under the wrong question.
   useEffect(() => setRun({ kind: "idle" }), [templateId, selected?.grant.grantId]);
+
+  // Bring the answer (or the reason there is none) into view once the run ends, and move focus to it.
+  const resultRef = useRef<HTMLDivElement>(null);
+  const ended = run.kind === "done" || run.kind === "failed" ? run : null;
+  useEffect(() => {
+    if (!ended) return;
+    const box = resultRef.current;
+    if (!box) return;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    box.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    (box.querySelector("h2") as HTMLElement | null)?.focus({ preventScroll: true });
+  }, [ended]);
 
   async function runQuestion(grantId: Bytes32, patient: Address) {
     setRun({ kind: "running" });
@@ -184,7 +196,7 @@ export function ClinicianQueriesPage() {
             </div>
           </header>
           {/* A radio list instead of a select: every option shows in full at any width or zoom. */}
-          <fieldset className="pick-list" id="grant-picker">
+          <fieldset className={`pick-list pick-compact${load.active.length > 4 ? " pick-scroll" : ""}`} id="grant-picker">
             <legend className="field-label">Patient and permission</legend>
             {load.active.map(({ grant }) => {
               const on = grant.grantId === selected.grant.grantId;
@@ -200,7 +212,7 @@ export function ClinicianQueriesPage() {
                   <span className="pick-body">
                     <span className="pick-title">{patientLabel(grant.owner)}</span>
                     <span className="small muted">
-                      {PURPOSE_LABEL[grant.purpose]} · until {day(grant.expiresAt)} · {timeLeft(grant.expiresAt, load.chainTime)}
+                      {PURPOSE_LABEL[grant.purpose]} · {timeLeft(grant.expiresAt, load.chainTime)} · <span className="mono">{shortHex(grant.grantId, 6, 4)}</span>
                     </span>
                   </span>
                 </label>
@@ -235,56 +247,48 @@ export function ClinicianQueriesPage() {
               </label>
             ))}
           </fieldset>
+          <section className="run-bar" aria-labelledby="q-run">
+            <h3 id="q-run" className="sr-only">Run</h3>
+            <div className="run-facts">
+              <span><strong>{template.title}</strong></span>
+              <span>
+                {template.usesInterval
+                  ? `Interval: ${day(win.start)} to ${day(win.end)} (end not included), UTC, from chain time`
+                  : "Current status, no interval"}
+              </span>
+              <span>Searches only the record versions in this permission.</span>
+              {template.note && <span>{template.note}</span>}
+            </div>
+            <button
+              type="button"
+              className="btn"
+              disabled={!QUERY_SERVICE_CONNECTED || run.kind === "running"}
+              aria-describedby="run-why"
+              onClick={() => void runQuestion(selected.grant.grantId, selected.grant.owner)}
+            >
+              {run.kind === "running" ? "Running…" : "Run question"}
+            </button>
+            <p id="run-why" className="small muted run-why">
+              {QUERY_SERVICE_CONNECTED
+                ? "The answer lists each matching record with its source version and the receipt recorded on the chain."
+                : "Disabled: the synthetic setup has no gateway to check the permission and answer the question."}
+            </p>
+          </section>
+          {run.kind === "running" && (
+            <p className="notice notice-info" role="status">
+              The gateway is checking the permission, decrypting only its record versions and recording the release on the chain. The answer appears once the chain has confirmed it.
+            </p>
+          )}
         </section>
       </div>
 
-      <section className="panel" aria-labelledby="q-run">
-        <header className="panel-head">
-          <h2 id="q-run">Run</h2>
-        </header>
-        <dl className="kv small">
-          <dt>Question</dt>
-          <dd>{template.title}</dd>
-          <dt>Interval</dt>
-          <dd>
-            {template.usesInterval
-              ? `${day(win.start)} to ${day(win.end)} (end not included), UTC, from chain time`
-              : "Current status, no interval"}
-          </dd>
-          <dt>Records searched</dt>
-          <dd>Only the record versions in this permission</dd>
-        </dl>
-        {template.note && <p className="small muted">{template.note}</p>}
-        <div className="row-gap">
-          <button
-            type="button"
-            className="btn"
-            disabled={!QUERY_SERVICE_CONNECTED || run.kind === "running"}
-            aria-describedby="run-why"
-            onClick={() => void runQuestion(selected.grant.grantId, selected.grant.owner)}
-          >
-            {run.kind === "running" ? "Running…" : "Run question"}
-          </button>
-          <span id="run-why" className="small muted">
-            {QUERY_SERVICE_CONNECTED
-              ? "The answer lists each matching record with its source version and the receipt recorded on the chain."
-              : "Disabled: the synthetic setup has no gateway to check the permission and answer the question."}
-          </span>
-        </div>
-        {run.kind === "running" && (
-          <p className="notice notice-info" role="status">
-            The gateway is checking the permission, decrypting only its record versions and recording the release on the chain. The answer appears once the chain has confirmed it.
-          </p>
-        )}
-      </section>
-
-      <div aria-live="polite">
+      <div aria-live="polite" ref={resultRef} className="result-anchor">
         {run.kind === "done" && (
           <QueryResultView result={run.result} anchor={run.anchor} onRunAgain={() => void runQuestion(selected.grant.grantId, selected.grant.owner)} />
         )}
         {run.kind === "failed" && (
           <section className="panel" aria-labelledby="q-failed" data-query-failure={run.failure.kind}>
-            <h2 id="q-failed" className="sr-only">Result</h2>
+            <h2 id="q-failed" className="sr-only" tabIndex={-1}>Result</h2>
             <QueryFailureView failure={run.failure} onRetry={() => void runQuestion(selected.grant.grantId, selected.grant.owner)} />
             {(run.failure.kind === "revoked" || run.failure.kind === "expired") && (
               <p><button type="button" className="link-btn" onClick={() => void refresh(account)}>Refresh your permissions</button></p>

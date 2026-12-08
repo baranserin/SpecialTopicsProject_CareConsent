@@ -60,13 +60,15 @@ export function ServiceUnavailable({ detail, onRetry }: ServiceUnavailableProps)
 interface AccessDeniedProps {
   title?: string;
   detail: string;
+  /** `ended`: the permission was valid and has ended (revoked or expired), told apart from a refusal. */
+  tone?: "denied" | "ended";
 }
 
 /** The viewer is not permitted to see this content. No health data is loaded. */
-export function AccessDenied({ title = "Access not permitted", detail }: AccessDeniedProps) {
+export function AccessDenied({ title = "Access not permitted", detail, tone = "denied" }: AccessDeniedProps) {
   return (
-    <div className="state state-denied" role="alert">
-      <span className="state-icon" aria-hidden="true"><Icon name="denied" size={18} /></span>
+    <div className={`state ${tone === "ended" ? "state-ended" : "state-denied"}`} role="alert">
+      <span className="state-icon" aria-hidden="true"><Icon name={tone === "ended" ? "calendar" : "denied"} size={18} /></span>
       <div>
         <p className="state-title">{title}</p>
         <p className="state-detail">{detail}</p>

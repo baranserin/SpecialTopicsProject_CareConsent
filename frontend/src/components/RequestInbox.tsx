@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AccessDeniedError, GatewayAuthError, NotOfferedError, ValidationError } from "../api/gateway";
 import { ServiceUnavailableError, USE_MOCK, loadPatientRecords } from "../api/records";
-import { linkGrantToRequest, loadAccessRequests, refuseRequest, type AccessRequestItem } from "../api/requests";
+import { linkGrantToRequest, loadAccessRequests, newestFirst, refuseRequest, type AccessRequestItem } from "../api/requests";
+import { listGrants, type GrantRow } from "../chain/grants";
+import { matchScopeSubset } from "../chain/scopeMatch";
 import { rememberGrant } from "../chain/grantMemory";
 import { MOCK_RECORDS } from "../mocks/mockData";
 import { PURPOSE_LABEL, computeScopeCommitment, type Address, type Bytes32 } from "../types/models";
@@ -98,19 +100,41 @@ function Review({ request, patient, signBlock, label, onClose, onApproved }: Rev
     }
   }
 
+  const linkNote =
+    link.phase === "linking" ? (
+      <p className="notice notice-info" role="status">Recording the permission for this request at the gateway…</p>
+    ) : link.phase === "linked" ? (
+      <p className="notice notice-ok" role="status" data-link="linked">
+        The request is approved. The clinician now sees it as Active.
+      </p>
+    ) : link.phase === "failed" ? (
+      <div className="notice notice-error" role="alert" data-link="failed">
+        <p>{link.message}</p>
+        <button type="button" className="btn btn-sm" onClick={() => void linkGrant(link.grantId)}>Try linking again</button>
+      </div>
+    ) : null;
+
   return (
-    <Modal title="Approve access request" locked={busy || link.phase === "linking"} onClose={onClose}>
-      <fieldset className="field" disabled={busy || created}>
-        <legend className="field-label">
-          {request.requesterLabel} asked for these record versions. Untick any you do not want to share; you cannot add others.
-        </legend>
-        {request.versionIds.map((v) => (
-          <label key={v} className="check">
-            <input type="checkbox" checked={kept.has(v)} onChange={() => toggle(v)} /> {label(v)}
-          </label>
-        ))}
-        {request.requestedDays !== null && <p className="small muted">The clinician asked for {request.requestedDays} days. You choose the duration below.</p>}
-      </fieldset>
+    <Modal title="Review treatment request" showTitle locked={busy || link.phase === "linking"} onClose={onClose}>
+      {!created && (
+        <fieldset className="field" disabled={busy}>
+          <legend className="field-label">
+            {request.requesterLabel} asked for these record versions. Untick any you do not want to share; you cannot add others.
+          </legend>
+          {request.versionIds.map((v) => (
+            <label key={v} className="check">
+              <input type="checkbox" checked={kept.has(v)} onChange={() => toggle(v)} /> {label(v)}
+            </label>
+          ))}
+          {request.requestedDays !== null && (
+            <p className="callout" data-requested-days={request.requestedDays}>
+              <span>
+                <strong>The clinician asked for {request.requestedDays} {request.requestedDays === 1 ? "day" : "days"}.</strong> You choose how long below; it can be shorter.
+              </span>
+            </p>
+          )}
+        </fieldset>
+      )}
       {scope ? (
         <GrantForm
           patient={patient}
@@ -127,23 +151,12 @@ function Review({ request, patient, signBlock, label, onClose, onApproved }: Rev
             rememberGrant({ grantId, versionIds: ids as Bytes32[], savedAt: Date.now() });
             void linkGrant(grantId);
           }}
+          doneNote={linkNote}
         />
       ) : (
         <p className="small error-text" role="alert">
           Select at least one version to approve.
         </p>
-      )}
-      {link.phase === "linking" && <p className="notice notice-info" role="status">Recording the permission for this request at the gateway…</p>}
-      {link.phase === "linked" && (
-        <p className="notice notice-ok" role="status" data-link="linked">
-          The request is approved. The clinician now sees it as Active.
-        </p>
-      )}
-      {link.phase === "failed" && (
-        <div className="notice notice-error" role="alert" data-link="failed">
-          <p>{link.message}</p>
-          <button type="button" className="btn btn-sm" onClick={() => void linkGrant(link.grantId)}>Try linking again</button>
-        </div>
       )}
     </Modal>
   );
@@ -165,9 +178,17 @@ export function RequestInbox({ patient, live, signBlock, onGrantCreated }: Reque
   const [refuseState, setRefuseState] = useState<{ phase: "idle" | "sending" } | { phase: "failed"; message: string }>({ phase: "idle" });
   const [label, setLabel] = useState<Labeller>(() => labellerFor(USE_MOCK ? MOCK_RECORDS : []));
   const [demoRefused, setDemoRefused] = useState<Set<string>>(() => new Set());
+  // The patient's own permissions (chain), to tell how many requested versions each approval covers.
+  const [grants, setGrants] = useState<Map<string, GrantRow>>(() => new Map());
 
   const refresh = useCallback(async () => {
     setLoad({ kind: "loading" });
+    if (live && !USE_MOCK) {
+      listGrants(patient).then(
+        ({ rows }) => setGrants(new Map(rows.map((r) => [r.grant.grantId.toLowerCase(), r]))),
+        () => setGrants(new Map()),
+      );
+    }
     try {
       setLoad({ kind: "ready", requests: await loadAccessRequests() });
     } catch (e) {
@@ -180,7 +201,7 @@ export function RequestInbox({ patient, live, signBlock, onGrantCreated }: Reque
         detail: e instanceof ServiceUnavailableError ? e.message : "The requests could not be loaded.",
       });
     }
-  }, []);
+  }, [live, patient]);
 
   useEffect(() => {
     void refresh();
@@ -189,8 +210,12 @@ export function RequestInbox({ patient, live, signBlock, onGrantCreated }: Reque
   }, [refresh]);
 
   const treatment = load.kind === "ready" ? load.requests.filter((r) => r.kind === "treatment" && !demoRefused.has(r.requestId)) : [];
-  const waiting = treatment.filter(isOpen);
-  const earlier = treatment.filter((r) => !isOpen(r));
+  const waiting = newestFirst(treatment.filter(isOpen));
+  const earlier = newestFirst(treatment.filter((r) => !isOpen(r)));
+  const approvedOf = (r: AccessRequestItem) => {
+    const g = r.grantId ? grants.get(r.grantId.toLowerCase()) : undefined;
+    return g ? matchScopeSubset(patient, r.versionIds, g.grant.scopeCommitment)?.length ?? null : null;
+  };
   const reviewing = waiting.find((r) => r.requestId === open) ?? null;
 
   async function confirmRefuse() {
@@ -278,14 +303,14 @@ export function RequestInbox({ patient, live, signBlock, onGrantCreated }: Reque
                   <dt>Requested access</dt>
                   <dd>{r.requestedDays} days</dd>
                   <dt>Received</dt>
-                  <dd>{formatEpoch(r.requestedAt)} (chain time)</dd>
+                  <dd>{formatEpoch(r.requestedAt)} (gateway time)</dd>
                 </dl>
                 <div className="item-actions">
                   <button type="button" className="btn btn-outline btn-sm" onClick={() => { setRefuseState({ phase: "idle" }); setRefusing(r); }}>
-                    Refuse…
+                    Refuse
                   </button>
                   <button type="button" className="btn btn-sm" onClick={() => setOpen(r.requestId)}>
-                    Review and approve…
+                    Review and approve
                   </button>
                 </div>
               </li>
@@ -304,8 +329,9 @@ export function RequestInbox({ patient, live, signBlock, onGrantCreated }: Reque
                       <strong>{r.requesterLabel}</strong>
                       <span className={`badge ${b.cls}`}>{b.label}</span>
                     </div>
-                    <p className="small muted">
-                      {r.versionIds.length} record version(s) · asked {formatEpoch(r.requestedAt)}
+                    <p className="small muted" data-requested={r.versionIds.length} data-approved={approvedOf(r) ?? ""}>
+                      Requested: {r.versionIds.length}
+                      {r.grantId && <> · Approved: {approvedOf(r) ?? "not known"}</>} · {r.requestedDays} days asked · received {formatEpoch(r.requestedAt)}
                       {r.grantId && <> · permission <span className="mono" title={r.grantId}>{shortHex(r.grantId, 8, 6)}</span></>}
                     </p>
                   </li>
@@ -328,7 +354,7 @@ export function RequestInbox({ patient, live, signBlock, onGrantCreated }: Reque
           />
         )}
         {refusing && (
-          <Modal title="Refuse this request?" locked={refuseState.phase === "sending"} onClose={() => setRefusing(null)}>
+          <Modal title="Refuse this request?" showTitle locked={refuseState.phase === "sending"} onClose={() => setRefusing(null)}>
             <div className="wizard">
               <p>
                 {refusing.requesterLabel} will see this request as refused. Nothing is shared, and no transaction is needed. The clinician can
