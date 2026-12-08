@@ -6,7 +6,7 @@ what it needs from other modules. Sources: `proposal/…_proposal.json` (spec, S
 `docs/acceptance-test-plan.md`, `docs/final/integration-readiness-assessment.md`.
 
 Status date: **2026-12-08**, gateway from `origin/main` `d29d2c7` (unchanged). The frontend work is on
-local, stacked branches that are **not pushed** (see [Branches](#branches-local-not-pushed)).
+two local branches that are **not pushed** (see [Branches](#branches-local-not-pushed)).
 
 **Legend.** ✅ frontend part done and tested against the real gateway and chain · 🟡 frontend part done,
 something listed in the row is still open · ⛔ blocked by another module · — not a frontend requirement
@@ -16,11 +16,13 @@ Evidence (automated; real results of the last run on 2026-12-08):
 
 | Key | Command | Checks | Runs against |
 |---|---|---|---|
-| **L** | `npm test` (logic + integration) | 117 / 117 | real sources, no chain or browser; gateway answers recorded in `tests/integration.test.mjs` |
-| **E** | `npm run test:e2e` | 273 / 273 | synthetic setup, own Anvil, headless browser |
+| **L** | `npm test` (logic + integration) | 120 / 120 | real sources, no chain or browser; gateway answers recorded in `tests/integration.test.mjs` |
+| **E** | `npm run test:e2e` | 274 / 274 | synthetic setup, own Anvil, headless browser |
 | **G** | `npm run test:gateway` | 62 / 62 | real gateway from `main` + IPFS + fresh Anvil, live-mode browser (needs a fresh stack: it expects P01 without treatment requests) |
 | **R** | `npm run test:receipts` | 58 / 58 | same stack; receipts, IR-03, S8, header labels |
-| **F** | `npm run test:flows` | 67 / 67 | same stack; IR-02 scopes (also a declined and a failed signature after registration), T1–T5, requests C01–C05, research terms/approval/export/settlement, terms draft storage and sign-out, a11y, 390/768/1024 px |
+| **F** | `npm run test:flows` | 77 / 77 | same stack; IR-02 scopes (also a declined and a failed signature after registration), T1–T5, requests C01–C05, duplicate warning, uncertain-send retry and double-submit guard, Requested/Approved counts, unrelated requests unchanged, research terms/approval/export/settlement, terms draft storage and sign-out, a11y, 390/768/1024 px |
+| **O** | `npm run test:outage` | 8 / 8 | same stack; a **real** outage: the test gateway's two IPFS nodes are shut down while T1 runs in the UI, then started again (refuses 8080/8545/5001/5002) |
+| **P** | `node tests/gateway/perf.mjs` | indicative only | same stack; 100 sequential T1–T5 queries through the API, nearest-rank p95 (NFR-08, see the row) |
 
 The test stack is isolated from the manual setup: Anvil 8551, gateway 8083 (in-memory database, own key
 file), its own IPFS pair, app 5176. Chain 8545, gateway 8080 and their IPFS, database and key file were
@@ -57,7 +59,7 @@ but **not yet run**.
 | FR-23 | Separate research approval; no direct identifiers | ✅ | Separate Research grant, purpose 2, request's own commitment, no `/api/scopes` call (F S9); export rows refused if they hold any field outside the approved list (L) and contain no name/subject/identifier (F) | gateway projection ✅ |
 | FR-24 | Funded credits + trusted attestation before payment | ✅ | Payment shown only after the gateway's settlement; patient balance +fee (F S10) | — |
 | FR-25 | No duplicate settlement; traceable event | ✅ | One `ResearchSettled` per request; second export 403; settlement retry reports `settled` and pays nothing (F R10) | — |
-| FR-26 | Fail closed on storage/key/integrity/chain failure | 🟡 | UI: 503 → "unavailable", 409 → integrity, nothing shown, safe retry (F S12, U05); chain refusal → no rows (R). **Open:** a real storage (IPFS) outage has not been run through the UI — manual scenario M5 | — |
+| FR-26 | Fail closed on storage/key/integrity/chain failure | ✅ (UI) | Real IPFS outage on the test stack: "Service unavailable" with Try again, no row or title on the page, API 503 without rows, **no** `ReleaseRecorded`; after restart Try again answers with exactly one release (O). 409 → integrity, nothing shown (F U05); chain refusal → no rows (R). Key-service outage: not produced (gateway) | gateway |
 | FR-27 | Distinguish empty, denied, unavailable; safe retry | ✅ | NO_MATCH ≠ denied ≠ revoked ≠ expired ≠ unavailable ≠ integrity, each with its own view; retry after an outage succeeds (F) | — |
 
 ## Non-functional requirements
@@ -68,15 +70,15 @@ but **not yet run**.
 | NFR-02 | Access control at gateway and contracts | ✅ (UI) | UI never sends an owner field; role and recipient isolation shown as 403 (G, F) |
 | NFR-03 | Nonce, domain, chain, expiry against replay | ✅ | G |
 | NFR-04 | Keys in key service; no wallet private key | ✅ | MetaMask signs; token in memory only (G) |
-| NFR-04/06 | No clinical text in persistent browser storage | ✅ | Nothing persistent. Only the researcher's own unsent terms draft (study purpose, field names, opaque version ids) is kept in `sessionStorage` (this tab), under the researcher's address, until the gateway has it; removed on sign-out, disconnect, account or network change and an expired session (L, F) |
+| NFR-04/06 | No clinical text in persistent browser storage | ✅ | Nothing persistent (`localStorage` is never written; leftovers of older builds are removed). The gateway token and every clinical value live in memory only. One exception, by design: the researcher's own **unsent** terms draft (study purpose, field names, opaque version ids; no record content, no patient data) is kept in `sessionStorage` of that tab, under the researcher's address and the request id, only until the gateway has it; it is removed on sign-out, disconnect, account or network change and an expired session (L, F). This matches the README ("no clinical content in browser storage") and the proposal's NFR-04/06 wording, which concern clinical text and keys |
 | NFR-05 | Nothing sensitive on chain | ✅ | Wallet sends only ids, digests and commitments |
 | NFR-06 | No sensitive data in routine logs | ✅ (frontend) | No `console` logging in `src/` |
 | NFR-07 | Only authorised records and fields | ✅ (UI) | Export parsing refuses unapproved fields (L); query rows = API rows (F). Enforcement is the gateway's |
-| NFR-08 | p95 ≤ 3 s over 100 queries | ⛔ not measured | Not measured by the frontend; needs a load run against the gateway (Bahattin / Enes) |
+| NFR-08 | p95 ≤ 3 s over 100 queries | 🟡 indicative | P, 2026-12-08: 100 sequential queries (T1–T5 × 20, one patient, 50 versions in the grant), all 200; p50 218 ms, **p95 448 ms**, max 522 ms. Isolated stack on one laptop (Windows 11, 16 GB), Anvil automine (confirmation is immediate), gateway dev profile with in-memory database. This is **not** TC-PERF-001: the official run (agreed build, pinned QF workload, documented setup) belongs to the gateway owner and integration (Bahattin, Enes) |
 | NFR-09–12, 14 | Fixture and test-volume targets | — | Semantic, gateway, contracts |
 | NFR-13 | Every release has a confirmed commitment | ✅ | R; F checks each UI answer's release on chain |
 | NFR-15 | Responsive patient UI | ✅ | E (390–1024 px, 200 % zoom); new screens at 390/768/1024 px without overflow (F) |
-| NFR-16 | Distinct states; consent screens show recipient, purpose, versions, expiry | ✅ | E, G, F; axe-core WCAG 2.1 A/AA: 0 violations on the query result, query failure, request list, research form, research approval and research requests pages (F) |
+| NFR-16 | Distinct states; consent screens show recipient, purpose, versions, expiry | ✅ | E, G, F; empty (dashed, neutral), denied (red), ended permission (amber: revoked/expired), unavailable (slate, Try again) and integrity each look different; axe-core WCAG 2.1 A/AA: 0 violations on every page of the three workspaces at 1440/1024/768/390 px (UI tour, below) and on the flow pages (F) |
 | NFR-17 | Version control, owners | ✅ | Small commits on stacked branches |
 | NFR-18 | Traceability, real evidence | ✅ | This file |
 | NFR-19 | Reproducible by a second member | ✅ (frontend) | [live-mode-setup.md](live-mode-setup.md), README test section |
@@ -99,7 +101,7 @@ Each story's acceptance criterion from the proposal, split into parts, with the 
 | S9 research request | ✅ | terms seen by the patient with own record names; approve or refuse; treatment grant cannot authorise the export (F) | manual M4 |
 | S10 fee once | ✅ | patient +fee once, one `ResearchSettled`; second export and settlement retry pay nothing (F) | manual M4 |
 | S11 correction | ✅ | G | — |
-| S12 clear failure | 🟡 | distinct unavailable view, no rows, retry succeeds (F, gateway answer 503 simulated in the browser); real chain refusal: no rows (R) | a real storage outage through the UI: manual M5 |
+| S12 clear failure | ✅ | distinct unavailable view, no rows, retry succeeds (F, 503 simulated); **real IPFS outage** through the UI on the test stack: unavailable, no rows, no release, retry gives one release (O); real chain refusal: no rows (R) | manual M5 (optional, on the test stack) |
 
 ## E5 module responsibilities (proposal `modules[4]`)
 
@@ -119,9 +121,12 @@ Each story's acceptance criterion from the proposal, split into parts, with the 
 ## Completion
 
 - E5 responsibilities: **10 / 10** ✅.
-- Functional requirements with a frontend part (20 rows that are not "—"): **19 ✅ + 1 🟡** (FR-26).
-- User stories S1–S12: **11 ✅ + 1 🟡** (S12, real storage outage). S6 and S7 are complete for the
-  interface; their result correctness is the semantic module's fixture evidence.
+- Functional requirements with a frontend part (20 rows that are not "—"): **20 ✅** (FR-12, FR-26 for the
+  interface; enforcement is the gateway's).
+- User stories S1–S12: **12 ✅ for the frontend part, by automated evidence.** This is the frontend
+  owner's assessment, not a team decision: a story is marked *delivered* in the proposal only after the
+  team agrees (S6/S7 also need the semantic fixture evidence, S3/S5/S9/S10 the manual runs).
+- NFR-08: indicative measurement only (🟡); the official run is outside the frontend.
 - Manual acceptance of the new flows: **not run yet** (scenarios M2–M6 in
   [manual-acceptance.md](manual-acceptance.md)). Nothing above is a manual result.
 
@@ -210,18 +215,49 @@ receipt that has no chain event in the page rather than with a gateway-listed on
   the researcher's address and removed when the session ends; in another tab or after sign-out it is
   gone, and the request can only be refunded after it expires. Until then the patient can refuse but not approve.
 
+## Final interface pass (2026-12-08)
+
+Same logo, colours, Inter and components; no new feature and no change to the chain or gateway calls.
+
+| Area | Change | Checked by |
+|---|---|---|
+| Clinician · Patient access | Two tabs, **Permissions** and **Sent requests**; the Sent requests tab shows how many requests wait for the patient; "See your requests" opens that tab (`?tab=requests`). Requests newest first, each with **Requested: n** and, once linked, **Approved: m**, a status badge and one sentence explaining it. The permission list shows 8 rows, then "Show all"; the time-left chart folds away when long | F, E |
+| Approved count | Worked out from public facts only: the subset of the requested ids whose commitment equals the linked grant's on-chain `scopeCommitment` (`src/chain/scopeMatch.ts`); "not known" when nothing matches, never a guess | L, F (Requested 2, Approved 1) |
+| Buttons | No "…" in Refuse, Review and approve, Stop sharing, Refund, Review and approve research | — |
+| Text | Explanations 15 px (0.94rem) in a darker grey; notices 0.95rem; page descriptions 1rem | UI tour, axe |
+| Patient · Review treatment request | Visible dialog titles; "The clinician asked for N days" as a highlighted note; the end date as a highlighted block; after creation the version checklist is hidden and the link result ("The request is approved…" or "Try linking again") sits **above** Done. Partial approval (untick versions) is unchanged | F C03/C04 |
+| Shared with others | Active / Expired / Revoked as tabs with counts; one compact row per permission. Item names come back after sign-out **when they can be proven**: the versions of the treatment request the grant was linked to, or the research terms, are used only if they reproduce the grant's on-chain commitment. Nothing is stored. A grant made directly from My records keeps its names only for the session (gateway topic 9 in gateway-requests.md) | E, L |
+| Clinical queries | Run sits under the question; the result scrolls into view and gets focus; the receipt check ("Receipt matches the chain") is visible without opening details; technical details in a tidy, folded list. Revoked/expired = amber, denied = red, unavailable = slate with Try again, no match = neutral dashed | F, O |
+| Times | Header: "Chain · block N · chain time … UTC" and "Gateway · signed in · session ends HH:MM UTC" (the gateway session, not a permission). Request times say **gateway time** (the gateway stamps them with its own clock), permission and release times are chain time; all in UTC. The gateway mark turns to "not reachable" after a failed connection and to "session ended" after expiry, never "signed in" | R, G, F |
+| Researcher | Credit cards say what each figure means (available, locked in escrow, paid, returned) and "No real money"; each open request says its state and the **next step** | E, F |
+
+### Duplicate pending requests (investigated)
+
+Two pending requests were seen on the manual setup on 2026-12-08 at about 16:09 UTC. The manual
+gateway's log (read from a copy, nothing changed) shows two separate `POST /api/access-requests`, 27 s
+apart (`0x50977c5d…` 16:09:23 UTC and `0x5642b378…` 16:09:50 UTC): two submissions, not a double click
+and not a gateway duplicate. Both were linked correctly later (`0x50977c5d → 0x6f3522f5…`,
+`0x5642b378 → 0x5933e3e3…`, one version). Approving or revoking one did not change the other.
+
+Changes, so this cannot happen by accident while a deliberate new request stays possible:
+
+- one send at a time (a synchronous guard; two submits in the same moment send one request — F);
+- the same patient, versions and duration still **pending** → a warning with "See your requests" and
+  "Send another request"; nothing is sent until confirmed (F);
+- a send without a clear answer (timeout, 5xx, no connection) says "may or may not have been stored";
+  Try again first reloads the clinician's requests and shows the one the gateway stored instead of
+  sending again (F, with the gateway answer withheld in the browser).
+
 ## Branches (local, not pushed)
 
-Stacked in this order, each on the previous one; all from `origin/main` `d29d2c7`:
+Two branches, two pull requests, both from `origin/main` `d29d2c7`. The second branch contains the
+first; once the first PR is merged with "Create a merge commit", the second PR shows only its own commits.
 
-| # | Branch | Content |
-|---|---|---|
-| 1 | `fix/frontend-receipt-commitment` | IR-03 receipt rule, S8 version ids, manual run M1 |
-| 2 | `fix/frontend-gateway-labels` | Activity/Overview show the live gateway session |
-| 3 | `feat/frontend-scope-registration` | IR-02 `POST /api/scopes` before signing; test harness `test:flows` |
-| 4 | `feat/frontend-clinical-queries` | T1–T5 from the UI, result and failure views (S6, S7, S12) |
-| 5 | `feat/frontend-access-requests` | treatment requests C01–C05 (S3, S5) |
-| 6 | `feat/frontend-research-flow` | research terms, approval, export, settlement (S9, S10); Overview request count |
-| 7 | `docs/frontend-integration-status` | this file, gateway-requests, README, manual scenarios |
+| # | Branch | Commits | PR title | Content |
+|---|---|---|---|---|
+| 1 | `fix/frontend-receipt-commitment` | 12 | `fix(frontend): verify release receipts against the encrypted receipt bytes (IR-03)` | IR-03 receipt rule, S8 version ids, manual run M1 |
+| 2 | `feat/frontend-gateway-integration` | 33 (21 after PR 1 is merged) | `feat(frontend): connect scopes, clinical queries, access requests and research flow to the gateway` | header labels, IR-02 scopes, T1–T5, treatment requests, research flow, terms draft, this pass, docs |
 
-Nothing is pushed, no PR is open. Each needs the owner's go.
+The earlier stacked branch names (`fix/frontend-gateway-labels` … `fix/frontend-terms-draft-storage`)
+stay as local pointers to the same commits and are not pushed. Nothing is pushed, no PR is open; each
+step needs the owner's go.

@@ -23,17 +23,19 @@ Patient pages (all of them work in the synthetic demo; the chain-backed parts ne
   filters), three-step sharing dialog (who, how long, review) showing recipient, purpose, record
   versions and expiry, signed in MetaMask with pending / rejected / reverted / failed states
 - **Requests**: treatment requests from the gateway, listed with the patient's own record names.
-  Refuse… asks for confirmation; Review and approve… lets the patient untick versions, signs the grant
-  and then links it to the request (with "Try linking again" if that step fails). Earlier requests show
-  Refused, Active, Expired or Revoked. Research requests are a separate section: the chain request plus
+  Newest first. Refuse asks for confirmation; Review and approve opens "Review treatment request", where
+  the patient may untick versions (never add), sees the requested duration and the end date, signs the
+  grant and then links it to the request (with "Try linking again" above Done if that step fails).
+  Earlier requests show Refused, Active, Expired or Revoked with "Requested: n · Approved: m". Research requests are a separate section: the chain request plus
   the terms from the gateway (study purpose, fields, versions), refused on chain or approved as a
   separate **Research** grant over the funded commitment. Fees are valueless test credits
-- **Shared with others**: the patient's grants read from `GrantCreated` events, grouped as Active /
-  Expired / Revoked, with a revocation dialog that states what revocation does and does not do.
-  The version list of a grant is shown only during the session in which it was shared (opaque
-  version ids kept in memory, titled from the records loaded in that session), and only if it
-  reproduces the on-chain scope commitment. Nothing is written to browser storage; sign-out,
-  account or network change and reload forget it, and titles left by older builds are removed
+- **Shared with others**: the patient's grants read from `GrantCreated` events, in Active / Expired /
+  Revoked tabs with counts, one compact row each, with a revocation dialog that states what revocation
+  does and does not do. A grant's items are named only when its version list is proven to reproduce
+  the on-chain scope commitment: the list shared in this session (memory only), the versions of the
+  treatment request it answered, or a research request's terms. A grant made directly from My records
+  is named only in the session in which it was shared. Nothing is written to browser storage; titles
+  left by older builds are removed
 - **Activity**: real `ReleaseRecorded` events for the patient's grants. A release is marked
   **Verified** only when the SHA-256 of the gateway's encrypted receipt bytes equals the commitment
   on chain (IR-03; the browser never decrypts them); otherwise **Not verified** or **Verification
@@ -45,9 +47,11 @@ Patient pages (all of them work in the synthetic demo; the chain-backed parts ne
 
 Clinician workspace:
 
-- **Patient access** (C1): every permission naming the clinician (chain), with Active / Expired /
-  Revoked filters and release counts, and **Requests you sent** from the gateway with Pending,
-  Refused, Active, Expired and Revoked. No health field appears in either list
+- **Patient access** (C1): two tabs. **Permissions**: every permission naming the clinician (chain),
+  with All / Active / Expired / Revoked filters, release counts and 8 rows before "Show all". **Sent
+  requests** (with the number still waiting on the tab): the gateway's requests, newest first, Pending,
+  Refused, Active, Expired or Revoked, "Requested: n" and, once linked, "Approved: m" (the subset of the
+  requested versions that reproduces the grant's on-chain commitment). No health field appears in either list
 - **Clinical queries** (C3): pick an active treatment permission and one of T1 to T5; Run question sends
   only `{grantId, patient}` to `POST /api/queries/{template}`. The answer shows rows with their source
   version and dates, the evaluation interval, the records searched and the receipt, which the browser
@@ -378,6 +382,16 @@ second approval, a treatment grant refused for the export and a research grant r
 export with only approved fields, one payment, a second export refused and a settlement retry that pays
 nothing; the Overview request count; axe-core and 390/768/1024 px on the new screens.
 
+**Real storage outage** (`tests/gateway/outage.mjs`, `npm run test:outage`) uses the same isolated
+stack and shuts down **its** two IPFS nodes (`IPFS_API_A/B`, default 5011/5012) while a clinician runs
+T1 in the browser, then starts them again (`IPFS_EXE`, `IPFS_PATH_A`, `IPFS_PATH_B`, optional
+`STACK_PID_FILE`). Expected and checked: "Service unavailable" with Try again, no row on the page, 503
+without rows, no `ReleaseRecorded`; after the restart Try again answers with exactly one release. It
+refuses 8080, 8545, 5001, 5002 and 5173.
+
+**Indicative timing** (`tests/gateway/perf.mjs`): 100 sequential T1–T5 queries against the test
+gateway, nearest-rank p95. Not the official NFR-08 measurement (that run belongs to the gateway owner).
+
 **Receipt checks** (`tests/gateway/receipts.mjs`, `npm run test:receipts`) need an already running test
 gateway (default `http://localhost:8083`, in-memory database, CORS and `careconsent.auth.default-origin`
 set to `http://localhost:5176`, plus test-only roles: Anvil #5 patient bound to P02, Anvil #6 clinician),
@@ -506,4 +520,5 @@ with the backend API.
 
 - Run the manual scenarios M2–M6 ([docs/manual-acceptance.md](docs/manual-acceptance.md)) on the manual setup
 - Settle the open points with the module owners ([docs/gateway-requests.md](docs/gateway-requests.md))
-- Push the stacked branches and open their pull requests one at a time, after the owner's go
+- Push the two branches (`fix/frontend-receipt-commitment`, then `feat/frontend-gateway-integration`)
+  and open their pull requests one at a time, after the owner's go

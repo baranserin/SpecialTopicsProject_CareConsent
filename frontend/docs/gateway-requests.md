@@ -1,6 +1,6 @@
 # Frontend → other modules: what is used, what was observed, what is still open
 
-Owner of this list: Elif Naz Akdora (E5, frontend). Updated 2026-12-08 against `origin/main` `d29d2c7`.
+Owner of this list: Elif Naz Akdora (E5, frontend). Updated 2026-12-08 (final interface pass) against `origin/main` `d29d2c7`.
 The frontend does not change `backend/`, `contracts/`, `semantic/` or shared docs; everything under
 "Topics" is a request or a question to the module owner, not a change made here.
 
@@ -13,7 +13,7 @@ The frontend does not change `backend/`, `contracts/`, `semantic/` or shared doc
 | `POST /api/scopes` | Patient grant dialog, **before** MetaMask opens (IR-02) | F, L |
 | `POST /api/access-requests` | Clinician · Request access | F C01, L |
 | `GET /api/access-requests` | Patient · Requests (treatment and research terms); Clinician · Patient access ("Requests you sent"); Researcher · Research requests; patient Overview count | F, L |
-| `POST /api/access-requests/{id}/refuse` | Patient · Requests, Refuse… | F C02, L |
+| `POST /api/access-requests/{id}/refuse` | Patient · Requests, Refuse | F C02, L |
 | `POST /api/access-requests/{id}/grant` | Patient · Requests, after the grant is confirmed; "Try linking again" | F C03/C04, L |
 | `POST /api/research-requests/{id}/terms` | Researcher · New request after funding; "Send terms again" | F K3, L |
 | `POST /api/queries/{T1..T5}` | Clinician · Clinical queries | F, L |
@@ -45,9 +45,27 @@ Not called: `GET /api/auth/session` (the token is in memory only; a reload signs
    between a research request and its grant at the gateway. The researcher page finds it on chain
    (`GrantCreated` to the researcher, purpose 2, same owner and scope commitment). Works; a link like
    the treatment `…/grant` endpoint would make it explicit.
-6. **Performance (NFR-08).** p95 ≤ 3 s over 100 queries has not been measured. The frontend can add a
-   timing run against the test gateway if you want it from the UI side; the gateway-side run is yours.
-7. Earlier items (2026-12-06), status not rechecked on `main`: registration state used
+6. **Performance (NFR-08).** An indicative frontend-side run (`tests/gateway/perf.mjs`, isolated stack,
+   100 sequential T1–T5 queries, Anvil automine) gave p95 448 ms, all 200. It is not TC-PERF-001: the
+   official run with the agreed build, the pinned QF workload and a documented setup is yours (with Enes).
+7. **Request times are stamped with the gateway clock.** `requestedAt` comes from `Instant.now(clock)`
+   in `AccessRequestService` (server time), while the docs say every time comes from the chain. The UI
+   now labels request times "gateway time" and permission/release times "chain time". Please confirm
+   which is intended; if the chain time is wanted, the field would need the latest block time.
+8. **The clinician cannot see how many versions were approved.** `GET /api/access-requests` gives the
+   requested `versionIds` and the `grantId`, not the approved list. The UI works it out exactly (the
+   subset of requested ids that reproduces the grant's on-chain commitment), so nothing is needed now;
+   an `approvedVersionCount` field would make it explicit.
+9. **Item names of a grant after sign-out.** The chain keeps only the commitment. Names come back when
+    the grant answers a treatment request or a research request (their version lists are checked
+    against the commitment). A grant made directly from My records has no such list after the session:
+    an owner-only `GET /api/scopes/{scopeCommitment}` (the version ids the patient registered) would let
+    "Shared with others" name its items in every session, without storing anything in the browser.
+10. **Duplicate requests.** On the manual setup two identical requests (27 s apart, two POSTs) were both
+    stored. The UI now warns before sending a duplicate and makes retries safe; the gateway accepts
+    identical pending requests, which is fine for deliberate repeats. An idempotency key on
+    `POST /api/access-requests` would make a retry after a lost answer safe on the server side too.
+11. Earlier items (2026-12-06), status not rechecked on `main`: registration state used
    `toLowerCase()` without `Locale.ROOT` (Turkish locale → `regıstered`); importing the same bundle
    twice creates new records; `summary` holds raw ISO timestamps. The manual gateway is still started
    with `-Duser.language=en` as a workaround.
@@ -70,7 +88,8 @@ Not called: `GET /api/auth/session` (the token is in memory only; a reload signs
 
 - Which acceptance cases (`docs/acceptance-test-plan.md`) count the frontend runs as evidence: F covers
   TC-CON-001 C01–C05, TC-RES (terms, approval, export, one settlement, no duplicate), TC-ERR-002
-  (settlement retry), S12 through a simulated 503; R covers TC-AUD-001/002.
+  (settlement retry), S12 through a simulated 503; O covers S12/U04 with a real IPFS outage on the test
+  stack; R covers TC-AUD-001/002.
 - IR-02 and IR-03 can be marked done for the frontend once the branches are merged (scope before
   signature, receipt rule on the encrypted bytes).
 - Manual scenarios M2–M6 in [manual-acceptance.md](manual-acceptance.md) are written but not run.

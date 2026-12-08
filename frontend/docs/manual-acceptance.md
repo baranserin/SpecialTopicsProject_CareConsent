@@ -70,7 +70,7 @@ a chain mismatch and an unreachable chain. They cannot be produced safely on the
 
 These cover the flows connected after M1. Every step is done **in the interface**; no helper script is
 needed any more. Run them on the manual setup (chain 8545, gateway from `main` on 8080, app on 5173)
-with the frontend from `fix/frontend-terms-draft-storage`, the top of the local stack (or `main` once merged). Nothing here may
+with the frontend from `feat/frontend-gateway-integration` (or `main` once both PRs are merged). Nothing here may
 reset the chain, the database, IPFS or the key file. Record each result as reported by the tester,
 with the date; a row left empty is **not run**.
 
@@ -81,12 +81,13 @@ Accounts: #2 patient P01, #3 clinician, #4 researcher. Use the patient's current
 | # | Role | Step | Expected | Result |
 |---|---|---|---|---|
 | 1 | Clinician | Request access → "Use patient P01" → tick two versions → 30 days → Send request | "Request sent", state Pending; no record title shown to the clinician | |
-| 2 | Clinician | Patient access → Requests you sent | the request is **Pending** | |
+| 2 | Clinician | "See your requests" (opens Patient access → Sent requests) | the request is **Pending**, newest first, "Requested: 2"; the tab shows 1 waiting | |
+| 2a | Clinician | New request → the same patient, versions and duration → Send request | a warning "You already have the same request waiting"; nothing is sent; Cancel | |
 | 3 | Patient | Requests | the request lists the two versions by their record names, 30 days | |
-| 4 | Patient | Refuse… → Refuse request | moves to Earlier requests as **Refused**; nothing signed | |
+| 4 | Patient | Refuse → Refuse request | moves to Earlier requests as **Refused**; nothing signed | |
 | 5 | Clinician | send a second request (two versions) | Pending | |
-| 6 | Patient | Review and approve… → untick one → Continue → Confirm in MetaMask | the dialog waits for the chain, then "Permission created" and "linked" | |
-| 7 | Clinician | Requests you sent; Patient access | second request **Active**; the permission names one version | |
+| 6 | Patient | Review and approve → untick one → Continue → Confirm in MetaMask | dialog titled "Review treatment request", "The clinician asked for 30 days" highlighted, the end date highlighted; then "Permission created" with "The request is approved…" **above** Done | |
+| 7 | Clinician | Sent requests; Permissions | second request **Active**, "Requested: 2 · Approved: 1"; the first stays **Refused** | |
 | 8 | Patient | Shared with others → revoke that permission | after confirmation, the clinician's request reads **Revoked** | |
 
 ### M3 — clinical queries (S6, S7, S12, FR-16, FR-27)
@@ -94,7 +95,7 @@ Accounts: #2 patient P01, #3 clinician, #4 researcher. Use the patient's current
 | # | Role | Step | Expected | Result |
 |---|---|---|---|---|
 | 1 | Patient | share medication + allergy versions with the clinician (1 day) | Permission created | |
-| 2 | Clinician | Clinical queries → the permission → T1 → Run question | rows with source version and dates, the interval, "Verified on the chain" in Receipt and chain check | |
+| 2 | Clinician | Clinical queries → the permission → T1 → Run question | the page scrolls to the result: rows with source version and dates, the interval, "Receipt matches the chain" next to the title | |
 | 3 | Clinician | T3 (allergies) and T2/T4/T5 | rows, or "No matching records" (not a denial) | |
 | 4 | Patient | Activity | each answered question appears as a release, Verified | |
 | 5 | Patient | revoke the permission; Clinician runs T1 again | "Permission revoked", no rows | |
@@ -106,7 +107,7 @@ Accounts: #2 patient P01, #3 clinician, #4 researcher. Use the patient's current
 |---|---|---|---|---|
 | 1 | Researcher | New request → P01 → two medication versions → study purpose → two fields → Fund in MetaMask | "Request funded" and "Terms fixed at the gateway" | |
 | 2 | Patient | Requests → Research requests | purpose, fields and the versions by record name; fee in test credits | |
-| 3 | Patient | Review and approve research… → Approve in MetaMask | "Research sharing approved"; the request then reads "Approved, waiting for the export" with no second approve button | |
+| 3 | Patient | Review and approve research → Approve in MetaMask | "Research sharing approved"; the request then reads "Approved, waiting for the export" with no second approve button | |
 | 4 | Researcher | Research requests → Export | only the two fields, no name or identifier; "Verified" in Receipt and chain check | |
 | 5 | Researcher | Check payment (if not yet paid) | "Paid to the patient"; the export button is gone | |
 | 6 | Patient | Research payments | the fee received once | |
@@ -114,7 +115,9 @@ Accounts: #2 patient P01, #3 clinician, #4 researcher. Use the patient's current
 
 ### M5 — failure that is not an empty history (S12, FR-26)
 
-Only on the manual setup's own processes, and only if the tester agrees to stop them briefly:
+Already covered automatically with a **real** IPFS outage on the isolated test stack (`npm run
+test:outage`, 2026-12-08, see requirements-status.md, key O). As a manual run, do it **only on the test
+stack** (gateway 8083, IPFS 5011/5012), never on the manual setup's 5001/5002:
 
 | # | Step | Expected | Result |
 |---|---|---|---|
@@ -131,5 +134,33 @@ Only on the manual setup's own processes, and only if the tester agrees to stop 
 ### Items to confirm with Enes before the demo
 
 - Which TC rows the automated F, R and G runs count for, and which need M2–M5.
-- Whether M5 (stopping IPFS) is acceptable on the manual setup or should be shown on the test stack.
+- M5 is shown on the test stack only (decided: the manual setup's IPFS is not stopped).
 - K4 wording for NO_MATCH releases in Activity, and the 503-vs-403 answer for a refused anchor.
+
+### M7 — final interface pass (2026-12-08), **not run yet**
+
+| # | Role | Step | Expected | Result |
+|---|---|---|---|---|
+| 1 | All | read the explanations on Overview, Requests, Patient access, Research requests | body-size text, dark enough; no button ends with "…" | |
+| 2 | Patient | Shared with others → the Active / Expired / Revoked tabs | counts on the tabs, one compact row each; after signing out and in again the items of a grant that answered a request are still named | |
+| 3 | Clinician | Patient access with more than 8 permissions | 8 rows, then "Show all" | |
+| 4 | Clinician | Clinical queries: a revoked or expired permission (run), then a NO_MATCH | revoked/expired amber, NO_MATCH neutral; neither red | |
+| 5 | All | header marks | "Gateway · signed in · session ends HH:MM UTC" and "Chain · block N · chain time … UTC" | |
+
+## Demo scenarios (for the presentation)
+
+Run on the manual setup (8545/8080/5173), synthetic data, development accounts. About 8 minutes.
+
+1. **Sign-in (30 s).** Patient signs in with MetaMask: wallet challenge, header "Gateway · signed in · session ends … UTC".
+2. **Request (1 min).** Clinician → Request access → P01 → two versions → 30 days → Send. "See your requests":
+   Sent requests tab, Pending, Requested 2. Send the same again: the duplicate warning; Cancel.
+3. **Partial approval (1.5 min).** Patient → Requests → Review and approve → untick one → Confirm in
+   MetaMask → "Permission created", "The request is approved". Clinician: Active, Requested 2 · Approved 1.
+4. **Query and receipt (1.5 min).** Clinician → Clinical queries → T1 → Run: result, "Receipt matches the
+   chain". Patient → Activity: the release, Verified, with the version ids.
+5. **Revoke (1 min).** Patient → Shared with others → Stop sharing → confirm. Clinician runs T1 again:
+   "Permission revoked" (amber), no rows; the request reads Revoked.
+6. **Research (2 min).** Researcher funds a request (test credits, no real money) → patient approves the
+   separate Research permission → researcher exports → "Paid to the patient" once.
+7. **Failure (optional, test stack only).** `npm run test:outage` output or its screenshots: unavailable,
+   no data, retry works.
