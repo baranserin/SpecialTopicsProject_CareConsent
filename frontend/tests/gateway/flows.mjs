@@ -88,12 +88,36 @@ async function main() {
     check("IR-02: no transaction was sent to the wallet and no grant was created", walletCalls === 0 && (await events("GrantCreated")).length === grants0, `wallet sends ${walletCalls}`);
     await b.shot(SHOTS, "ir02-scope-unavailable");
 
-    // Try again: the list is registered first, then the wallet signs.
+    // The list is registered, but the wallet signature is declined, then the send fails: no grant exists,
+    // and a registered list alone opens nothing at the gateway (its consent guard needs the grant on chain).
     b.unstub();
     const before = b.requests.length;
+    const c0 = await apiSignIn(CLINICIAN);
+    await b.ev(`(() => { const eth = window.ethereum; if (eth.__captured) return true; const orig = eth.request.bind(eth); window.__txData = [];
+      eth.request = (a) => { if (a?.method === 'eth_sendTransaction') window.__txData.push(a.params?.[0]?.data ?? ''); return orig(a); }; eth.__captured = true; return true; })()`);
+    for (const [mode, expect] of [["reject", /declined/], ["failSend", /could not be sent/]]) {
+      const n0 = (await events("GrantCreated")).length;
+      const sent0 = await b.ev("window.__txData.length");
+      await b.ev(`window.__wallet.${mode} = true; true`);
+      await b.click(".wizard-actions .btn", "Try again");
+      const shown = await b.waitFor(`${expect}.test(document.querySelector('.modal')?.innerText || '')`, 20000);
+      await b.ev(`window.__wallet.${mode} = false; true`);
+      const data = await b.ev(`window.__txData[${sent0}] ?? ''`);
+      const attempted = "0x" + data.slice(10, 74);
+      const noGrant = data.length >= 74 && Number(await consentCall("getGrantStatus", [attempted])) === 0 && (await events("GrantCreated")).length === n0;
+      const tried = await api("/api/queries/T1", { method: "POST", body: { grantId: attempted, patient: PATIENT }, token: c0 });
+      check(`IR-02: list registered but the transaction ${mode === "reject" ? "declined in the wallet" : "could not be sent"}: no success, no grant on chain, and a query under that grant id is refused (403, no rows)`,
+        shown && !/Permission created/.test(await b.text(".modal")) && noGrant && tried.status === 403 && !tried.body?.rows,
+        `${shown} ${noGrant} ${tried.status}`);
+    }
+    const scopeFirst = b.requests.slice(before).findIndex((r) => r.path === "/api/scopes" && r.method === "POST");
+    check("IR-02: the list was registered before the declined signature (one registration, no repeat on Try again)",
+      scopeFirst >= 0 && b.requests.slice(before).filter((r) => r.path === "/api/scopes" && r.method === "POST").length === 1);
+
+    // Try again: the wallet signs the registered list.
     await b.click(".wizard-actions .btn", "Try again");
     const created = await b.waitFor("/Permission created/.test(document.querySelector('.modal')?.innerText || '')", 30000);
-    check("IR-02: Try again registers the list and creates the grant ('Permission created')", created);
+    check("IR-02: Try again creates the grant ('Permission created')", created);
     const scopeCall = b.requests.slice(before).find((r) => r.path === "/api/scopes" && r.method === "POST");
     check("IR-02: POST /api/scopes carried exactly the selected versions and no owner field",
       scopeCall && scopeCall.body.versionIds.length === 2 && chosen.every((v) => scopeCall.body.versionIds.map(lc).includes(lc(v))) && Object.keys(scopeCall.body).length === 1,
@@ -356,16 +380,30 @@ async function main() {
     const reqId = funded.at(-1)?.requestId;
     check("K3: when the terms cannot be sent after funding, the page says the request stays funded and offers 'Send terms again'",
       termsFailed && /stays funded/.test(await b.text("[data-terms=failed]")) && funded.length === fundedBefore + 1, `${funded.length}`);
-    b.unstub();
+    const draftKeys = () => b.ev("JSON.stringify({ s: Object.keys(sessionStorage).filter(k => k.startsWith('careconsent.terms.')), l: Object.keys(localStorage).filter(k => k.startsWith('careconsent.terms.')) })").then(JSON.parse);
+    const keysAfterFail = await draftKeys();
+    check("terms draft: kept in this tab's sessionStorage under the researcher's address and the request id, nothing in localStorage",
+      keysAfterFail.l.length === 0 && keysAfterFail.s.length === 1 && keysAfterFail.s[0] === `careconsent.terms.${lc(RESEARCHER)}.${lc(reqId)}`, JSON.stringify(keysAfterFail));
+    // The in-page retry while the gateway is still down: still failed, still funded, no transaction.
     const sends = () => b.requests.filter((r) => r.path.endsWith("/terms")).length;
+    await b.click("[data-terms=failed] .btn", "Send terms again");
+    await b.waitFor("!!document.querySelector('[data-terms=failed]')", 20000);
+    b.unstub();
+    // A reload (a new sign-in in the same tab) keeps the draft; the retry from Research requests sends it.
+    check("the researcher signs in again in the same tab (reload)", await b.signInAs(RESEARCHER));
+    await b.nav("Research requests");
+    const rowSel = `tr[data-request-id="${lc(reqId)}"]`;
+    await b.waitFor(`document.querySelector('${rowSel}')?.dataset.stage === 'needs-terms' && [...document.querySelectorAll('${rowSel} button')].some(x => x.textContent.includes('Send terms again'))`, 30000);
     const sendsBefore = sends();
     const txBefore = (await b.ev("window.__wallet.log.filter(m => m === 'eth_sendTransaction').length"));
-    await b.click("[data-terms=failed] .btn", "Send terms again");
-    const termsSent = await b.waitFor("!!document.querySelector('[data-terms=sent]')", 20000);
+    await b.ev(`[...document.querySelectorAll('${rowSel} button')].find(x => x.textContent.includes('Send terms again'))?.click()`);
+    const termsSent = await b.waitFor(`document.querySelector('${rowSel}')?.dataset.stage === 'awaiting-approval'`, 30000);
     const txAfter = (await b.ev("window.__wallet.log.filter(m => m === 'eth_sendTransaction').length"));
+    const keysAfterSend = await draftKeys();
+    check("terms draft: removed once the gateway holds the terms", keysAfterSend.s.length === 0 && keysAfterSend.l.length === 0, JSON.stringify(keysAfterSend));
     const rs = await api("/api/access-requests", { token: await apiSignIn(RESEARCHER) });
     const item = (rs.body ?? []).find((r) => lc(r.requestId) === lc(reqId));
-    check("K3: the retry sends the terms without funding again; the gateway holds exactly the purpose, fields and versions",
+    check("K3: after a reload the retry from Research requests sends the terms without funding again; the gateway holds exactly the purpose, fields and versions",
       termsSent && txAfter === txBefore && sends() === sendsBefore + 1 && (await settlementEvents("ResearchRequestFunded")).length === fundedBefore + 1 &&
       item?.studyPurpose === STUDY && JSON.stringify([...item.fields].sort()) === JSON.stringify(["effectivePeriod", "medicationCodeableConcept"]) &&
       item.versionIds.length === 2 && lc(item.scopeCommitment) === lc(scopeOf(PATIENT, resVersions)), JSON.stringify({ txBefore, txAfter, status: item?.status }));
@@ -460,6 +498,16 @@ async function main() {
     await b.shot(SHOTS, "r-requests-1024");
     await b.viewport(1300);
     check("Research requests fits at 390, 768 and 1024 px", overflow.every((o) => o === false), JSON.stringify(overflow));
+
+    // Sign-out ends every unsent terms draft in the tab (account isolation on a shared browser).
+    await b.ev(`sessionStorage.setItem("careconsent.terms.${lc(RESEARCHER)}.0x${"ab".repeat(32)}", JSON.stringify({ requestId: "0x${"ab".repeat(32)}", studyPurpose: "x", fields: [], versionIds: [] })); true`);
+    await b.click(".account-btn, button[aria-haspopup=menu]");
+    await b.waitFor("!!document.querySelector('.account-pop')");
+    await b.ev(`[...document.querySelectorAll('.account-pop button')].find(x => x.textContent.includes('Sign out'))?.click()`);
+    await b.waitFor("location.pathname === '/login' || location.pathname === '/'", 15000);
+    await sleep(300);
+    const keysAfterSignOut = await draftKeys();
+    check("terms draft: sign-out removes every draft in the tab", keysAfterSignOut.s.length === 0 && keysAfterSignOut.l.length === 0, JSON.stringify(keysAfterSignOut));
   } finally {
     b.close();
     app.kill();
