@@ -4,7 +4,7 @@
  "stage": "proposal",
  "stageLabel": "Proposal",
  "stageFills": "The plan: who the system is for, what it will do, how it will be built and checked, and who does what. Nothing is implemented yet: the Delivery and evidence part stays empty.",
- "saved": "2026-12-07T19:43:15.693Z",
+ "saved": "2026-12-08T17:37:05.039Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -859,6 +859,34 @@
     "ref": "",
     "prev": "1cbd23e849b4056485adb3b16b40a64b0a87b3f751afc83e7b13b1b36e71c592",
     "hash": "685316a2c42ef607517fa4c9aab25b5529496767c7803ceb80dbbbbdd7839e0f"
+   },
+   {
+    "seq": 51,
+    "ts": "2026-12-08T17:36:10.866Z",
+    "member": "Hasan Samet Yurtbilir",
+    "process": "P09",
+    "story": "",
+    "hours": 1,
+    "description": "Independently verified post-PR #19 main baseline with 76 Foundry tests, 431 backend Maven unit tests, 9 live Anvil chain tests, and ReleasePipeline/ResearchSettlement integration review in docs/contracts-test-report.md.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/0829b3c4c19f920f8fb8f3dcffb1a0bd3ccf9b9c",
+    "kind": "work",
+    "ref": "",
+    "prev": "685316a2c42ef607517fa4c9aab25b5529496767c7803ceb80dbbbbdd7839e0f",
+    "hash": "a3a4744aa548b981066dd069316c2cffd9916f22756dbe3cb1bce32821b5a3b2"
+   },
+   {
+    "seq": 52,
+    "ts": "2026-12-08T17:36:58.547Z",
+    "member": "Hasan Samet Yurtbilir",
+    "process": "P04",
+    "story": "",
+    "hours": 0.75,
+    "description": "Updated docs/blockchain-justification.md baseline, off-chain gateway data boundaries, evidence provenance tables, and open integration items against post-PR #19 implementation and test reports.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/7a283bfedc5f491d92b6989f942002a1307cb7a1",
+    "kind": "work",
+    "ref": "",
+    "prev": "a3a4744aa548b981066dd069316c2cffd9916f22756dbe3cb1bce32821b5a3b2",
+    "hash": "3bae2e01586d62bf7fa4c04aabf6fbc406f32c850668dd0e9744145b2834c7fc"
    }
   ],
   "customers": [],
