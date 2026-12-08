@@ -777,8 +777,17 @@ async function main() {
     check("funding is confirmed on chain before the page says so", await waitFor("/Request funded/.test(document.querySelector('.notice-ok')?.innerText||'')", 20000));
     check("the fee left the researcher's balance on chain", credits() === bal0 - 40n, `${bal0} -> ${credits()}`);
     await sleep(500);
-    check("the form shows the new balance and clears the selection", new RegExp(`Available: ${bal0 - 40n} `).test(await text("#rq-fee-help")) && (await ev("document.querySelectorAll('.pick input:checked').length")) === 0, await text("#rq-fee-help"));
+    await waitFor("/test credits/.test(document.querySelector('section[data-funded] [data-balance]')?.textContent || '')", 10000);
+    check("after funding a summary replaces the form: the new balance from the chain, the fee in escrow and 'View your request'",
+      (await ev("!document.querySelector('form.rq-form') && !!document.querySelector('section[data-funded]')")) === true &&
+      (await text("section[data-funded] [data-balance]")) === `${bal0 - 40n} test credits` && /40 test credits/.test(await text("section[data-funded]")) &&
+      (await ev("[...document.querySelectorAll('section[data-funded] a')].some(a => a.textContent.trim() === 'View your request' && a.getAttribute('href').endsWith('/requests'))")) === true,
+      await text("section[data-funded] [data-balance]"));
+    await axeCheck("researcher 'New request' after funding (summary)");
     await shot("13-researcher-new");
+    await click("section[data-funded] .btn", "Create another request"); await sleep(300);
+    check("'Create another request' shows an empty form with the new balance and no selection",
+      new RegExp(`Available: ${bal0 - 40n} `).test(await text("#rq-fee-help")) && (await ev("document.querySelectorAll('.pick input:checked').length")) === 0, await text("#rq-fee-help"));
 
     await nav("Research requests"); await waitFor("!!document.querySelector('.rr-table')", 10000); await sleep(400);
     check("the balance card matches the chain", (await stat("Available balance")) === Number(bal0 - 40n), `${await stat("Available balance")}`);
@@ -873,6 +882,13 @@ async function main() {
     // ---------------------------------------------------------------- S10: the patient sees the research payment
     const patientCredits = BigInt(cast("call", RS, "creditBalances(address)(uint256)", PATIENT, "--rpc-url", RPC_URL).split(" ")[0]);
     await nav("Requests");
+    check("Requests separates treatment and research into tabs; treatment is the default and research is hidden",
+      (await waitFor("document.getElementById('requests-tab-treatment')?.getAttribute('aria-selected') === 'true'", 8000)) &&
+      (await ev("getComputedStyle(document.getElementById('requests-panel-research')).display === 'none' && getComputedStyle(document.getElementById('requests-panel-treatment')).display !== 'none' && !document.querySelector('#research-heading')?.getClientRects().length")) === true);
+    await click("#requests-tab-research", "Research requests");
+    check("the Research tab shows the research panel and keeps the choice in the address (?tab=research)",
+      (await waitFor("!document.getElementById('requests-panel-research').hidden && location.search.includes('tab=research')", 5000)) &&
+      (await ev("getComputedStyle(document.getElementById('requests-panel-treatment')).display === 'none' && !document.querySelector('#treatment-heading')?.getClientRects().length && getComputedStyle(document.getElementById('requests-panel-research')).display !== 'none'")) === true);
     await waitFor("!!document.querySelector('section[aria-labelledby=payments-heading] table, section[aria-labelledby=payments-heading] .state-empty')", 15000);
     const payText = await text("section[aria-labelledby=payments-heading]");
     const payRows = await ev(`[...document.querySelectorAll('section[aria-labelledby=payments-heading] tbody tr')].filter(r => r.querySelector('[title="${hex(0xf801)}"]') && r.querySelector('[title="${hex(0xe801)}"]')).length`);

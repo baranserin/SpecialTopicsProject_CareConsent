@@ -296,6 +296,21 @@ test("the field list offered equals the gateway's research allowlist and holds n
   for (const bad of ["subject", "identifier", "name", "note", "patient"]) assert.ok(!ids.includes(bad));
 });
 
+test("research field check: a medication field gives no value for observations; only certain cases are reported", () => {
+  const types = { a: "Observation", b: "Observation", c: "MedicationStatement", d: null };
+  const typeOf = (v) => types[v] ?? null;
+  const { versionsWithoutFields, FIELDS_BY_TYPE } = M.research;
+  // The manual case: Medication (code) asked for over two observations (Fatigue, Walking distance).
+  assert.deepEqual(versionsWithoutFields(["a", "b"], ["medicationCodeableConcept"], typeOf), ["a", "b"]);
+  assert.deepEqual(versionsWithoutFields(["a", "c"], ["medicationCodeableConcept"], typeOf), ["a"]);
+  assert.deepEqual(versionsWithoutFields(["a", "b"], ["code", "valueQuantity"], typeOf), []);
+  // An unknown type is never reported (no guessing).
+  assert.deepEqual(versionsWithoutFields(["d", "x"], ["criticality"], typeOf), []);
+  // Every per-type field is one the gateway allows for research.
+  const allowed = new Set(M.research.RESEARCH_FIELDS.map((f) => f.id));
+  for (const fs of Object.values(FIELDS_BY_TYPE)) for (const f of fs) assert.ok(allowed.has(f), f);
+});
+
 test("a failed terms send always says the request stays funded; each failure class has its own text", () => {
   const msgs = [new M.gw.GatewayAuthError("x"), new M.gw.AccessDeniedError("x"), new M.gw.ValidationError("x"), new M.gw.ServiceUnavailableError("x")].map(M.research.termsErrorMessage);
   assert.equal(new Set(msgs).size, 4);

@@ -454,6 +454,9 @@ async function main() {
     const reqId = funded.at(-1)?.requestId;
     check("K3: when the terms cannot be sent after funding, the page says the request stays funded and offers 'Send terms again'",
       termsFailed && /stays funded/.test(await b.text("[data-terms=failed]")) && funded.length === fundedBefore + 1, `${funded.length}`);
+    check("after funding, a summary replaces the form: request id, fee in escrow and a 'View your request' link to Research requests",
+      (await b.ev(`(() => { const sec = document.querySelector('section[data-funded]'); const a = [...(sec?.querySelectorAll('a') ?? [])].find(x => x.textContent.trim() === 'View your request');
+        return !!sec && sec.dataset.funded === '${lc(reqId)}' && !document.querySelector('form.rq-form') && /50 test credits/.test(sec.innerText) && !!a && a.getAttribute('href').endsWith('/requests'); })()`)) === true);
     const draftKeys = () => b.ev("JSON.stringify({ s: Object.keys(sessionStorage).filter(k => k.startsWith('careconsent.terms.')), l: Object.keys(localStorage).filter(k => k.startsWith('careconsent.terms.')) })").then(JSON.parse);
     const keysAfterFail = await draftKeys();
     check("terms draft: kept in this tab's sessionStorage under the researcher's address and the request id, nothing in localStorage",
@@ -491,6 +494,27 @@ async function main() {
     check("Overview counts the treatment requests waiting for the patient from the gateway (no 'not available yet' label)",
       String(shownWaiting) === String(pendingApi) && pendingApi > 0 && !/not available yet/.test(await b.text("main")), `${shownWaiting} vs ${pendingApi}`);
     await b.nav("Requests");
+    // Treatment and research are separate tabs; each counts what waits for the patient's decision.
+    // The badge is only shown above zero; its first text node is the number (the rest is screen-reader text).
+    const tabCount = (id) => b.ev(`document.querySelector('#requests-tab-${id} .tab-alert')?.firstChild?.textContent?.trim() ?? '0'`);
+    const fundedOpen = async () => {
+      const ev = (await settlementEvents("ResearchRequestFunded")).filter((e) => lc(e.patient) === lc(PATIENT));
+      const research = (await events("GrantCreated")).filter((g) => Number(g.purpose) === 2 && lc(g.owner) === lc(PATIENT));
+      let n = 0;
+      for (const e of ev) {
+        const approved = research.some((g) => lc(g.grantee) === lc(e.researcher) && lc(g.scopeCommitment) === lc(e.scopeCommitment));
+        if (!approved && Number(await settlementCall("getRequestStatus", [e.requestId])) === 1) n++;
+      }
+      return n;
+    };
+    const resOpenChain = await fundedOpen();
+    await b.waitFor(`(document.querySelector('#requests-tab-research .tab-alert')?.firstChild?.textContent?.trim() ?? '0') === '${resOpenChain}'`, 20000);
+    check("Requests has Treatment and Research tabs with the number waiting for a decision (treatment from the gateway, research from the chain)",
+      (await b.ev("document.getElementById('requests-tab-treatment')?.getAttribute('aria-selected')")) === "true" &&
+      (await b.ev("getComputedStyle(document.getElementById('requests-panel-research')).display === 'none' && !document.querySelector('#research-heading')?.getClientRects().length")) === true &&
+      (await tabCount("treatment")) === String(pendingApi) && (await tabCount("research")) === String(resOpenChain),
+      JSON.stringify({ t: await tabCount("treatment"), pendingApi, r: await tabCount("research"), resOpenChain }));
+    await b.click("#requests-tab-research", "Research requests");
     await b.waitFor(`[...document.querySelectorAll('[data-terms=study-purpose]')].some(d => d.textContent.includes(${JSON.stringify(STUDY)}))`, 30000);
     const resItem = `[...document.querySelectorAll('.item-research')].find(li => li.innerText.includes(${JSON.stringify(STUDY)}))`;
     // Readable names come from the patient's own records, loaded next to the requests.
@@ -582,6 +606,20 @@ async function main() {
     await sleep(300);
     const keysAfterSignOut = await draftKeys();
     check("terms draft: sign-out removes every draft in the tab", keysAfterSignOut.s.length === 0 && keysAfterSignOut.l.length === 0, JSON.stringify(keysAfterSignOut));
+
+    // The patient: a settled (closed) research request moves under a collapsed "Earlier research requests".
+    check("the patient signs in again", await b.signInAs(PATIENT));
+    await b.nav("Requests");
+    await b.click("#requests-tab-research", "Research requests");
+    const earlierSel = `details[data-earlier=research]`;
+    await b.waitFor(`!!document.querySelector('${earlierSel} li.item-research[data-request-id="${lc(reqId)}"]')`, 30000);
+    const earlierState = await b.ev(`(() => { const d = document.querySelector('${earlierSel}'); const li = d?.querySelector('li[data-request-id="${lc(reqId)}"]');
+      const current = [...document.querySelectorAll('#requests-panel-research li.item-research[data-request-id="${lc(reqId)}"]')].filter(x => !x.closest('details'));
+      return JSON.stringify({ open: d?.open, summary: d?.querySelector('summary')?.textContent, current: current.length, completed: /Completed/.test(li?.textContent || '') }); })()`).then(JSON.parse);
+    check("a completed research request is listed under a collapsed 'Earlier research requests', not among the requests waiting for a decision",
+      earlierState.open === false && /^Earlier research requests \(\d+\)$/.test(earlierState.summary) && earlierState.current === 0 && earlierState.completed, JSON.stringify(earlierState));
+    const axeTabs = await b.axe();
+    check("a11y: the patient's Research requests tab has no axe WCAG 2.1 A/AA violations", axeTabs.length === 0, axeTabs.slice(0, 3).join("; "));
   } finally {
     b.close();
     app.kill();
