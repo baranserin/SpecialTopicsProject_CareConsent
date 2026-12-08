@@ -22,13 +22,17 @@ Patient pages (all of them work in the synthetic demo; the chain-backed parts ne
 - **My records**: record list with search and category filter, version selection (kept across
   filters), three-step sharing dialog (who, how long, review) showing recipient, purpose, record
   versions and expiry, signed in MetaMask with pending / rejected / reverted / failed states
-- **Requests**: treatment requests from the gateway, listed with the patient's own record names.
+- **Requests**: two tabs, **Treatment requests** and **Research requests** (`?tab=research`), each with
+  the number waiting for the patient's decision. Treatment requests come from the gateway, listed with the patient's own record names.
   Newest first. Refuse asks for confirmation; Review and approve opens "Review treatment request", where
   the patient may untick versions (never add), sees the requested duration and the end date, signs the
   grant and then links it to the request (with "Try linking again" above Done if that step fails).
-  Earlier requests show Refused, Active, Expired or Revoked with "Requested: n · Approved: m". Research requests are a separate section: the chain request plus
+  Earlier requests show Refused, Active, Expired or Revoked with "Requested: n · Approved: m". Research requests are a separate tab: the chain request plus
   the terms from the gateway (study purpose, fields, versions), refused on chain or approved as a
-  separate **Research** grant over the funded commitment. Fees are valueless test credits
+  separate **Research** grant over the funded commitment. When the requested fields cannot exist in a
+  requested record type (for example Medication (code) on an observation), the request and the approval
+  dialog say so before the patient decides. Closed research requests (refused, completed, refunded,
+  expired) are under a collapsed "Earlier research requests". Fees are valueless test credits
 - **Shared with others**: the patient's grants read from `GrantCreated` events, in Active / Expired /
   Revoked tabs with counts, one compact row each, with a revocation dialog that states what revocation
   does and does not do. A grant's items are named only when its version list is proven to reproduce
@@ -72,7 +76,8 @@ Researcher workspace (test credits have no monetary value):
 - **New request** (R2): patient, registered versions, expiry, fee, **study purpose and requested
   fields** (from the gateway's allowlist; no direct identifiers). Funding is signed in MetaMask, then the
   terms are fixed at the gateway; if that call fails the request stays funded and the terms can be
-  sent again without funding again. In the synthetic setup the terms are not asked for and P01's
+  sent again without funding again. After funding, a summary (request id, fee in escrow, end, balance)
+  replaces the form, with "View your request" and "Create another request". In the synthetic setup the terms are not asked for and P01's
   synthetic versions are offered, labelled as not registered
 
 Gateway features (live mode, `VITE_USE_MOCK=false`):
@@ -394,6 +399,12 @@ test wallet's "latest" block lags behind the node like MetaMask's (`window.__wal
 answer anchored one block ahead is still found and matches; a changed commitment is a mismatch, an
 unknown release "not found", a release in a block the chain has not reached "not confirmed yet"; Check
 again sends no query and records no release.
+
+**Fields a record cannot hold** (`tests/gateway/fields.mjs`, `npm run test:fields`): same stack; a
+research request for Medication (code) over two observations. The patient sees the warning; the
+researcher sees "Waiting for the patient" and no Export until a real Research grant exists; the export
+shows "—" for those records (the gateway sends only `version` and `resourceType`), the receipt matches
+and the fee is settled once.
 
 **Indicative timing** (`tests/gateway/perf.mjs`): 100 sequential T1–T5 queries against the test
 gateway, nearest-rank p95. Not the official NFR-08 measurement (that run belongs to the gateway owner).

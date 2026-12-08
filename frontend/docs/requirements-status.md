@@ -16,13 +16,14 @@ Evidence (automated; real results of the last run on 2026-12-08):
 
 | Key | Command | Checks | Runs against |
 |---|---|---|---|
-| **L** | `npm test` (logic + integration) | 120 / 120 | real sources, no chain or browser; gateway answers recorded in `tests/integration.test.mjs` |
-| **E** | `npm run test:e2e` | 274 / 274 | synthetic setup, own Anvil, headless browser |
+| **L** | `npm test` (logic + integration) | 121 / 121 | real sources, no chain or browser; gateway answers recorded in `tests/integration.test.mjs` |
+| **E** | `npm run test:e2e` | 278 / 278 | synthetic setup, own Anvil, headless browser |
 | **G** | `npm run test:gateway` | 62 / 62 | real gateway from `main` + IPFS + fresh Anvil, live-mode browser (needs a fresh stack: it expects P01 without treatment requests) |
-| **R** | `npm run test:receipts` | 58 / 58 | same stack; receipts, IR-03, S8, header labels |
-| **F** | `npm run test:flows` | 77 / 77 | same stack; IR-02 scopes (also a declined and a failed signature after registration), T1–T5, requests C01–C05, duplicate warning, uncertain-send retry and double-submit guard, Requested/Approved counts, unrelated requests unchanged, research terms/approval/export/settlement, terms draft storage and sign-out, a11y, 390/768/1024 px |
+| **R** | `npm run test:receipts` | 58 / 58 | same stack; receipts, IR-03, S8, header labels. In one session it gave 49 / 58 twice on a used stack (the Activity checks read the badge of the previous variant: a timing race in the test's refresh wait), then 58 / 58 unchanged and on the fresh stack; the Activity code was not changed in that pass. Open: make the wait follow the stubbed answer |
+| **F** | `npm run test:flows` | 82 / 82 | same stack; IR-02 scopes (also a declined and a failed signature after registration), T1–T5, requests C01–C05, duplicate warning, uncertain-send retry and double-submit guard, Requested/Approved counts, unrelated requests unchanged, research terms/approval/export/settlement, Treatment/Research tabs with waiting counts, funded summary, "Earlier research requests", terms draft storage and sign-out, a11y, 390/768/1024 px |
 | **O** | `npm run test:outage` | 8 / 8 | same stack; a **real** outage: the test gateway's two IPFS nodes are shut down while T1 runs in the UI, then started again (refuses 8080/8545/5001/5002) |
 | **A** | `npm run test:anchor` | 8 / 8 | same stack; the receipt check after a query with a wallet whose "latest" block lags behind (like MetaMask), plus fabricated answers (changed commitment, unknown release, block not reached) and "Check again" |
+| **FD** | `npm run test:fields` | 12 / 12 | same stack; Medication (code) over two observations: the patient's warning, no Export before a real Research grant, one grant on approval, the export shows "—" (only `version` and `resourceType` from the gateway), receipt matches, fee settled once, second export 403 |
 | **P** | `node tests/gateway/perf.mjs` | indicative only | same stack; 100 sequential T1–T5 queries through the API, nearest-rank p95 (NFR-08, see the row) |
 
 The test stack is isolated from the manual setup: Anvil 8551, gateway 8083 (in-memory database, own key
@@ -250,6 +251,47 @@ chain". Nothing is shown as Verified without the matching chain record. Check ag
 no new query, no new release (A). A result is only updated by the check started for it, so a newer run
 is never overwritten by an older check. After the check the header reads the chain head again.
 
+### Research request "Waiting for the patient" after the patient approved (investigated)
+
+Reported in the manual MetaMask run: the researcher funded request `0xd1b2525a…f622d3` with 50 test
+credits (block 62), the patient saw the purpose, Medication (code) and two records, "approved", the
+chain moved to block 63, and the researcher still saw "Waiting for the patient" with no Export.
+
+Read-only check of the manual chain (8545) and a copy of the manual gateway's log (nothing changed):
+
+| Item | Found |
+|---|---|
+| Request `0xd1b2525a…` | Funded (status 1), researcher #4, patient P01, scope `0x833f233e…`, fee 50; terms fixed at the gateway (2 versions, 1 field) |
+| Block 63, tx `0x10d11512…` | succeeded; `GrantCreated` **purpose 1 (Treatment)** to the **clinician**, scope `0x46503006…`; the gateway then linked it to **treatment** request `0x6893fc84…` |
+| Block 64, tx `0x5211ad37…` | Treatment grant to the clinician, linked to treatment request `0x29c38024…` |
+| Research grants (purpose 2) from P01 | **none** |
+
+So the approval that was signed was a **treatment** approval; no research approval was sent. The
+researcher's "Waiting for the patient" and the missing Export were correct: Export needs an Active
+Research grant to the researcher with the request's owner and scope commitment, and none exists. No
+stale state, no grant mismatch and no gateway connection problem were found. The likely cause is the
+shared Requests page: treatment and research requests were on one long page with similar "Review and
+approve" buttons. The request is still Funded and can be approved; nothing was funded twice.
+
+The fields: "Medication (code)" (`medicationCodeableConcept`) does not exist on an Observation. The
+gateway exports only the requested fields a record has, so Fatigue and Walking distance would be
+exported with no field value, and the fee would still be paid. Checked against the real gateway (key
+**FD**): the export rows carry only `version` and `resourceType`, the page shows "—".
+
+Changes:
+
+- Requests has **Treatment requests** and **Research requests** tabs, each with the number waiting for
+  a decision (treatment from the gateway, research from the chain without an approval).
+- A research request and its approval dialog warn when none (or some) of the requested records can hold
+  the requested fields, naming the records. The decision stays the patient's; nothing is hidden.
+- Closed research requests are under a collapsed "Earlier research requests".
+- The research approval reads the next block's time and refuses to sign when the request ends in under
+  two minutes (with a message), instead of failing without a word.
+- The researcher's status badge follows the stage (Terms not sent, Waiting for the patient, Approved,
+  Exported) with the next step below it; Export still appears only with a real Research grant.
+- After funding, a summary with "View your request" replaces the form; the study purpose box looks like
+  the other fields.
+
 ### Duplicate pending requests (investigated)
 
 Two pending requests were seen on the manual setup on 2026-12-08 at about 16:09 UTC. The manual
@@ -275,7 +317,7 @@ first; once the first PR is merged with "Create a merge commit", the second PR s
 | # | Branch | Commits | PR title | Content |
 |---|---|---|---|---|
 | 1 | `fix/frontend-receipt-commitment` | 12 | `fix(frontend): verify release receipts against the encrypted receipt bytes (IR-03)` | IR-03 receipt rule, S8 version ids, manual run M1 |
-| 2 | `feat/frontend-gateway-integration` | 37 (25 after PR 1 is merged) | `feat(frontend): connect scopes, clinical queries, access requests and research flow to the gateway` | header labels, IR-02 scopes, T1–T5, treatment requests, research flow, terms draft, this pass, docs |
+| 2 | `feat/frontend-gateway-integration` | 40 (28 after PR 1 is merged) | `feat(frontend): connect scopes, clinical queries, access requests and research flow to the gateway` | header labels, IR-02 scopes, T1–T5, treatment requests, research flow, terms draft, this pass, docs |
 
 The earlier stacked branch names (`fix/frontend-gateway-labels` … `fix/frontend-terms-draft-storage`)
 stay as local pointers to the same commits and are not pushed. Nothing is pushed, no PR is open; each

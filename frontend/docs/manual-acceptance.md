@@ -106,7 +106,7 @@ Accounts: #2 patient P01, #3 clinician, #4 researcher. Use the patient's current
 | # | Role | Step | Expected | Result |
 |---|---|---|---|---|
 | 1 | Researcher | New request → P01 → two medication versions → study purpose → two fields → Fund in MetaMask | "Request funded" and "Terms fixed at the gateway" | |
-| 2 | Patient | Requests → Research requests | purpose, fields and the versions by record name; fee in test credits | |
+| 2 | Patient | Requests → **Research requests** tab (not Treatment requests) | purpose, fields and the versions by record name; fee in test credits; the tab shows how many wait for a decision | |
 | 3 | Patient | Review and approve research → Approve in MetaMask | "Research sharing approved"; the request then reads "Approved, waiting for the export" with no second approve button | |
 | 4 | Researcher | Research requests → Export | only the two fields, no name or identifier; "Verified" in Receipt and chain check | |
 | 5 | Researcher | Check payment (if not yet paid) | "Paid to the patient"; the export button is gone | |
@@ -148,6 +148,21 @@ stack** (gateway 8083, IPFS 5011/5012), never on the manual setup's 5001/5002:
 | 4a | Clinician | Clinical queries → Active conditions → Run question, right after another run | "Receipt matches the chain" (never "not found" because the wallet is a block behind); the header block catches up | |
 | 4b | Clinician | Patient access → Sent requests | the status labels (Pending, Active, Refused, Revoked, Expired) have the same width and line up | |
 | 5 | All | header marks | "Gateway · signed in · session ends HH:MM UTC" and "Chain · block N · chain time … UTC" | |
+
+### M8 — research request follow-up (2026-12-08), **not run yet**
+
+The open request `0xd1b2525a…` from the manual run is still Funded and has no Research grant: the
+signature in block 63 approved a **treatment** request (see requirements-status.md). It can be approved
+from the Research requests tab; do not fund it again.
+
+| # | Role | Step | Expected | Result |
+|---|---|---|---|---|
+| 1 | Patient | Requests | two tabs, Treatment requests and Research requests, each with its waiting count | |
+| 2 | Patient | Research requests → request `0xd1b2525a…` | a warning that Fatigue and Walking distance cannot hold Medication (code); Review and approve research shows it again | |
+| 3 | Patient | approve or refuse it in MetaMask (the patient's choice) | approve: MetaMask shows a ConsentManager call; then "Approved, waiting for the export". Refuse: the fee goes back | |
+| 4 | Researcher | Research requests → Refresh | after an approval: "Approved" and Export; the export shows "—" for Medication (code); after a refusal: "Refused by the patient" | |
+| 5 | Researcher | New request → fund | a summary with "View your request" instead of an empty form | |
+| 6 | Patient | Research requests | refused/completed requests under a collapsed "Earlier research requests" | |
 
 ## Demo scenarios (for the presentation)
 
