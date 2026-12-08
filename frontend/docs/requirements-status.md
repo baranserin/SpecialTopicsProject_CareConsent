@@ -256,7 +256,7 @@ first; once the first PR is merged with "Create a merge commit", the second PR s
 | # | Branch | Commits | PR title | Content |
 |---|---|---|---|---|
 | 1 | `fix/frontend-receipt-commitment` | 12 | `fix(frontend): verify release receipts against the encrypted receipt bytes (IR-03)` | IR-03 receipt rule, S8 version ids, manual run M1 |
-| 2 | `feat/frontend-gateway-integration` | 33 (21 after PR 1 is merged) | `feat(frontend): connect scopes, clinical queries, access requests and research flow to the gateway` | header labels, IR-02 scopes, T1–T5, treatment requests, research flow, terms draft, this pass, docs |
+| 2 | `feat/frontend-gateway-integration` | 35 (23 after PR 1 is merged) | `feat(frontend): connect scopes, clinical queries, access requests and research flow to the gateway` | header labels, IR-02 scopes, T1–T5, treatment requests, research flow, terms draft, this pass, docs |
 
 The earlier stacked branch names (`fix/frontend-gateway-labels` … `fix/frontend-terms-draft-storage`)
 stay as local pointers to the same commits and are not pushed. Nothing is pushed, no PR is open; each
