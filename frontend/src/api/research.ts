@@ -135,25 +135,8 @@ export async function checkSettlement(releaseId: Bytes32): Promise<SettlementSta
   };
 }
 
-/**
- * The terms a researcher funded are kept in this browser until the gateway has them, so a failed send
- * can be repeated after a reload without funding again. Only opaque version ids, field names and the
- * researcher's own study purpose are stored; no health data.
- */
-export interface TermsDraft { requestId: Bytes32; studyPurpose: string; fields: string[]; versionIds: Bytes32[] }
-const draftKey = (id: string) => `careconsent.terms.${id.toLowerCase()}`;
-export function saveTermsDraft(d: TermsDraft): void {
-  try { localStorage.setItem(draftKey(d.requestId), JSON.stringify(d)); } catch { /* storage blocked: the in-page retry still works */ }
-}
-export function loadTermsDraft(requestId: string): TermsDraft | null {
-  try {
-    const d = JSON.parse(localStorage.getItem(draftKey(requestId)) ?? "null") as TermsDraft | null;
-    return d && Array.isArray(d.versionIds) && Array.isArray(d.fields) && typeof d.studyPurpose === "string" ? d : null;
-  } catch { return null; }
-}
-export function clearTermsDraft(requestId: string): void {
-  try { localStorage.removeItem(draftKey(requestId)); } catch { /* ignore */ }
-}
+// Terms drafts (K3 retry after a reload) live in termsDraft.ts: session storage, per researcher.
+export { saveTermsDraft, loadTermsDraft, clearTermsDraft, clearAllTermsDrafts, type TermsDraft } from "./termsDraft";
 
 /**
  * Where a funded research request stands for the researcher, from chain and gateway facts only:

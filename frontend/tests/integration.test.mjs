@@ -361,3 +361,45 @@ test("exported values are rendered readably", () => {
   assert.equal(r({ value: 7.1, unit: "%" }), "7.1 %");
   assert.equal(r("completed"), "completed");
 });
+
+test("terms drafts live in session storage under the researcher's address and are removed when a session ends", () => {
+  const mapStorage = () => {
+    const m = new Map();
+    return {
+      get length() { return m.size; },
+      key: (i) => [...m.keys()][i] ?? null,
+      getItem: (k) => (m.has(k) ? m.get(k) : null),
+      setItem: (k, v) => m.set(k, String(v)),
+      removeItem: (k) => m.delete(k),
+      keys: () => [...m.keys()],
+    };
+  };
+  const savedLocal = globalThis.localStorage, savedSession = globalThis.sessionStorage;
+  const local = mapStorage(), session = mapStorage();
+  globalThis.localStorage = local;
+  globalThis.sessionStorage = session;
+  try {
+    const A = "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65", B = "0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc";
+    const d = { requestId: h(0xd1), studyPurpose: "Synthetic medication-use study", fields: ["medicationCodeableConcept"], versionIds: [h(1)] };
+    M.research.saveTermsDraft(A, d);
+    assert.equal(local.length, 0, "nothing is written to localStorage");
+    assert.deepEqual(session.keys(), [`careconsent.terms.${A.toLowerCase()}.${h(0xd1)}`]);
+    assert.deepEqual(M.research.loadTermsDraft(A.toLowerCase(), h(0xd1).toUpperCase().replace("0X", "0x")), d, "same researcher, any letter case");
+    assert.equal(M.research.loadTermsDraft(B, h(0xd1)), null, "another account in the same browser does not get the draft");
+    // A draft stored under one request id is never returned for another.
+    session.setItem(`careconsent.terms.${A.toLowerCase()}.${h(0xd2)}`, JSON.stringify(d));
+    assert.equal(M.research.loadTermsDraft(A, h(0xd2)), null);
+    M.research.clearTermsDraft(A, h(0xd1));
+    assert.equal(M.research.loadTermsDraft(A, h(0xd1)), null, "removed once the gateway has the terms");
+    // Session end: every draft goes, including one an earlier build left in localStorage; other keys stay.
+    M.research.saveTermsDraft(B, { ...d, requestId: h(0xd3) });
+    local.setItem(`careconsent.terms.${h(0xd4)}`, JSON.stringify(d));
+    local.setItem("unrelated", "1");
+    M.research.clearAllTermsDrafts();
+    assert.deepEqual(session.keys(), []);
+    assert.deepEqual(local.keys(), ["unrelated"]);
+  } finally {
+    globalThis.localStorage = savedLocal;
+    globalThis.sessionStorage = savedSession;
+  }
+});

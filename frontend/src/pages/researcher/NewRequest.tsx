@@ -127,19 +127,19 @@ export function ResearcherNewRequestPage() {
       setPicked(new Set());
       void loadBalance(account);
       // K3: fix the terms at the gateway right away. A failure keeps the request funded; retry below
-      // or later from Research requests (the draft survives a reload).
+      // or later from Research requests (the draft survives a reload in this tab, until sign-out).
       if (!USE_MOCK) {
-        saveTermsDraft({ requestId: d.requestId, studyPurpose: d.purpose, fields: d.fields, versionIds: d.versionIds });
-        void deliverTerms(d);
+        saveTermsDraft(account, { requestId: d.requestId, studyPurpose: d.purpose, fields: d.fields, versionIds: d.versionIds });
+        void deliverTerms(account, d);
       }
     }
   }
 
-  async function deliverTerms(d: { requestId: Bytes32; versionIds: Bytes32[]; purpose: string; fields: string[] }) {
+  async function deliverTerms(researcher: string, d: { requestId: Bytes32; versionIds: Bytes32[]; purpose: string; fields: string[] }) {
     setTerms({ phase: "sending" });
     try {
       await sendTerms(d.requestId, d.purpose, d.fields, d.versionIds);
-      clearTermsDraft(d.requestId);
+      clearTermsDraft(researcher, d.requestId);
       setTerms({ phase: "sent" });
     } catch (e) {
       setTerms({ phase: "failed", message: termsErrorMessage(e) });
@@ -189,7 +189,7 @@ export function ResearcherNewRequestPage() {
       {done && terms.phase === "failed" && (
         <div className="notice notice-error" role="alert" data-terms="failed">
           <p>{terms.message} Until the terms are sent, the patient sees the request without them and cannot approve it.</p>
-          <button type="button" className="btn btn-sm" onClick={() => void deliverTerms(done)}>Send terms again</button>
+          <button type="button" className="btn btn-sm" onClick={() => { if (account) void deliverTerms(account, done); }}>Send terms again</button>
         </div>
       )}
 

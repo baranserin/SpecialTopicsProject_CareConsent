@@ -127,13 +127,14 @@ export function ResearcherRequestsPage() {
   }
 
   async function resendTerms(r: ResearchRequestRow) {
-    const d = loadTermsDraft(r.requestId);
-    if (!d || !account) return;
+    if (!account) return;
+    const d = loadTermsDraft(account, r.requestId);
+    if (!d) return;
     setTermsBusy(r.requestId);
     setTermsError(null);
     try {
       await sendTerms(r.requestId, d.studyPurpose, d.fields, d.versionIds);
-      clearTermsDraft(r.requestId);
+      clearTermsDraft(account, r.requestId);
       setNotice("Terms sent. The patient can now review and approve the request.");
       await refresh(account);
     } catch (e) {
@@ -339,12 +340,12 @@ export function ResearcherRequestsPage() {
                       </td>
                       <td data-label="Action">
                         {stageText && f.stage === "needs-terms" ? (
-                          loadTermsDraft(r.requestId) ? (
+                          account && loadTermsDraft(account, r.requestId) ? (
                             <button type="button" className="btn btn-sm" disabled={termsBusy !== null} onClick={() => void resendTerms(r)}>
                               {termsBusy === r.requestId ? "Sending…" : "Send terms again"}
                             </button>
                           ) : (
-                            <span className="small muted">Terms were drafted in another browser; send them from there.</span>
+                            <span className="small muted">The terms are not held in this tab (they are kept only until sign-out, in the tab that funded the request). The request can be refunded after it expires.</span>
                           )
                         ) : stageText && f.stage === "ready-to-export" && f.grant ? (
                           <button
