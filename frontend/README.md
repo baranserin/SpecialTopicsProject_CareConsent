@@ -389,6 +389,12 @@ T1 in the browser, then starts them again (`IPFS_EXE`, `IPFS_PATH_A`, `IPFS_PATH
 without rows, no `ReleaseRecorded`; after the restart Try again answers with exactly one release. It
 refuses 8080, 8545, 5001, 5002 and 5173.
 
+**Receipt check after a query** (`tests/gateway/anchor.mjs`, `npm run test:anchor`): same stack; the
+test wallet's "latest" block lags behind the node like MetaMask's (`window.__wallet.lagBlocks`). A real
+answer anchored one block ahead is still found and matches; a changed commitment is a mismatch, an
+unknown release "not found", a release in a block the chain has not reached "not confirmed yet"; Check
+again sends no query and records no release.
+
 **Indicative timing** (`tests/gateway/perf.mjs`): 100 sequential T1–T5 queries against the test
 gateway, nearest-rank p95. Not the official NFR-08 measurement (that run belongs to the gateway owner).
 

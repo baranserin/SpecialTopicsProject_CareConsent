@@ -145,6 +145,8 @@ stack** (gateway 8083, IPFS 5011/5012), never on the manual setup's 5001/5002:
 | 2 | Patient | Shared with others → the Active / Expired / Revoked tabs | counts on the tabs, one compact row each; after signing out and in again the items of a grant that answered a request are still named | |
 | 3 | Clinician | Patient access with more than 8 permissions | 8 rows, then "Show all" | |
 | 4 | Clinician | Clinical queries: a revoked or expired permission (run), then a NO_MATCH | revoked/expired amber, NO_MATCH neutral; neither red | |
+| 4a | Clinician | Clinical queries → Active conditions → Run question, right after another run | "Receipt matches the chain" (never "not found" because the wallet is a block behind); the header block catches up | |
+| 4b | Clinician | Patient access → Sent requests | the status labels (Pending, Active, Refused, Revoked, Expired) have the same width and line up | |
 | 5 | All | header marks | "Gateway · signed in · session ends HH:MM UTC" and "Chain · block N · chain time … UTC" | |
 
 ## Demo scenarios (for the presentation)

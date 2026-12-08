@@ -22,6 +22,7 @@ Evidence (automated; real results of the last run on 2026-12-08):
 | **R** | `npm run test:receipts` | 58 / 58 | same stack; receipts, IR-03, S8, header labels |
 | **F** | `npm run test:flows` | 77 / 77 | same stack; IR-02 scopes (also a declined and a failed signature after registration), T1–T5, requests C01–C05, duplicate warning, uncertain-send retry and double-submit guard, Requested/Approved counts, unrelated requests unchanged, research terms/approval/export/settlement, terms draft storage and sign-out, a11y, 390/768/1024 px |
 | **O** | `npm run test:outage` | 8 / 8 | same stack; a **real** outage: the test gateway's two IPFS nodes are shut down while T1 runs in the UI, then started again (refuses 8080/8545/5001/5002) |
+| **A** | `npm run test:anchor` | 8 / 8 | same stack; the receipt check after a query with a wallet whose "latest" block lags behind (like MetaMask), plus fabricated answers (changed commitment, unknown release, block not reached) and "Check again" |
 | **P** | `node tests/gateway/perf.mjs` | indicative only | same stack; 100 sequential T1–T5 queries through the API, nearest-rank p95 (NFR-08, see the row) |
 
 The test stack is isolated from the manual setup: Anvil 8551, gateway 8083 (in-memory database, own key
@@ -231,6 +232,24 @@ Same logo, colours, Inter and components; no new feature and no change to the ch
 | Times | Header: "Chain · block N · chain time … UTC" and "Gateway · signed in · session ends HH:MM UTC" (the gateway session, not a permission). Request times say **gateway time** (the gateway stamps them with its own clock), permission and release times are chain time; all in UTC. The gateway mark turns to "not reachable" after a failed connection and to "session ended" after expiry, never "signed in" | R, G, F |
 | Researcher | Credit cards say what each figure means (available, locked in escrow, paid, returned) and "No real money"; each open request says its state and the **next step** | E, F |
 
+### "Receipt not found on the chain" right after a query (fixed)
+
+Reported in the manual UI check: Active conditions answered with "Recorded in block 60", the page said
+"Receipt not found on the chain", and the header showed block 59. Cause: the page read
+`getRelease` at the wallet's **"latest"** block. MetaMask's block tracker polls, so right after the
+gateway anchored the release in block 60 the wallet's "latest" was still 59, where the release did not
+exist yet. Reproduced on the test stack with a wallet one block behind (wallet head 29, anchor block 30
+→ "missing"), before the fix.
+
+Now (`checkAnchor` in `src/chain/releases.ts`, used by Clinical queries and the research export):
+the release is read **at the block the gateway names** (asked by number, so the node answers even when
+the wallet's "latest" lags). If that block does not exist yet, the page waits up to 20 s for it and then
+says **"Receipt not confirmed on the chain yet"** with **Check again**. "Not found" is said only when the
+chain has that block and holds no such release; a different commitment is still "differs from the
+chain". Nothing is shown as Verified without the matching chain record. Check again only reads the chain:
+no new query, no new release (A). A result is only updated by the check started for it, so a newer run
+is never overwritten by an older check. After the check the header reads the chain head again.
+
 ### Duplicate pending requests (investigated)
 
 Two pending requests were seen on the manual setup on 2026-12-08 at about 16:09 UTC. The manual
@@ -256,7 +275,7 @@ first; once the first PR is merged with "Create a merge commit", the second PR s
 | # | Branch | Commits | PR title | Content |
 |---|---|---|---|---|
 | 1 | `fix/frontend-receipt-commitment` | 12 | `fix(frontend): verify release receipts against the encrypted receipt bytes (IR-03)` | IR-03 receipt rule, S8 version ids, manual run M1 |
-| 2 | `feat/frontend-gateway-integration` | 35 (23 after PR 1 is merged) | `feat(frontend): connect scopes, clinical queries, access requests and research flow to the gateway` | header labels, IR-02 scopes, T1–T5, treatment requests, research flow, terms draft, this pass, docs |
+| 2 | `feat/frontend-gateway-integration` | 37 (25 after PR 1 is merged) | `feat(frontend): connect scopes, clinical queries, access requests and research flow to the gateway` | header labels, IR-02 scopes, T1–T5, treatment requests, research flow, terms draft, this pass, docs |
 
 The earlier stacked branch names (`fix/frontend-gateway-labels` … `fix/frontend-terms-draft-storage`)
 stay as local pointers to the same commits and are not pushed. Nothing is pushed, no PR is open; each

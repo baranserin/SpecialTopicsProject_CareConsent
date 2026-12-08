@@ -689,3 +689,12 @@ p.small.muted, .panel-head > p.muted, .state-detail { color: var(--text-2); }
 .state-error .state-icon { background: #4a6378; color: #fff; }
 .result-anchor { scroll-margin-top: 96px; }
 .run-bar .run-why { flex-basis: 100%; margin: 0; }
+/* Sent requests: one compact status label per row, all the same width and on the same edge. */
+.status-cell { gap: 4px; }
+.status-cell .status-badge { align-self: flex-start; justify-content: center; min-width: 6.5rem; white-space: nowrap; }
+.status-cell .small { line-height: 1.4; }
+@media (max-width: 899px) { .fit-table td .status-cell .status-badge { align-self: flex-end; } }
+@media (min-width: 900px) {
+  .sent-table td[data-label="Status"] { text-align: left; width: 36%; }
+  .sent-table td[data-label="Status"] .status-cell { align-items: flex-start; text-align: left; }
+}

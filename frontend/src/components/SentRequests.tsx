@@ -10,7 +10,7 @@ export type SentRequestsState = { kind: "loading" } | { kind: "ready"; list: Acc
 
 const BADGE: Record<string, { label: string; cls: string }> = {
   pending: { label: "Pending", cls: "badge-warn" },
-  "pending-grant": { label: "Approved, waiting for the chain", cls: "badge-warn" },
+  "pending-grant": { label: "Confirming", cls: "badge-warn" },
   refused: { label: "Refused", cls: "badge-neutral" },
   active: { label: "Active", cls: "badge-active" },
   expired: { label: "Expired", cls: "badge-expired" },
@@ -54,6 +54,8 @@ interface Props {
   state: SentRequestsState;
   /** The clinician's permissions read from the chain, by lower-case grant id. */
   grants: Map<string, GrantRow>;
+  /** False while the permissions are still being read from the chain: the approved count is not decided yet. */
+  grantsReady: boolean;
   onRetry: () => void;
 }
 
@@ -62,7 +64,7 @@ interface Props {
  * Pending, Refused, then the linked grant's Active, Expired or Revoked as read by the gateway from the
  * chain (S5, FR-14). No health data: only who, how many versions, when and the state.
  */
-export function SentRequests({ state, grants, onRetry }: Props) {
+export function SentRequests({ state, grants, grantsReady, onRetry }: Props) {
   if (USE_MOCK) {
     return <p className="notice notice-info">Requests are kept by the gateway, which this synthetic setup does not have, so none are listed.</p>;
   }
@@ -90,6 +92,7 @@ export function SentRequests({ state, grants, onRetry }: Props) {
             const b = BADGE[key] ?? { label: r.status, cls: "badge-neutral" };
             const grant = r.grantId ? grants.get(r.grantId.toLowerCase()) : undefined;
             const approved = approvedCount(r, grant);
+            const approvedAttr = !r.grantId ? "" : approved !== null ? String(approved) : grantsReady ? "unknown" : "checking";
             return (
               <tr key={r.requestId} data-request-id={r.requestId.toLowerCase()} data-status={key}>
                 <td data-label="Patient">
@@ -99,13 +102,15 @@ export function SentRequests({ state, grants, onRetry }: Props) {
                   </span>
                 </td>
                 <td data-label="Record versions">
-                  <span className="cell-stack" data-requested={r.versionIds.length} data-approved={approved ?? ""}>
+                  <span className="cell-stack" data-requested={r.versionIds.length} data-approved={approvedAttr}>
                     <span>Requested: <strong className="num">{r.versionIds.length}</strong></span>
                     {r.grantId && (
                       <span>
                         Approved:{" "}
                         {approved !== null ? (
                           <strong className="num">{approved}</strong>
+                        ) : !grantsReady ? (
+                          <span className="muted">checking…</span>
                         ) : (
                           <span className="muted" title="The permission's list could not be matched to this request's versions.">not known</span>
                         )}
@@ -116,8 +121,8 @@ export function SentRequests({ state, grants, onRetry }: Props) {
                 <td data-label="Asked for">{r.requestedDays} {r.requestedDays === 1 ? "day" : "days"}</td>
                 <td data-label="Sent (gateway time)">{formatEpoch(r.requestedAt)}</td>
                 <td data-label="Status">
-                  <span className="cell-stack">
-                    <span className={`badge ${b.cls}`}>{b.label}</span>
+                  <span className="cell-stack status-cell">
+                    <span className={`badge status-badge ${b.cls}`}>{b.label}</span>
                     <span className="small muted">{explain(r, grant)}</span>
                   </span>
                 </td>

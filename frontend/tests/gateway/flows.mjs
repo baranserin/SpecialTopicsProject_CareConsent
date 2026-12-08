@@ -414,6 +414,8 @@ async function main() {
     const order = await b.ev("JSON.stringify([...document.querySelectorAll('.sent-table tbody tr')].map(tr => tr.dataset.requestId))");
     const gwOrder = (await clinicianRequests()).filter((r) => r.kind === "treatment").sort((x, y) => y.requestedAt - x.requestedAt).map((r) => lc(r.requestId));
     check("Patient access: sent requests are listed newest first", JSON.stringify(JSON.parse(order)) === JSON.stringify(gwOrder));
+    // The approved count needs the permissions from the chain; it reads "checking…" until they are there.
+    await b.waitFor(`!['checking', undefined].includes(document.querySelector('tr[data-request-id="${lc(r2.requestId)}"] [data-requested]')?.dataset.approved)`, 30000);
     const counts2 = await b.ev(`JSON.stringify((() => { const c = document.querySelector('tr[data-request-id="${lc(r2.requestId)}"] [data-requested]'); return c ? [c.dataset.requested, c.dataset.approved] : null; })())`);
     check("Patient access: a partly approved request shows Requested 2 and Approved 1 (worked out from the chain commitment)", counts2 === JSON.stringify(["2", "1"]), counts2);
     const states = await b.ev("Object.fromEntries([...document.querySelectorAll('.sent-table tbody tr')].map(tr => [tr.dataset.requestId, tr.dataset.status + '|' + tr.querySelector('.badge').textContent]))");

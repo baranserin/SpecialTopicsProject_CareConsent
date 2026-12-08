@@ -167,7 +167,7 @@ export function ClinicianAccessPage() {
               Newest first. A request gives no access by itself: the patient approves it on the chain, and may approve fewer versions than you asked for.
             </p>
           </header>
-          <SentRequests state={sent} grants={view?.byId ?? new Map()} onRetry={() => void loadSent()} />
+          <SentRequests state={sent} grants={view?.byId ?? new Map()} grantsReady={load.kind !== "loading"} onRetry={() => void loadSent()} />
           <p className="small"><Link className="link-btn" to={`${base}/request`}>Send a new request</Link></p>
         </section>
       )}
