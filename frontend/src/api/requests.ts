@@ -144,3 +144,34 @@ export async function refuseRequest(requestId: string): Promise<AccessRequestIte
 export async function linkGrantToRequest(requestId: string, grantId: Bytes32): Promise<AccessRequestItem> {
   return parseItem(await gatewayFetch<unknown>(`/api/access-requests/${requestId}/grant`, { method: "POST", body: { grantId } }));
 }
+
+/** What the clinician is about to ask for. */
+export interface TreatmentDraft { patient: Address; versionIds: readonly string[]; requestedDays: number }
+
+function sameRequest(r: AccessRequestItem, d: TreatmentDraft): boolean {
+  if (r.kind !== "treatment" || r.patient.toLowerCase() !== d.patient.toLowerCase() || r.requestedDays !== d.requestedDays) return false;
+  const want = new Set(d.versionIds.map((v) => v.toLowerCase()));
+  return r.versionIds.length === want.size && r.versionIds.every((v) => want.has(v.toLowerCase()));
+}
+
+/**
+ * A request of this clinician that is still waiting for the patient and asks for exactly the same
+ * patient, versions and duration. Sending again is allowed, but only after the clinician confirms it.
+ */
+export function findOpenDuplicate(list: readonly AccessRequestItem[], d: TreatmentDraft): AccessRequestItem | null {
+  return list.find((r) => r.status === "pending" && !r.grantId && sameRequest(r, d)) ?? null;
+}
+
+/**
+ * After a send whose outcome is unknown (no answer, timeout, 5xx), the request the gateway may still
+ * have recorded: one matching the draft that was not in `before`. Retrying then shows it instead of
+ * creating a second one.
+ */
+export function recordedSince(before: ReadonlySet<string>, after: readonly AccessRequestItem[], d: TreatmentDraft): AccessRequestItem | null {
+  return after.find((r) => !before.has(r.requestId.toLowerCase()) && sameRequest(r, d)) ?? null;
+}
+
+/** Newest first, the order every request list uses. */
+export function newestFirst<T extends { requestedAt: number }>(list: readonly T[]): T[] {
+  return [...list].sort((a, b) => b.requestedAt - a.requestedAt);
+}
