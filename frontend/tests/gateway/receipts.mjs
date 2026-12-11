@@ -379,6 +379,12 @@ async function main() {
     const requests = [];
     /** Changes the GET /api/receipts answer the page receives: (list) => list, or { status }. null = untouched. */
     let mutate = null;
+    /** GET /api/receipts answers handed to the page so far (counted once each is fulfilled or let through). */
+    let receiptsServed = 0;
+    /** Network ids of the GET /api/receipts requests, in the order the page sent them. */
+    const receiptOrder = [];
+    /** Overlap control: the answer to request receiptOrder[index] is held for delayMs and changed by alter. */
+    let overlapPlan = null;
     const cdp = (method, params = {}) => new Promise((resolve, reject) => {
       const i = ++id; const to = setTimeout(() => reject(new Error(`timeout ${method}`)), 30000);
       pending.set(i, (d) => { clearTimeout(to); resolve(d); });
@@ -388,17 +394,30 @@ async function main() {
       const d = JSON.parse(m.data);
       if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); }
       if (d.method === "Network.requestWillBeSent" && d.params.request.url.startsWith(GATEWAY_URL) && d.params.request.method !== "OPTIONS") {
-        requests.push({ url: d.params.request.url.slice(GATEWAY_URL.length), method: d.params.request.method });
+        const path = d.params.request.url.slice(GATEWAY_URL.length);
+        requests.push({ url: path, method: d.params.request.method });
+        if (d.params.request.method === "GET" && path.startsWith("/api/receipts")) receiptOrder.push(d.params.requestId);
       }
       if (d.method === "Fetch.requestPaused") {
         const p = d.params;
-        if (p.request.method !== "GET" || !mutate) return void cdp("Fetch.continueRequest", { requestId: p.requestId });
-        const orig = await cdp("Fetch.getResponseBody", { requestId: p.requestId });
-        const text = orig.result.base64Encoded ? Buffer.from(orig.result.body, "base64").toString("utf8") : orig.result.body;
-        const out = mutate(JSON.parse(text));
-        const status = out?.status ?? 200;
-        const body = out?.status ? "{}" : JSON.stringify(out);
-        await cdp("Fetch.fulfillRequest", { requestId: p.requestId, responseCode: status, responseHeaders: p.responseHeaders, body: Buffer.from(body).toString("base64") });
+        if (p.request.method !== "GET") return void cdp("Fetch.continueRequest", { requestId: p.requestId });
+        // The change is fixed when the answer arrives, so a later `mutate` never alters an earlier request.
+        let fn = mutate;
+        if (overlapPlan && p.networkId && p.networkId === receiptOrder[overlapPlan.index]) {
+          fn = overlapPlan.alter;
+          await sleep(overlapPlan.delayMs);
+        }
+        if (!fn) {
+          await cdp("Fetch.continueRequest", { requestId: p.requestId });
+        } else {
+          const orig = await cdp("Fetch.getResponseBody", { requestId: p.requestId });
+          const text = orig.result.base64Encoded ? Buffer.from(orig.result.body, "base64").toString("utf8") : orig.result.body;
+          const out = fn(JSON.parse(text));
+          const status = out?.status ?? 200;
+          const body = out?.status ? "{}" : JSON.stringify(out);
+          await cdp("Fetch.fulfillRequest", { requestId: p.requestId, responseCode: status, responseHeaders: p.responseHeaders, body: Buffer.from(body).toString("base64") });
+        }
+        receiptsServed += 1;
       }
     };
     const ev = async (expression) => {
@@ -417,11 +436,18 @@ async function main() {
       const r = await cdp("Page.captureScreenshot", { format: "png", captureBeyondViewport: true });
       writeFileSync(join(SHOTS, `${name}.png`), Buffer.from(r.result.data, "base64"));
     };
-    /** Re-reads Activity with the current `mutate`, waiting until the list (or a state) is shown. */
+    /** Waits (in this process) until `cond()` holds, up to ms. */
+    const until = async (cond, ms = 30000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (cond()) return true; await sleep(100); } return cond(); };
+    const settled = "!document.querySelector('main .state-loading, main .skeleton') && (document.querySelector('li[data-release-id]') || document.querySelector('main .state-error, main .state-empty')) ? true : false";
+    /**
+     * Re-reads Activity with the current `mutate`. Waits for the GET /api/receipts answer of THIS refresh to
+     * reach the page, then for the page to finish loading: a fixed pause could read the previous variant.
+     */
     const refreshActivity = async () => {
-      await click(".panel-head .btn", "Refresh");
-      await sleep(200);
-      return waitFor("!document.querySelector('main .state-loading, main .skeleton') && (document.querySelector('li[data-release-id]') || document.querySelector('main .state-error, main .state-empty')) ? true : false", 30000);
+      const before = receiptsServed;
+      if ((await click(".panel-head .btn", "Refresh")) !== "ok") return false;
+      if (!(await until(() => receiptsServed > before))) return false;
+      return waitFor(settled, 30000);
     };
 
     await cdp("Page.enable");
@@ -486,6 +512,35 @@ async function main() {
       return (ov === "Verified" && a === "Verified") || (ov === "Not verified" && /Not verified/.test(a)) || (ov === "Check failed" && /failed/.test(a));
     });
     check(`Overview recent activity agrees with Activity for each of its ${ovRows.length} rows`, agree, JSON.stringify(ovRows.map(([r, v]) => [r.slice(0, 8), v])));
+
+    // ---- overlapping loads: Activity loads twice when it opens (React StrictMode in the dev server runs the
+    // effect twice). The FIRST load's receipts answer is held back and altered, so it finishes last. The page
+    // must keep the newer load's result: an older, slower answer may never replace it.
+    {
+      await nav("Overview");
+      await waitFor(`!!document.querySelector('tr[data-release-id="${lc(rel1)}"]')`, 30000);
+      await sleep(1000);
+      const index = receiptOrder.length;
+      const servedBefore = receiptsServed;
+      overlapPlan = {
+        index,
+        delayMs: 2500,
+        alter: (list) => list.map((r) => {
+          if (lc(r.releaseId) !== lc(rel1)) return r;
+          const b = Buffer.from(r.encryptedReceipt, "base64"); b[b.length - 1] ^= 1;
+          return { ...r, encryptedReceipt: b.toString("base64") };
+        }),
+      };
+      await nav("Activity");
+      const both = await until(() => receiptsServed >= servedBefore + 2, 30000);
+      await waitFor(settled, 30000);
+      // Give the held, older load time to finish; the badge must stay the newer load's answer throughout.
+      const flipped = await waitFor(`!/^Verified$/.test((document.querySelector('li[data-release-id="${lc(rel1)}"] .badges')?.innerText || '').trim())`, 8000);
+      const loads = receiptOrder.length - index;
+      overlapPlan = null;
+      check("overlapping Activity loads: an older, slower answer never replaces the newer one",
+        both && loads >= 2 && !flipped && (await badge(rel1)).trim() === "Verified", `${loads} loads, badge ${(await badge(rel1)).trim()}`);
+    }
 
     // ---- controlled variants on the same real receipts (the page gets a changed GET /api/receipts answer)
     const flipByte = (b64) => { const b = Buffer.from(b64, "base64"); b[b.length - 1] ^= 1; return b.toString("base64"); };
