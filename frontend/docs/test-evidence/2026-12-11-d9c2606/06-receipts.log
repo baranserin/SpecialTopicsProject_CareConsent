@@ -1,0 +1,67 @@
+
+> careconsent-frontend@0.1.0 test:receipts
+> node tests/gateway/receipts.mjs
+
+PASS - setup: P01 and P02 records imported and registered by their own wallets  [25 + 4 versions]
+PASS - TC-AUD-001 held confirmation: the anchor waits in the mempool and no answer is sent before it is mined  [pending=true answeredEarly=false status=200]
+PASS - the released answer names its receipt commitment and anchor block  [OK 0xc12fc396 block 63]
+PASS - TC-AUD-001 a second local recipient's authorised release is anchored and answered  [status 200 OK]
+PASS - setup: P02 has an anchored release of its own  [status 200]
+PASS - TC-AUD-001 rejected anchor: no answer with clinical rows, and no ReleaseRecorded event  [status 503 code UNAVAILABLE]
+PASS - every P01 release event of this run has a receipt in P01's history
+PASS - TC-AUD-001/H01 for each of 3 anchored P01 receipts: sha256(exact encrypted bytes) = receipt commitment = ReleaseRecorded commitment = verifyReceiptCommitment; recipient, purpose, gateway, time and linked versions (scope commitment) match the chain
+PASS - the held release's event is in the block the answer named
+PASS - two different recipients appear in P01's anchored history
+PASS - the released answer's receipt commitment equals the one in the patient's receipt
+PASS - this run added exactly its four anchored releases to the chain (held, second recipient, P02, interrupted)  [0 → 4]
+PASS - H07 a response interrupted after anchoring is reported delivery-unconfirmed, with its commitment still matching the chain  [delivery-unconfirmed, verification verified, reset while anchor pending: true]
+PASS - a completed response is reported released
+PASS - H04 rejected attempt: either not listed, or listed as not sent with no chain event (never verified)  [not listed by the gateway]
+PASS - H06 P02 sees only P02's receipt, none of P01's
+PASS - H06 P01 does not see P02's receipt
+PASS - H06 a researcher is refused (403) without receipt fields  [status 403]
+PASS - H06 a clinician is refused (403) without receipt fields  [status 403]
+PASS - H06 no session: 401
+PASS - H08 the old JSON-of-details digest does not equal the anchored commitment
+PASS - the patient signs in to the live app through the test gateway
+PASS - Activity reads GET /api/receipts from the gateway
+PASS - H01 Activity: the real release (held, first recipient) is Verified, from the browser's own hash of the encrypted bytes  [Verified]
+PASS - H01 Activity: the real release (second recipient) is Verified, from the browser's own hash of the encrypted bytes  [Verified]
+PASS - S8 Activity lists the released record version ids of the real release, exactly the receipt's list  [["0x03abb361ae85be1fd99f55e8f2150155ed2ad7841120c0c282b600b5cb84833f","0x06f324650028ef40e07b272b7f5185a625d7300bcff6df8db5cefa7e6f8b81fd","0x15328f168578f3e62f7540c0404f13c099f2a3c8b30e2be6dad3e49fd6ed99a5","0x1e2a242215bb78bb80defd3c385858ce0379c69b2ef0b12d32fff93edd1f9109","0x2e8c83d52c27250a265f89bdbaa09561965f25920072cd16f8bdf31cae1cfa1b","0x33e603ad4b2ab589a7492f7c7266b78c781afa9748bcd6cd96bd366dab758412","0x38cbf00a224d737f346ef6ce6be03548114e22974e0409008274550d99838a46","0x41b45abf601404684d24c4c6ebd7726ffd74eda2823ed6e9202af0b16eb9ce21","0x47f256aeca7f716a29a9de9c974a6f2399d1f847f17b5ee41c533e293ebfff76","0x48f1b8e30e77e3a7969d29781f55060feaba30310374b8ecff4bde6c335b14df","0x55867408c9a2d06f4d34a24582646a246425c187ae2e2f711da871e204b39d2d","0x66c48d7afaab42158fbfc2c50df1ef672ed6859f98b96be3e7a105d6607ed50c","0x67a63954a63e8a1c1b8bb75fe7db78986be3f19f68b7fa38d318b77d4fce8d8b","0x75b91beaa1761de9c9f2e3f952407ba8cb82405a156dbc234e096094f5be410f","0x9938ab8422b4033eeedea4449fc86dd8cd2aee266838d86c6bde686d1567f341","0x9b27426d5ffd13cce227cacd6924819345839e7cbc9346ff7f733677a5f4c0b5","0xa87642e76957a8598264edce379dc47e030f6ab8a4871068e9bcf49be15ba2b1","0xb97a736d5ae468208feaf74b7a423b22a81ed08e2133adbbdce51cf66da3f637","0xbefd2a3d55c9379a6453f68e67547a7e1a4e57502bb9fc3e1fc7318b65439bb5","0xc3a29343db78df7a111aadf55379c4fb977357af1873089bb08bd70e2f1d3602","0xc4e91a76b8b273626ab5091d8307a0f4f776f433332a9333202c5d5c4cdef388","0xc6f7d088ce6e0547657380d69c14e116a2ad3ef48fbed3889492ca9da0be57e9","0xd85ee9568675972229ecc842f50d188d9fff6880d07ae9ce0ab91f93b6547ecb","0xe3dbc9626e2fa291d9c37a27a18aab20af1cb2458469ab260612f9c1c6e94940","0xe3f06f280e451001c8bccbf3aeacbaee44d728cf53971c26b96d340ca2c5e41b"] vs ["0x03abb361ae85be1fd99f55e8f2150155ed2ad7841120c0c282b600b5cb84833f","0x06f324650028ef40e07b272b7f5185a625d7300bcff6df8db5cefa7e6f8b81fd","0x15328f168578f3e62f7540c0404f13c099f2a3c8b30e2be6dad3e49fd6ed99a5","0x1e2a242215bb78bb80defd3c385858ce0379c69b2ef0b12d32fff93edd1f9109","0x2e8c83d52c27250a265f89bdbaa09561965f25920072cd16f8bdf31cae1cfa1b","0x33e603ad4b2ab589a7492f7c7266b78c781afa9748bcd6cd96bd366dab758412","0x38cbf00a224d737f346ef6ce6be03548114e22974e0409008274550d99838a46","0x41b45abf601404684d24c4c6ebd7726ffd74eda2823ed6e9202af0b16eb9ce21","0x47f256aeca7f716a29a9de9c974a6f2399d1f847f17b5ee41c533e293ebfff76","0x48f1b8e30e77e3a7969d29781f55060feaba30310374b8ecff4bde6c335b14df","0x55867408c9a2d06f4d34a24582646a246425c187ae2e2f711da871e204b39d2d","0x66c48d7afaab42158fbfc2c50df1ef672ed6859f98b96be3e7a105d6607ed50c","0x67a63954a63e8a1c1b8bb75fe7db78986be3f19f68b7fa38d318b77d4fce8d8b","0x75b91beaa1761de9c9f2e3f952407ba8cb82405a156dbc234e096094f5be410f","0x9938ab8422b4033eeedea4449fc86dd8cd2aee266838d86c6bde686d1567f341","0x9b27426d5ffd13cce227cacd6924819345839e7cbc9346ff7f733677a5f4c0b5","0xa87642e76957a8598264edce379dc47e030f6ab8a4871068e9bcf49be15ba2b1","0xb97a736d5ae468208feaf74b7a423b22a81ed08e2133adbbdce51cf66da3f637","0xbefd2a3d55c9379a6453f68e67547a7e1a4e57502bb9fc3e1fc7318b65439bb5","0xc3a29343db78df7a111aadf55379c4fb977357af1873089bb08bd70e2f1d3602","0xc4e91a76b8b273626ab5091d8307a0f4f776f433332a9333202c5d5c4cdef388","0xc6f7d088ce6e0547657380d69c14e116a2ad3ef48fbed3889492ca9da0be57e9","0xd85ee9568675972229ecc842f50d188d9fff6880d07ae9ce0ab91f93b6547ecb","0xe3dbc9626e2fa291d9c37a27a18aab20af1cb2458469ab260612f9c1c6e94940","0xe3f06f280e451001c8bccbf3aeacbaee44d728cf53971c26b96d340ca2c5e41b"]]
+PASS - H07 Activity: the interrupted release stays Verified and says delivery was not confirmed  [Released to Dr. Clinician 0x90F7…b906 Verified Purpose Treatment Time 11 Dec 2026, 18:39 UTC Versions 25 record version(s) 0x03abb361…cb84833f 0x06f32465…6f8b81]
+PASS - Activity's header shows the live gateway session, not 'feature not available yet'  [Chain · block 68 · chain time 11 Dec, 18:39 UTC
+Gateway · signed in · session ends 19:08 UTC]
+PASS - H06 Activity shows none of P02's receipts
+PASS - Activity carries the 'a release does not mean anyone read the data' notice
+PASS - Overview's header shows the live gateway session, not 'feature not available yet'  [Chain · block 68 · chain time 11 Dec, 18:39 UTC
+Gateway · signed in · session ends 19:08 UTC]
+PASS - Overview recent activity agrees with Activity for each of its 3 rows  [[["0x85bf36","Verified"],["0x72c5c6","Verified"],["0xc12fc3","Verified"]]]
+PASS - overlapping Activity loads: an older, slower answer never replaces the newer one  [2 loads, badge Verified]
+PASS - Receipt compatibility: the same bytes with deliveryStatus delivery-unconfirmed still verify (status is not hashed)  [Verified]
+PASS - H02 one changed byte in the encrypted receipt: Verification failed (receipt altered), never Verified  [Verification failed]
+PASS - chain mismatch: self-consistent bytes and commitment that differ from the chain fail (chain-mismatch)  [Verification failed]
+PASS - the receipt used for the base64 variants is real, padded and Verified unchanged  [0x85bf361b ends oQ=]
+PASS - base64 padding removed: refused as an altered receipt (no Verified)  [Verification failed]
+PASS - base64 extra padding: refused as an altered receipt (no Verified)  [Verification failed]
+PASS - base64 whitespace inserted: refused as an altered receipt (no Verified)  [Verification failed]
+PASS - base64 url-safe alphabet: refused as an altered receipt (no Verified)  [Verification failed]
+PASS - base64 not base64: refused as an altered receipt (no Verified)  [Verification failed]
+PASS - base64 non-canonical (same bytes): refused as an altered receipt (no Verified)  [Verification failed]
+PASS - H03 chain event kept, encrypted bytes removed: Not verified (receipt not available)  [Not verified]
+PASS - H03 chain event kept, receipt missing from the list: Not verified  [Not verified]
+PASS - null gateway, recordedAt and details on a chain-backed receipt: still Verified from the bytes, time and gateway come from the chain  [Released to Dr. Clinician 0x90F7…b906 Verified Purpose Treatment Time 11 Dec 2026, 18:39 UTC Versions Not available Result Released by the gateway The SHA-256 o]
+PASS - H04 a receipt with no chain event and null gateway/recordedAt: Not verified, 'Not available', no 1970 date or zero address  [Released to Dr. Clinician 0x90f7…b906 Not verified Purpose Treatment Time Not available Versions Not available Result Released by the gateway No commitment for ]
+PASS - receipts unavailable (503): the page says so and nothing is Verified  [Receipt details could not be loaded from the gateway. Without them no release can be marked Verified]
+PASS - receipts not offered (404): the page says the gateway does not offer them, nothing is Verified
+PASS - H05 chain unreachable: Activity says the release events could not be read, and claims nothing Verified  [Activity Records the gateway released on a recipient's request, checked against the chain. Chain · block 68 · chain time 11 Dec, 18:39 UTC G]
+PASS - H05 chain unreachable: Overview shows no Verified release either
+PASS - after the chain is back, the same release is Verified again
+PASS - the synthetic-mode dev server for the demo is up
+PASS - demo: the delivery-unconfirmed receipt is Verified against a labelled synthetic commitment  [Demo data Verified]
+PASS - demo: released receipt 'a' Verified, 'b' without synthetic evidence Not verified, 'd' altered and 'e' mismatching fail
+PASS - demo: every row is labelled Demo data and the page says the checks use made-up commitments
+PASS - demo: no row claims a chain (no 'confirmed on chain', no 'The chain holds')
+PASS - demo: none of the real receipts appear, and the demo sent no gateway request  [0 gateway requests]
+PASS - demo Overview agrees with demo Activity ('c' Verified, 'e' Check failed), each marked Demo  [["Demo Check failed","Demo Check failed","Demo Verified","Demo Not verified","Demo Verified"]]
+
+59/59 checks passed

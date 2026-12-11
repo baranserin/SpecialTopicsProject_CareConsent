@@ -1,0 +1,16 @@
+run_started_utc: 2026-12-11T18:37:25Z
+tested_commit: d9c2606bd736ac3a2b401870b90830d9a657d366 (test(frontend): follow each receipts answer in Activity and cover overlapping loads)
+base: origin/main 30ecf4a (PR #29 merge 261a627 + submission files); frontend changes on top: 45b171d, d9c2606
+working_tree_clean: yes
+os: Microsoft Windows [Version 10.0.26300.9974]
+node: v24.18.0; npm: 11.16.0
+anvil: anvil Version: 1.10.1; forge: forge Version: 1.10.1
+kubo: ipfs version 0.43.1
+java: openjdk version "21.0.13.1" 2026-11-17 LTS
+browser: Microsoft Edge 158.0.4370.61
+gateway: built from origin/main 30ecf4a (backend identical to d29d2c7), ./mvnw -DskipTests package, jar sha256 8972d47a32faa15e202101c1f77fa3d8052c19b821cf4447becf9d35440b6a9d
+gateway_run: port 8083, profile dev, in-memory H2, own throwaway KEK, -Duser.language=en; test-only roles Anvil #5 patient (P02), #6 clinician
+chain: fresh anvil --chain-id 31337 on 127.0.0.1:8551, contracts by scripts/chain/deploy-local.sh
+ipfs: private Kubo pair, API 127.0.0.1:5011 / 5012 (test nodes, not the manual 5001/5002)
+e2e_chain: separate anvil on 127.0.0.1:8546; e2e_app: vite mock mode on localhost:5174
+manual_setup: chain 8545, gateway 8080, IPFS 5001/5002, app 5173, manual DB and KEK were not started or touched

@@ -1,0 +1,2 @@
+# Raw test logs are evidence: keep them although frontend/.gitignore ignores *.log elsewhere.
+!*.log
