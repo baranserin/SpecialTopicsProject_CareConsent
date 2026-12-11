@@ -5,32 +5,43 @@ what it needs from other modules. Sources: `proposal/…_proposal.json` (spec, S
 `docs/requirements.md` (FR-01–FR-27, NFR-01–NFR-20), `docs/backend-api.md`, `docs/contract-interface.md`,
 `docs/acceptance-test-plan.md`, `docs/final/integration-readiness-assessment.md`.
 
-Status date: **2026-12-08**, gateway from `origin/main` `d29d2c7` (unchanged). The frontend work is on
-two local branches that are **not pushed** (see [Branches](#branches-local-not-pushed)).
+Status date: **2026-12-11**. The frontend work is in `main` through PR #28 (receipt verification, IR-03)
+and PR #29 (scopes, clinical queries, access requests, research flow), on top of the gateway merged in
+PR #19 (backend unchanged since `d29d2c7`). Two later frontend commits, `45b171d` (Activity keeps only its
+newest load) and `d9c2606` (the receipt test follows each answer), are described in
+[Receipt test instability](#receipt-test-instability-fixed-2026-12-11). Latest automated run with raw
+output: [test-evidence/2026-12-11-d9c2606](test-evidence/2026-12-11-d9c2606/README.md).
 
 **Legend.** ✅ frontend part done and tested against the real gateway and chain · 🟡 frontend part done,
 something listed in the row is still open · ⛔ blocked by another module · — not a frontend requirement
 (shown for completeness).
 
-Evidence (automated; real results of the last run on 2026-12-08):
+Evidence (automated; real results of the run on **2026-12-11** at commit `d9c2606`, raw logs in
+[test-evidence/2026-12-11-d9c2606](test-evidence/2026-12-11-d9c2606/README.md)):
 
 | Key | Command | Checks | Runs against |
 |---|---|---|---|
 | **L** | `npm test` (logic + integration) | 121 / 121 | real sources, no chain or browser; gateway answers recorded in `tests/integration.test.mjs` |
-| **E** | `npm run test:e2e` | 278 / 278 | synthetic setup, own Anvil, headless browser |
+| — | `npx tsc --noEmit`, `npm run build` | 0 errors, built | type check and production build |
+| **E** | `npm run test:e2e` | 278 / 278 | synthetic setup, own Anvil (8546), synthetic-mode app, headless browser |
 | **G** | `npm run test:gateway` | 62 / 62 | real gateway from `main` + IPFS + fresh Anvil, live-mode browser (needs a fresh stack: it expects P01 without treatment requests) |
-| **R** | `npm run test:receipts` | 58 / 58 | same stack; receipts, IR-03, S8, header labels. In one session it gave 49 / 58 twice on a used stack (the Activity checks read the badge of the previous variant: a timing race in the test's refresh wait), then 58 / 58 unchanged and on the fresh stack; the Activity code was not changed in that pass. Open: make the wait follow the stubbed answer |
+| **R** | `npm run test:receipts` | 59 / 59 | same stack; receipts, IR-03, S8, header labels, and (new) two overlapping Activity loads. The earlier 49 / 58 on a reused stack is fixed: see [Receipt test instability](#receipt-test-instability-fixed-2026-12-11) (59 / 59 three times on a reused stack) |
 | **F** | `npm run test:flows` | 82 / 82 | same stack; IR-02 scopes (also a declined and a failed signature after registration), T1–T5, requests C01–C05, duplicate warning, uncertain-send retry and double-submit guard, Requested/Approved counts, unrelated requests unchanged, research terms/approval/export/settlement, Treatment/Research tabs with waiting counts, funded summary, "Earlier research requests", terms draft storage and sign-out, a11y, 390/768/1024 px |
 | **O** | `npm run test:outage` | 8 / 8 | same stack; a **real** outage: the test gateway's two IPFS nodes are shut down while T1 runs in the UI, then started again (refuses 8080/8545/5001/5002) |
 | **A** | `npm run test:anchor` | 8 / 8 | same stack; the receipt check after a query with a wallet whose "latest" block lags behind (like MetaMask), plus fabricated answers (changed commitment, unknown release, block not reached) and "Check again" |
 | **FD** | `npm run test:fields` | 12 / 12 | same stack; Medication (code) over two observations: the patient's warning, no Export before a real Research grant, one grant on approval, the export shows "—" (only `version` and `resourceType` from the gateway), receipt matches, fee settled once, second export 403 |
 | **P** | `node tests/gateway/perf.mjs` | indicative only | same stack; 100 sequential T1–T5 queries through the API, nearest-rank p95 (NFR-08, see the row) |
 
+Total of the counted suites (L, E, G, R, F, O, A, FD): **630 / 630**. Accessibility and layout are part of
+them: 27 axe-core WCAG 2.1 A/AA checks with 0 violations, 79 layout checks (390–1440 px, 200 % zoom)
+and 7 keyboard checks. These are automated frontend checks, not the project's 29 acceptance test
+cases (`docs/test-cases.md`).
+
 The test stack is isolated from the manual setup: Anvil 8551, gateway 8083 (in-memory database, own key
-file), its own IPFS pair, app 5176. Chain 8545, gateway 8080 and their IPFS, database and key file were
-not touched. Manual runs by a person are listed separately in [manual-acceptance.md](manual-acceptance.md)
-and **never** counted as automated evidence; the manual scenarios for the new flows are written there
-but **not yet run**.
+file), its own IPFS pair 5011/5012, apps 5176/5177; the end-to-end run uses its own Anvil 8546 and app
+5174. Chain 8545, gateway 8080 and their IPFS, database and key file were not touched. Manual runs by a
+person are listed separately in [manual-acceptance.md](manual-acceptance.md) and **never** counted as
+automated evidence: M1, M9 and M10 (all on 2026-12-08) are recorded there with what is still not run.
 
 ## Functional requirements
 
@@ -76,7 +87,7 @@ but **not yet run**.
 | NFR-05 | Nothing sensitive on chain | ✅ | Wallet sends only ids, digests and commitments |
 | NFR-06 | No sensitive data in routine logs | ✅ (frontend) | No `console` logging in `src/` |
 | NFR-07 | Only authorised records and fields | ✅ (UI) | Export parsing refuses unapproved fields (L); query rows = API rows (F). Enforcement is the gateway's |
-| NFR-08 | p95 ≤ 3 s over 100 queries | 🟡 indicative | P, 2026-12-08: 100 sequential queries (T1–T5 × 20, one patient, 50 versions in the grant), all 200; p50 218 ms, **p95 448 ms**, max 522 ms. Isolated stack on one laptop (Windows 11, 16 GB), Anvil automine (confirmation is immediate), gateway dev profile with in-memory database. This is **not** TC-PERF-001: the official run (agreed build, pinned QF workload, documented setup) belongs to the gateway owner and integration (Bahattin, Enes) |
+| NFR-08 | p95 ≤ 3 s over 100 queries | 🟡 indicative | P, 100 sequential queries (T1–T5 × 20), all 200, isolated stack on one laptop, Anvil automine, gateway dev profile with in-memory database. 2026-12-08 on a fresh stack: p50 218 ms, **p95 448 ms**. 2026-12-11 after all other suites on the same stack: p50 647 ms, **p95 713 ms**, max 794 ms. Both within 3 s. This is **not** TC-PERF-001: the official run (p95 439 ms, `docs/test-reports/performance.md`) belongs to the gateway owner |
 | NFR-09–12, 14 | Fixture and test-volume targets | — | Semantic, gateway, contracts |
 | NFR-13 | Every release has a confirmed commitment | ✅ | R; F checks each UI answer's release on chain |
 | NFR-15 | Responsive patient UI | ✅ | E (390–1024 px, 200 % zoom); new screens at 390/768/1024 px without overflow (F) |
@@ -94,16 +105,16 @@ Each story's acceptance criterion from the proposal, split into parts, with the 
 |---|---|---|---|
 | S1 import | ✅ | G | — |
 | S2 encrypted, verifiable versions | ✅ | G | — |
-| S3 grant to a named clinician | ✅ | only that recipient, purpose and version list: chain grant = kept version, clinician, Treatment, 30 days (F C04); different recipient denied (F, clinician #6 403); additional version: link refused 422, a new request is needed (F C04) | manual M2 |
+| S3 grant to a named clinician | ✅ | only that recipient, purpose and version list: chain grant = kept version, clinician, Treatment, 30 days (F C04); different recipient denied (F, clinician #6 403); additional version: link refused 422, a new request is needed (F C04). Manual M10: partial approval of one of two requested versions, no other record could be added, block 53 | — |
 | S4 revoke | ✅ | E; refusal of the next release (F U03) | — |
-| S5 clinician sees request state | ✅ | Pending, Refused, Active, Expired, Revoked (F S5); no health field (F C01, S5) | manual M2 |
-| S6 antibiotic query | ✅ (UI) | T1 from the UI: rows = API rows, interval shown, source versions and dates, receipt anchored (F). "exactly the permitted matching versions" and the entered-in-error rule are proven by the semantic fixtures (QF01–QF10), not by the frontend | fixture check: Ayset; manual M3 |
-| S7 four templates | ✅ (UI) | T2–T5 from the UI = API rows (F); empty match ≠ denial (F U02 vs U03/C05) | fixture check: Ayset; manual M3 |
-| S8 receipts | ✅ | recipient, purpose, version ids, time, commitment verified on the encrypted bytes; no viewing claim (R, L); manual M1 | M9: Activity 9 entries, 9 Verified, 0 Not verified, 0 failed; the research receipt's two version ids equal the export table's. The M1 treatment version comparison is still not reported |
-| S9 research request | ✅ | terms seen by the patient with own record names; approve or refuse; treatment grant cannot authorise the export (F) | manual M9 (reported): funded block 62, approved in the Research tab block 65, exported block 66 with the receipt matching the chain. A refusal (M4 7) not run manually |
-| S10 fee once | ✅ | patient +fee once, one `ResearchSettled`; second export and settlement retry pay nothing (F) | manual M9 (reported): settled block 67, fee paid to the patient. A second export was not tried manually |
+| S5 clinician sees request state | ✅ | Pending, Refused, Active, Expired, Revoked (F S5); no health field (F C01, S5). Manual M10: Pending, Refused, Active and Revoked (block 54) seen by the clinician | Expired not seen by hand (F C05) |
+| S6 antibiotic query | ✅ (UI) | T1 from the UI: rows = API rows, interval shown, source versions and dates, receipt anchored (F). Manual M10: T1 answered No matching records with the receipt matching the chain (block 56). "exactly the permitted matching versions" and the entered-in-error rule are proven by the semantic fixtures (QF01–QF10), not by the frontend | fixture evidence: Ayset |
+| S7 four templates | ✅ (UI) | T2–T5 from the UI = API rows (F); empty match ≠ denial (F U02 vs U03/C05). Manual M10: T2–T5 each No matching records | fixture evidence: Ayset; rows with data only automated |
+| S8 receipts | ✅ | recipient, purpose, version ids, time, commitment verified on the encrypted bytes; no viewing claim (R, L); manual M1, M9 (Activity 9 entries, 9 Verified, 0 Not verified, 0 failed; the research receipt's version ids equal the export table's), M10 (8 / 8 Verified before the research run). Full mapping: [story-evidence-s8-s12.md](story-evidence-s8-s12.md) | the "no viewing claim" notice and the M1 treatment version ids not checked by hand (automated only) |
+| S9 research request | ✅ | terms seen by the patient with own record names; approve or refuse; treatment grant cannot authorise the export (F). Manual M9/M10: funded block 62, purpose, records, fee and fields seen by the patient, field warning, approved in the Research tab block 65, exported block 66 with the receipt matching the chain | a refusal (M4 7) not run by hand |
+| S10 fee once | ✅ | patient +fee once, one `ResearchSettled`; second export and settlement retry pay nothing (F). Manual M9/M10: settled block 67, "paid to the patient once" | a second export and the patient's Research payments panel not tried by hand |
 | S11 correction | ✅ | G | — |
-| S12 clear failure | ✅ | distinct unavailable view, no rows, retry succeeds (F, 503 simulated); **real IPFS outage** through the UI on the test stack: unavailable, no rows, no release, retry gives one release (O); real chain refusal: no rows (R) | manual M5 (optional, on the test stack) |
+| S12 clear failure | 🟡 (frontend part ✅) | distinct unavailable view, no rows, retry succeeds (F, 503 simulated); **real IPFS outage** through the UI on the test stack: unavailable, no rows, no release, retry gives one release (O 8/8); rejected receipt anchor: 503 without rows, no `ReleaseRecorded` (R); integrity failure 409 shown distinctly, nothing shown (F U05). Full mapping: [story-evidence-s8-s12.md](story-evidence-s8-s12.md) | gateway side: key-service (unwrap) failure, temporary-dataset cleanup and the IR-01 closure record have no evidence the frontend can supply (Bahattin, Enes); manual M5 not run |
 
 ## E5 module responsibilities (proposal `modules[4]`)
 
@@ -125,15 +136,18 @@ Each story's acceptance criterion from the proposal, split into parts, with the 
 - E5 responsibilities: **10 / 10** ✅.
 - Functional requirements with a frontend part (20 rows that are not "—"): **20 ✅** (FR-12, FR-26 for the
   interface; enforcement is the gateway's).
-- User stories S1–S12: **12 ✅ for the frontend part, by automated evidence.** This is the frontend
-  owner's assessment, not a team decision: a story is marked *delivered* in the proposal only after the
-  team agrees (S6/S7 also need the semantic fixture evidence, S3/S5/S9/S10 the manual runs).
+- User stories S1–S12: **12 ✅ for the frontend part, by automated evidence** (S12 🟡 overall because of the
+  gateway-side gaps in its row). This is the frontend owner's assessment, not a team decision: a story is
+  marked *delivered* in the proposal only after the team agrees (S6/S7 also need the semantic fixture
+  evidence).
 - NFR-08: indicative measurement only (🟡); the official run is outside the frontend.
-- Manual acceptance of the new flows: **partly run**. Run M9 (2026-12-08, reported by the tester): the
-  receipt check after a clinical query, the research flow from funding to settlement, the request tabs
-  and Activity (9 / 9 Verified). M2, M3, M5, M6, M4 7 and the M7/M8 rows listed as not reported are
-  **not run**; see [manual-acceptance.md](manual-acceptance.md). Apart from the M1 and M9 notes, nothing
-  above is a manual result.
+- Manual acceptance (all on 2026-12-08, reported by the tester): M1 (receipts), M9 (research flow from
+  funding to settlement, request tabs, Activity 9 / 9 Verified) and M10 (M2 treatment request with
+  refusal, partial approval and revocation; M3 T1–T5 with empty results and a matching receipt; M7
+  tabs and the receipt check; the research field warning and empty field values). Not run by hand: M5,
+  M6, M3 revoked/expired and rows with data, M4 6–7 and the rows listed in
+  [manual-acceptance.md](manual-acceptance.md#coverage-at-a-glance-status-of-2026-12-11). Apart from
+  the M1, M9 and M10 notes, nothing above is a manual result.
 
 ## Receipt verification (IR-03)
 
@@ -174,7 +188,7 @@ receipt-altered, malformed base64, no-details, no-chain-event; same result for `
 `delivery-unconfirmed`; the old JSON hash no longer verifies; the API mapping, null fields, malformed
 answers and 404 (L).
 
-**Real-stack run (R, 2026-12-07, 55/55, repeated; 56/56 on 2026-12-08 with the S8 version-id check):** gateway built from `main` `d29d2c7`, in-memory database,
+**Real-stack run (R, 2026-12-07, 55/55, repeated; 56/56 on 2026-12-08 with the S8 version-id check; 59/59 on 2026-12-11 with the overlapping-load check):** gateway built from `main` `d29d2c7`, in-memory database,
 its own private IPFS pair, a fresh Anvil and a live-mode browser, all separate from the manual setup
 (chain 8545, gateway 8080 and their IPFS and database were not touched). `tests/gateway/receipts.mjs`:
 
@@ -312,20 +326,42 @@ Changes, so this cannot happen by accident while a deliberate new request stays 
   Try again first reloads the clinician's requests and shows the one the gateway stored instead of
   sending again (F, with the gateway answer withheld in the browser).
 
-## Branches (local, not pushed)
+## Receipt test instability (fixed 2026-12-11)
 
-Two branches, two pull requests, both from `origin/main` `d29d2c7`. The second branch contains the
-first; once the first PR is merged with "Create a merge commit", the second PR shows only its own commits.
+`test:receipts` once gave 49 / 58 on a reused stack: each controlled variant on Activity read the badge
+of the previous one. Cause: Activity starts two loads when it opens (React StrictMode runs the effect
+twice in the dev server) and did not discard an older load, so a slower, older answer could replace a
+newer one. The same could happen in the app when another account signed in while a load was still
+running. The test also waited a fixed 200 ms after Refresh.
 
-Checked against `origin/main` `b3536de` (fetched 2026-12-08): main gained 4 commits after `d29d2c7`
-(PR #20, documentation and the proposal's Work Log), none in `frontend/`. Both branches merge into it
-without conflicts (`git merge-tree`); no rebase is needed.
+- `45b171d` (app): each Activity load is numbered; only the newest one updates the page, and a load still
+  running when the patient or mode changes is ignored.
+- `d9c2606` (test): Refresh waits until the receipts answer of that refresh reached the page; the stub is
+  fixed when the answer arrives. New check: two overlapping loads, the first held back 2.5 s and altered;
+  the page must keep the newer result. No check was relaxed.
+- Regression: the new check failed on the app without the fix (58 / 59, "2 loads, badge Verification
+  failed"); with the fix 59 / 59 three times on a reused stack and in the final run. Logs:
+  [test-evidence/2026-12-11-d9c2606/receipts-regression](test-evidence/2026-12-11-d9c2606/README.md#receipt-test-the-refresh-wait-instability-fixed).
 
-| # | Branch | Commits | PR title | Content |
-|---|---|---|---|---|
-| 1 | `fix/frontend-receipt-commitment` | 12 | `fix(frontend): verify release receipts against the encrypted receipt bytes (IR-03)` | IR-03 receipt rule, S8 version ids, manual run M1 |
-| 2 | `feat/frontend-gateway-integration` | 41 (29 after PR 1 is merged) | `feat(frontend): connect scopes, clinical queries, access requests and research flow to the gateway` | header labels, IR-02 scopes, T1–T5, treatment requests, research flow, terms draft, anchor check, request tabs, manual run M9, docs |
+The Overview page loads its own data with the same pattern (no load number); no wrong result was seen
+there and it is left unchanged.
 
-The earlier stacked branch names (`fix/frontend-gateway-labels` … `fix/frontend-terms-draft-storage`)
-stay as local pointers to the same commits and are not pushed. Nothing is pushed, no PR is open; each
-step needs the owner's go.
+## Delivery
+
+| Pull request | Content | State |
+|---|---|---|
+| #28 `fix(frontend): verify release receipts against the encrypted receipt bytes (IR-03)` | IR-03 receipt rule, S8 version ids, manual run M1 | merged into `main` (`643241f`) |
+| #29 `feat(frontend): connect scopes, clinical queries, access requests and research flow to the gateway` | header labels, IR-02 scopes, T1–T5, treatment requests, research flow, terms draft, anchor check, request tabs, manual run M9, docs | merged into `main` (`261a627`) |
+| final evidence (`45b171d`, `d9c2606` and this documentation) | Activity load fix, receipt test fix, 2026-12-11 test run, manual run M10, S8/S12 evidence | to be reviewed and merged like the others |
+
+## Known limitations
+
+- Results of a clinical query or a research export are shown once: the gateway has no endpoint to read
+  them again (gateway topic 2).
+- A grant made directly from My records names its items only in the session in which it was shared
+  (gateway topic 9); requests and research terms are named in every session.
+- Unsent research terms live only in the researcher's tab (`sessionStorage`) until the gateway has them.
+- A reload signs the person in again (the gateway token is kept in memory only, by design).
+- The build has one JavaScript chunk above 500 kB (a warning, not an error).
+- The timing figures are indicative; NFR-08 is measured officially by the gateway owner.
+- Automated accessibility checks (axe-core) find a subset of WCAG issues; no screen-reader pass was done.

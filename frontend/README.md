@@ -6,6 +6,13 @@ Patient dashboard and access history (React + TypeScript + MetaMask).
 
 ## Current status
 
+**Final evidence (2026-12-11, commit `d9c2606`).** All frontend suites were run again on an isolated
+stack (gateway built from `main`, fresh Anvil, private IPFS pair): **630 / 630 automated checks** plus a
+clean type check and production build; raw logs, versions and SHA-256 in
+[docs/test-evidence/2026-12-11-d9c2606](docs/test-evidence/2026-12-11-d9c2606/README.md). Manual MetaMask runs M1, M9 and M10 (2026-12-08) are in
+[docs/manual-acceptance.md](docs/manual-acceptance.md); the S8 and S12 acceptance criteria are mapped to
+code, tests and runs in [docs/story-evidence-s8-s12.md](docs/story-evidence-s8-s12.md).
+
 **Live gateway mode** (`VITE_USE_MOCK=false`, gateway from `main`): sign-in, records, import,
 correction and registration, scope registration, treatment access requests, the five clinical query
 templates, release receipts, and the research terms, approval, export and settlement go through the
@@ -105,8 +112,9 @@ Gateway features (live mode, `VITE_USE_MOCK=false`):
 - Distinct states: unavailable (gateway or a dependency down), signed out, empty, rejected
 
 What still needs another module or a person is listed in
-[docs/requirements-status.md](docs/requirements-status.md) and [docs/gateway-requests.md](docs/gateway-requests.md);
-the manual scenarios M2–M6 are written in [docs/manual-acceptance.md](docs/manual-acceptance.md) and not run yet.
+[docs/requirements-status.md](docs/requirements-status.md#known-limitations) and
+[docs/gateway-requests.md](docs/gateway-requests.md); which manual steps were run and which were not is
+in [docs/manual-acceptance.md](docs/manual-acceptance.md#coverage-at-a-glance-status-of-2026-12-11).
 
 ## Run locally
 
@@ -134,6 +142,29 @@ npm run build                # type check + production build into dist/
 
 Requests to `/api/*` are proxied to the Spring Boot gateway on `http://localhost:8080`.
 
+**Whole system on one computer (live mode).** The order is: private IPFS pair → Anvil 8545 with the
+contracts → gateway on 8080 → frontend on 5173 in live mode → MetaMask on chain 31337. The exact
+commands (JDK 21, Kubo, environment variables, the key file kept outside the repository) are in
+[docs/live-mode-setup.md](docs/live-mode-setup.md). The synthetic setup below needs only Node and, for
+the chain-backed parts, Anvil.
+
+### Demo (about 8 minutes, live mode)
+
+Development accounts #2 (patient P01), #3 (clinician) and #4 (researcher); synthetic data and
+valueless test credits only. Step by step, with the expected screens:
+[docs/manual-acceptance.md → Demo scenarios](docs/manual-acceptance.md#demo-scenarios-for-the-presentation).
+
+1. Patient signs in with MetaMask (wallet challenge checked by the gateway).
+2. Clinician requests two record versions for 30 days; the request is Pending.
+3. Patient approves only one of them; the grant is confirmed on chain; the clinician sees Active.
+4. Clinician runs T1; the answer shows "Receipt matches the chain"; the patient's Activity shows the
+   release as Verified, with its version ids.
+5. Patient revokes; the clinician's next run is refused ("Permission revoked").
+6. Researcher funds a request; the patient approves the separate Research permission; the researcher
+   exports; the fee is paid to the patient once.
+7. Optional, isolated stack only: a real storage outage (`npm run test:outage`): unavailable, no data,
+   no release, retry works.
+
 ### Mock data and demo states
 
 With `VITE_USE_MOCK=true` (the default) the app shows synthetic records for patient P01
@@ -156,9 +187,9 @@ VITE_GATEWAY_URL=http://localhost:8080
 ```
 
 The gateway only accepts browser calls from the origins in `CC_CORS_ALLOWED_ORIGINS` (default
-`http://localhost:5173`). On a computer whose Java locale is Turkish, start the gateway with
-`-Duser.language=en` until the registration-state bug in docs/gateway-requests.md is fixed: otherwise it
-reports `regıstered`, which the app refuses as an unreadable answer.
+`http://localhost:5173`). The gateway on `main` lower-cases with `Locale.ROOT`, so the earlier
+Turkish-locale answer `regıstered` no longer occurs; every recorded run still started it with
+`-Duser.language=en` as a safeguard.
 
 ## MetaMask + Anvil
 
@@ -321,8 +352,9 @@ chain: the Overview counts the versions your wallet really registered separately
 ## Dependencies on other modules (backend / gateway)
 
 The frontend only consumes other modules (`docs/design/frontend-screen-flow.md`). It never invents
-gateway decisions, and it never marks anything as verified without real evidence. Until the
-gateway exists, these parts run on **clearly labelled synthetic data** or stay disabled:
+gateway decisions, and it never marks anything as verified without real evidence. In live mode every
+row below is connected; in the synthetic setup (`VITE_USE_MOCK=true`) these parts run on **clearly
+labelled synthetic data** or stay disabled:
 
 | Needed from | What | Current behaviour in the frontend |
 |---|---|---|
@@ -341,18 +373,27 @@ terms after funding, K4 for NO_MATCH, performance) are in [docs/gateway-requests
 
 ## Tests
 
-Two kinds of checks, both run from `frontend/`. `npm run build` also type-checks the code.
+Two kinds of checks, both run from `frontend/`. `npm run build` also type-checks the code. Counts are
+those of the run on 2026-12-11 at `d9c2606`; raw output in [docs/test-evidence/2026-12-11-d9c2606](docs/test-evidence/2026-12-11-d9c2606/README.md).
 
 ```bash
 npm run build         # type check + production build
-npm test              # 117 logic and integration tests (app rules, gateway client, recorded gateway answers), no chain or browser
+npm test              # 121 logic and integration tests (app rules, gateway client, recorded gateway answers), no chain or browser
+npm run test:e2e      # 278 end-to-end checks on their own Anvil (port 8546, see prerequisites)
+# the following need the isolated test stack (docs/live-mode-setup.md, section 7); run test:gateway first
 npm run test:gateway  # 62 checks against a REAL gateway (see below)
-npm run test:receipts # 58 receipt checks (IR-03, TC-AUD-001/002, S8) against a REAL gateway, chain and IPFS (see below)
-npm run test:flows    # 67 checks: scopes, T1–T5, treatment requests, research flow, through the UI on a REAL gateway (see below)
-npm run test:e2e      # 273 end-to-end checks on their own Anvil (port 8546, see prerequisites)
+npm run test:receipts # 59 receipt checks (IR-03, TC-AUD-001/002, S8) against a REAL gateway, chain and IPFS
+npm run test:flows    # 82 checks: scopes, T1–T5, treatment requests, research flow, through the UI on a REAL gateway
+npm run test:outage   # 8 checks: a REAL IPFS outage during a query (S12), then retry
+npm run test:anchor   # 8 checks: the receipt check when the wallet's latest block lags behind
+npm run test:fields   # 12 checks: research fields a record cannot hold, export and one payment
+node tests/gateway/perf.mjs          # indicative timing, 100 queries (not TC-PERF-001)
 E2E_CPU_THROTTLE=4 npm run test:e2e  # same checks on a 4x slower page CPU, to find timing-dependent checks
 npm run test:chain    # 14 checks: the manual chain survives save, restart and crash, and its clock catches up (ports 8547/8548)
 ```
+
+Result of 2026-12-11: **630 / 630** (121 + 278 + 62 + 59 + 82 + 8 + 8 + 12), type check and build clean.
+`test:chain` was not part of that run (it concerns the manual chain's tooling, not the app).
 
 **Logic tests** (`tests/logic.test.mjs`) bundle the real TypeScript sources with esbuild and run them
 with Node's test runner. They cover the receipt verification rule (verified only when the chain
@@ -433,7 +474,7 @@ gateway, a correction stored, registered and shown as Current over a Superseded 
 unavailable gateway shown as unavailable (not empty), logout and a dead token after an account change,
 and the new screens at 390 px and 768 px; Overview counts gateway records; Requests reads the live
 gateway (an empty list, not an outage); Clinical queries has Run enabled and queries nothing before it
-is pressed. On 2026-12-08 it was run against the receipt/flow stack with `GATEWAY_URL=http://localhost:8083`,
+is pressed. On 2026-12-11 it was run against the receipt/flow stack with `GATEWAY_URL=http://localhost:8083`,
 `RPC_URL=http://127.0.0.1:8551`, `APP_URL=http://localhost:5176` (the wallet without a role is Anvil #7,
 because #5 and #6 have test-only roles there). The chain is not rolled back (the gateway's manifest must
 keep matching it); each run imports fresh versions. Variables: `GATEWAY_URL`, `RPC_URL`, `APP_URL`,
@@ -464,7 +505,10 @@ Prerequisites for the end-to-end checks:
 
 1. Node 22 or newer (global `WebSocket`) and Edge or Chrome installed.
 2. Foundry (`anvil`, `forge`, `cast`).
-3. The dev server running: `npm run dev` (`http://localhost:5173`).
+3. A dev server in the synthetic setup. `npm run dev` (`http://localhost:5173`) works, but to keep the
+   manual app on 5173 untouched start a second one and point the run at it:
+   `VITE_USE_MOCK=true npx vite --port 5174 --strictPort`, then
+   `APP_URL=http://localhost:5174 npm run test:e2e`.
 
 **Separate chains.** The run starts its own Anvil on `127.0.0.1:8546`, deploys the contracts there,
 and stops it when it ends. The chain you use with MetaMask (`127.0.0.1:8545`) is not touched, so its
@@ -490,8 +534,9 @@ src/
   styles.css               styles and colour tokens
   pages/PatientRecords.tsx records with search and filter, selection, sharing dialog, demo states
   chain/overview.ts        data for the Overview page, read from the chain
-  api/                     data access: records, treatment requests, receipts (synthetic sources),
-                           clinical query templates T1 to T5 (not connected)
+  api/                     gateway-facing data access: records, scopes, treatment requests, receipts,
+                           clinical queries T1 to T5, research terms, export and settlement
+                           (synthetic sources in the synthetic setup)
   mocks/mockData.ts        synthetic patient records and versions, Anvil test accounts
   types/models.ts          contract-aligned types, grant status rule, scopeCommitment
   chain/
@@ -526,16 +571,20 @@ src/
   can be hours old; otherwise every grant would be shortened by the time the chain sat idle.
 - `computeScopeCommitment(patient, versionIds)` = `keccak256(abi.encode(address, bytes32[]))`
   with version IDs sorted strictly ascending; empty lists, zero IDs and duplicates are rejected.
-- Mock `versionId`s follow `sha256("CareConsent:Version:v1:" || uuid)`. Mock `ciphertextDigest`s
-  are stand-in hashes, because no encrypted envelopes exist until the storage pipeline is ready.
+- Mock `versionId`s follow `sha256("CareConsent:Version:v1:" || uuid)`. In the synthetic setup the
+  `ciphertextDigest`s are stand-in hashes; in live mode the versions and digests are the gateway's real
+  encrypted envelopes, registered by the patient's wallet.
 - `src/chain/transactions.ts` maps the contracts' custom errors (from the ABIs) to plain text.
 
-Off-chain display fields (summary, clinical date, receipt details) are a draft and must be aligned
-with the backend API.
+Off-chain display fields (summary, clinical date, receipt details) follow `docs/backend-api.md` as
+implemented by the gateway on `main`.
 
-## Planned next steps
+## Acceptance evidence and limitations
 
-- Run the manual scenarios M2–M6 ([docs/manual-acceptance.md](docs/manual-acceptance.md)) on the manual setup
-- Settle the open points with the module owners ([docs/gateway-requests.md](docs/gateway-requests.md))
-- Push the two branches (`fix/frontend-receipt-commitment`, then `feat/frontend-gateway-integration`)
-  and open their pull requests one at a time, after the owner's go
+- Requirement by requirement and story by story: [docs/requirements-status.md](docs/requirements-status.md);
+  known limitations: [docs/requirements-status.md#known-limitations](docs/requirements-status.md#known-limitations).
+- S8 and S12: [docs/story-evidence-s8-s12.md](docs/story-evidence-s8-s12.md).
+- Manual MetaMask runs and what was not run by hand: [docs/manual-acceptance.md](docs/manual-acceptance.md).
+- Open questions for the gateway, semantic and contract owners: [docs/gateway-requests.md](docs/gateway-requests.md).
+- The automated frontend checks are not the project's 29 acceptance test cases (`docs/test-cases.md`);
+  which cases cite them is decided in integration.

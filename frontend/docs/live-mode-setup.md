@@ -1,8 +1,11 @@
 # Running the frontend against the real gateway (live mode)
 
-For a second team member to repeat the live sign-in, import, registration and correction flow
-(NFR-19), and to run `npm run test:gateway`. Tested on Windows 11 on 2026-12-06 with the gateway at
-`origin/gateway_api` `c9938a0`. Everything uses synthetic data and Anvil's public development accounts.
+For a second team member to repeat the live flows (sign-in, import, registration, correction, requests,
+clinical queries, receipts, research) (NFR-19), and to run the automated gateway suites. Gateway from
+`main` (merged in PR #19; backend unchanged since `d29d2c7`). Checked on Windows 11: the manual setup on
+2026-12-08 (manual runs M1, M9, M10), the isolated stack on 2026-12-11 (all suites, see
+[test-evidence/2026-12-11-d9c2606](test-evidence/2026-12-11-d9c2606/README.md)). Everything uses
+synthetic data and Anvil's public development accounts.
 
 Two separate setups, following `docs/demo-script.md` (8545 for the persistent manual chain, 5173 for
 Vite, other ports for automated runs). Both use chain ID **31337**, as the demo script and the
@@ -10,9 +13,10 @@ acceptance plan require.
 
 | | Manual (MetaMask, kept across restarts) | Automated gateway checks (throwaway) |
 |---|---|---|
-| Chain | `127.0.0.1:8545`, `npm run chain:manual` (state in `frontend/.anvil/`) | `127.0.0.1:8549`, plain `anvil` |
-| Gateway | `localhost:8080`, H2 **file** database + KEK file kept outside the repository | `localhost:8081`, in-memory database |
-| Frontend | `localhost:5173`, live mode | `localhost:5175`, started by the test |
+| Chain | `127.0.0.1:8545`, `npm run chain:manual` (state in `frontend/.anvil/`) | `127.0.0.1:8551`, plain `anvil`, fresh for each full run |
+| Gateway | `localhost:8080`, H2 **file** database + KEK file kept outside the repository | `localhost:8083`, in-memory database, throwaway KEK |
+| IPFS | private pair, API 5001/5002 | a second private pair, API 5011/5012 (swarm 4011/4012) |
+| Frontend | `localhost:5173`, live mode | started by each suite: 5176 (live), 5177 (synthetic demo); e2e: 5174 + its own Anvil 8546 |
 
 Never point the same MetaMask network at two chains: MetaMask numbers transactions per chain ID
 (see "Nonces" below).
@@ -30,10 +34,11 @@ below pass the JDK 21 path explicitly.
 
 ## 2. Gateway checkout
 
-Check the gateway branch out in its own folder, so your frontend branch stays as it is:
+Check `main` out in its own folder, so your frontend branch stays as it is:
 
 ```bash
-git worktree add --detach ../CareConsent-gateway origin/gateway_api
+git fetch origin
+git worktree add --detach ../CareConsent-gateway origin/main
 cd ../CareConsent-gateway
 git submodule update --init contracts/lib/forge-std
 ```
@@ -70,8 +75,9 @@ CC_CHAIN_RPC_URL="http://127.0.0.1:8545" CC_CHAIN_ID=31337 CC_DB_URL="jdbc:h2:fi
 - `scripts/chain/deploy-local.sh --check` with `CC_CHAIN_RPC_URL=http://127.0.0.1:8545` confirms the
   contracts and the gateway allowlisting without sending a transaction. The variables above override
   `backend/.env`.
-- `-Duser.language=en` is needed on a computer with a Turkish locale until the gateway uses
-  `toLowerCase(Locale.ROOT)` (see `gateway-requests.md`); otherwise My records shows "unavailable".
+- `-Duser.language=en`: the gateway on `main` lower-cases with `Locale.ROOT` (the Turkish-locale
+  "regıstered" defect is fixed in the code); the flag is kept as a harmless safeguard and was used in
+  every recorded run.
 - Check: `curl http://localhost:8080/api/health` → `{"status":"UP"}`.
 
 ## 6. Frontend (manual)
@@ -105,19 +111,35 @@ hand in MetaMask's advanced details can still open a gap; the app then says "Met
 transaction X, but the chain expects number Y". Whoever runs Anvil drops such a queued transaction with
 `cast rpc anvil_dropTransaction <hash>`.
 
-## 7. Automated gateway checks (separate gateway on 8081)
+## 7. Automated gateway checks (isolated stack)
+
+All suites except `test:e2e` need one isolated stack: a fresh Anvil on 8551, a test gateway on 8083 and a
+second private IPFS pair on 5011/5012. Nothing of the manual setup is used; the suites refuse 8545, 8080,
+5001/5002 and 5173.
 
 ```bash
-anvil --port 8549 --chain-id 31337                                   # separate terminal
-CC_CHAIN_RPC_URL=http://127.0.0.1:8549 bash scripts/chain/deploy-local.sh   # from the gateway folder
-# from backend/ of the gateway folder, separate terminal:
-SERVER_PORT=8081 CC_CHAIN_RPC_URL="http://127.0.0.1:8549" CC_DB_URL="jdbc:h2:mem:cc-test;DB_CLOSE_DELAY=-1" CC_KEK_PATH="C:/projeler/tools/integration/dev.kek" CC_CORS_ALLOWED_ORIGINS="http://localhost:5173,http://localhost:5175" "C:/projeler/tools/jdk-21.0.13.1+2/bin/java" -Duser.language=en -Duser.country=US   -jar target/gateway-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev
-# then, from frontend/:
-npm run test:gateway     # defaults: gateway 8081, chain 8549, app 5175; refuses 8080 and 8545
+# 1. a second IPFS pair (once): initialise with the project script into another folder, then move its ports
+#    (PowerShell)  $env:CC_IPFS_ROOT='<ipfs-test-root>'; .\scripts\ipfs\private-ipfs.ps1 init
+#    then for node-a / node-b (Git Bash needs MSYS_NO_PATHCONV=1):
+#    IPFS_PATH=<root>/node-a ipfs config Addresses.API /ip4/127.0.0.1/tcp/5011   (node-b: 5012)
+#    IPFS_PATH=<root>/node-a ipfs config --json Addresses.Swarm '["/ip4/127.0.0.1/tcp/4011"]'   (node-b: 4012)
+#    and point each node's Peering at the other's swarm port; start both with LIBP2P_FORCE_PNET=1 ipfs daemon
+# 2. a fresh chain and the contracts (from the gateway folder)
+anvil --port 8551 --chain-id 31337                                   # separate terminal
+CC_CHAIN_RPC_URL=http://127.0.0.1:8551 bash scripts/chain/deploy-local.sh
+# 3. the test gateway (from backend/ of the gateway folder), with the test-only roles the receipt and flow suites use
+CC_CHAIN_RPC_URL=http://127.0.0.1:8551 CC_DB_URL="jdbc:h2:mem:fe;DB_CLOSE_DELAY=-1" CC_KEK_PATH=<throwaway>/test.kek CC_IPFS_NODE_A_API=http://127.0.0.1:5011 CC_IPFS_NODE_B_API=http://127.0.0.1:5012 CC_CORS_ALLOWED_ORIGINS=http://localhost:5176 "C:/projeler/tools/jdk-21.0.13.1+2/bin/java" -Duser.language=en -Duser.country=US -jar target/gateway-0.0.1-SNAPSHOT.jar   --spring.profiles.active=dev --server.port=8083 --careconsent.auth.default-origin=http://localhost:5176   "--careconsent.auth.roles.[0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc]=patient"   "--careconsent.records.patient-bindings.[0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc]=P02"   "--careconsent.auth.roles.[0x976EA74026E726554dB657fA54763abd0C3a0aa9]=clinician"
+# 4. the suites, from frontend/, test:gateway first (it expects P01 without treatment requests)
+GATEWAY_URL=http://localhost:8083 RPC_URL=http://127.0.0.1:8551 APP_URL=http://localhost:5176 npm run test:gateway
+npm run test:receipts && npm run test:flows
+IPFS_EXE=<kubo>/ipfs.exe IPFS_PATH_A=<root>/node-a IPFS_PATH_B=<root>/node-b npm run test:outage
+npm run test:anchor && npm run test:fields && node tests/gateway/perf.mjs
 ```
 
-`deploy-local.sh` rewrites `backend/.env` for 8549; the manual gateway is unaffected because its
-variables above take precedence. The default origin (5173) must stay in the allowed list, or the
-gateway refuses to start.
+`deploy-local.sh` writes the addresses into `backend/.env` of the gateway folder; the manual gateway is
+unaffected because its variables in section 5 take precedence. A throwaway KEK is created by the dev
+profile on first use. `test:gateway` alone also runs against a gateway on 8081 / chain 8549 / app 5175
+(its defaults); the other suites default to 8083 / 8551 / 5176.
 
-Expected: `62/62 checks passed`.
+Expected on 2026-12-11: gateway 62 / 62, receipts 59 / 59, flows 82 / 82, outage 8 / 8, anchor 8 / 8,
+fields 12 / 12 ([raw logs](test-evidence/2026-12-11-d9c2606/README.md)).
