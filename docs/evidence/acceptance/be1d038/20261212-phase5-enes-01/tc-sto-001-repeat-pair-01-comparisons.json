@@ -1,0 +1,12 @@
+{
+  "case": "TC-STO-001",
+  "control": "repeat input",
+  "comparisons": {
+    "identicalAcceptedPayload": true,
+    "distinctVersionIds": true,
+    "distinctNonces": true,
+    "distinctCiphertexts": true,
+    "distinctDataKeys": true,
+    "distinctObjectReferences": true
+  }
+}
