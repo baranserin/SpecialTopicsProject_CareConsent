@@ -1,0 +1,29 @@
+{
+  "case": "TC-STO-001",
+  "syntheticBundles": 50,
+  "versions": 1000,
+  "registeredTransactions": 1000,
+  "versionsByResourceType": {
+    "AllergyIntolerance": 250,
+    "Condition": 250,
+    "MedicationStatement": 250,
+    "Observation": 250
+  },
+  "counts": {
+    "digestMatchesManifest": 1000,
+    "digestMatchesRegistry": 1000,
+    "registeredOwnerMatchesManifestOwner": 1000,
+    "checksBeforeUnwrapAndDecrypt": 1000,
+    "payloadEqualsAcceptedInput": 1000,
+    "privateObjectIsCiphertext": 1000,
+    "pinnedOnBothNodes": 1000,
+    "distinctVersionIds": 1000,
+    "distinctEnvelopeDigests": 1000,
+    "distinctNonces": 1000,
+    "distinctDataKeys": 1000,
+    "registeredInRecordsApi": 1000,
+    "distinctObjectReferences": 1000
+  },
+  "importAndRegisterSeconds": 92.264616801,
+  "verificationSeconds": 7.152159
+}
