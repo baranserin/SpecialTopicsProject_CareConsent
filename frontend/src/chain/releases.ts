@@ -28,10 +28,10 @@ export async function listReleasesForGrants(grantIds: Bytes32[]): Promise<OnChai
   return toReleases(perGrant.flat());
 }
 
-/** Every release the gateway recorded to `grantee` (what a clinician has been sent). */
-export async function listReleasesTo(grantee: Address): Promise<OnChainRelease[]> {
+/** Every release the gateway recorded to `grantee` (what a clinician has been sent); `at`: up to that block. */
+export async function listReleasesTo(grantee: Address, at?: number): Promise<OnChainRelease[]> {
   const consent = getContract("ConsentManager", getBrowserProvider());
-  return toReleases(await consent.queryFilter(consent.filters.ReleaseRecorded(null, null, grantee)));
+  return toReleases(await consent.queryFilter(consent.filters.ReleaseRecorded(null, null, grantee), 0, at ?? "latest"));
 }
 
 function toReleases(events: (EventLog | Log)[]): OnChainRelease[] {
@@ -52,6 +52,21 @@ function toReleases(events: (EventLog | Log)[]): OnChainRelease[] {
     })
     .sort((x, y) => y.recordedAt - x.recordedAt);
 }
+/**
+ * The block to read a page's chain data at, given the newest block the gateway has named to this page
+ * (an anchor or a settlement). MetaMask answers "latest" from the block its tracker last polled and caches
+ * eth_call and eth_getLogs per block, so right after the gateway wrote a block the wallet can still show the
+ * state before it. Reading at an explicit block number is answered by the node as is. Returns undefined
+ * (read "latest") when no block was named or the chain does not hold it (for example a restarted chain).
+ */
+export async function readHeadAtLeast(floor: number): Promise<number | undefined> {
+  if (floor <= 0) return undefined;
+  const provider = getBrowserProvider();
+  const head = await provider.getBlockNumber();
+  if (head >= floor) return head;
+  return (await provider.getBlock(floor)) ? floor : undefined;
+}
+
 /** The anchor of one release as stored on chain (ConsentManager.getRelease), or null when none exists. */
 export async function readRelease(
   releaseId: Bytes32,

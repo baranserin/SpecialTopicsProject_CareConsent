@@ -38,8 +38,8 @@ export function newGrantId(): Bytes32 {
  * Time of the latest confirmed block: the chain's "now" for statuses and countdowns, as the contract
  * and the gateway decide expiry by it. Never the browser clock.
  */
-export async function readChainTime(): Promise<UnixSeconds> {
-  const block = await getBrowserProvider().getBlock("latest");
+export async function readChainTime(at?: number): Promise<UnixSeconds> {
+  const block = await getBrowserProvider().getBlock(at ?? "latest");
   if (!block) throw new Error("No block returned by the chain.");
   return block.timestamp;
 }
@@ -94,10 +94,11 @@ export async function createGrant(
   return { grantId, expiresAt, tx };
 }
 
-/** Reads the grant back from the chain (used after confirmation). */
-export async function readGrant(grantId: Bytes32): Promise<{ grant: AccessGrant; status: GrantStatus }> {
+/** Reads the grant back from the chain (used after confirmation); `at`: at that block instead of "latest". */
+export async function readGrant(grantId: Bytes32, at?: number): Promise<{ grant: AccessGrant; status: GrantStatus }> {
   const consent = getContract("ConsentManager", getBrowserProvider());
-  const [g, status] = await Promise.all([consent.getGrant(grantId), consent.getGrantStatus(grantId)]);
+  const tag = { blockTag: at ?? "latest" };
+  const [g, status] = await Promise.all([consent.getGrant(grantId, tag), consent.getGrantStatus(grantId, tag)]);
   return {
     grant: {
       grantId,
@@ -120,14 +121,17 @@ export interface GrantRow {
   status: GrantStatus;
 }
 
-/** Grants matching a GrantCreated filter, newest first, with their current on-chain status. */
-async function listGrantsBy(owner: Address | null, grantee: Address | null): Promise<{ rows: GrantRow[]; chainTime: UnixSeconds }> {
+/**
+ * Grants matching a GrantCreated filter, newest first, with their on-chain status. `at`: everything is read
+ * at that block number (the node answers an explicit block even when the wallet's "latest" lags behind).
+ */
+async function listGrantsBy(owner: Address | null, grantee: Address | null, at?: number): Promise<{ rows: GrantRow[]; chainTime: UnixSeconds }> {
   const consent = getContract("ConsentManager", getBrowserProvider());
-  const events = await consent.queryFilter(consent.filters.GrantCreated(null, owner, grantee));
+  const events = await consent.queryFilter(consent.filters.GrantCreated(null, owner, grantee), 0, at ?? "latest");
   const ids = events.map((e) => (e as EventLog).args[0] as Bytes32);
-  const rows = await Promise.all(ids.map((id) => readGrant(id)));
+  const rows = await Promise.all(ids.map((id) => readGrant(id, at)));
   rows.sort((a, b) => b.grant.grantedAt - a.grant.grantedAt);
-  return { rows, chainTime: await readChainTime() };
+  return { rows, chainTime: await readChainTime(at) };
 }
 
 /** All grants created by `owner` (the patient's own permissions). */
@@ -136,8 +140,8 @@ export function listGrants(owner: Address): Promise<{ rows: GrantRow[]; chainTim
 }
 
 /** All grants naming `grantee` as recipient (what a clinician has been given). */
-export function listGrantsReceived(grantee: Address): Promise<{ rows: GrantRow[]; chainTime: UnixSeconds }> {
-  return listGrantsBy(null, grantee);
+export function listGrantsReceived(grantee: Address, at?: number): Promise<{ rows: GrantRow[]; chainTime: UnixSeconds }> {
+  return listGrantsBy(null, grantee, at);
 }
 
 /** Signs and sends ConsentManager.revokeGrant. Revocation blocks future gateway releases only. */

@@ -370,6 +370,17 @@ test("the researcher's stage follows chain and gateway facts: terms, then approv
   assert.equal(st({ funded: false, hasTerms: true, activeResearchGrant: true }), "closed");
 });
 
+test("CC-13: the export panel says 'Paid' only when the page's chain data holds the settlement", () => {
+  const d = M.research.displayedSettlement;
+  assert.equal(d("settled", false), "pending", "a gateway 'settled' waits for the chain data the list is read from");
+  assert.equal(d("pending", true), "settled", "the chain decides once it holds the settlement");
+  assert.equal(d("settled", true), "settled");
+  assert.equal(d("withheld", false), "withheld", "a withheld or failed payment is never hidden");
+  assert.equal(d("failed", false), "failed");
+  assert.equal(d("uncertain", false), "uncertain");
+  assert.equal(d("settled", undefined), "settled", "without chain data the gateway's state is shown as is");
+});
+
 test("exported values are rendered readably", () => {
   const r = M.research.renderExportValue;
   assert.equal(r({ coding: [{ code: "J01XE01" }] }), "J01XE01");

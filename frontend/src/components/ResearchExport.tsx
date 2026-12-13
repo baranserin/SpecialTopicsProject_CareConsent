@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { checkSettlement, fieldLabel, renderExportValue, type ExportFailure, type ExportResult, type Settlement } from "../api/research";
+import { checkSettlement, displayedSettlement, fieldLabel, renderExportValue, type ExportFailure, type ExportResult, type Settlement } from "../api/research";
 import { shortHex } from "./format";
 import { AccessDenied, EmptyState, ServiceUnavailable } from "./StatusMessage";
 
 export type AnchorCheck = "checking" | "match" | "mismatch" | "missing" | "behind" | "unreadable";
 
 const SETTLEMENT: Record<Settlement, { label: string; cls: string; text: string }> = {
-  pending: { label: "Payment pending", cls: "badge-warn", text: "The gateway pays the patient after the export was delivered completely. Check again in a moment." },
+  pending: { label: "Payment pending", cls: "badge-warn", text: "The gateway pays the patient after the export was delivered completely. This page reads the chain and updates as soon as the payment is recorded there." },
   settled: { label: "Paid to the patient", cls: "badge-ok", text: "The fee was paid to the patient on the chain, once." },
   withheld: { label: "Payment withheld", cls: "badge-bad", text: "Delivery was not confirmed, so nothing was paid. The fee stays in escrow and can be refunded after the request ends." },
   failed: { label: "Payment failed", cls: "badge-bad", text: "The payment transaction failed. Checking again never pays twice." },
@@ -22,12 +22,24 @@ const ANCHOR: Record<AnchorCheck, string> = {
   unreadable: "The chain could not be read, so nothing is claimed.",
 };
 
-/** One research export as the gateway returned it: approved fields only, with its anchor and settlement (S9, S10). */
-export function ResearchExportView({ result, anchor }: { result: ExportResult; anchor: AnchorCheck }) {
+/**
+ * One research export as the gateway returned it: approved fields only, with its anchor and settlement (S9, S10).
+ * `paidOnChain`: whether the page's chain data already holds the settlement of this release. "Paid" is shown
+ * only from that, so the panel never says "Paid" while the request list, the counters and the history (read
+ * from the same chain data) still say otherwise. A gateway answer "settled" asks the page to read the chain
+ * (`onGatewaySettled`) and shows "pending" until it has.
+ */
+export function ResearchExportView({ result, anchor, paidOnChain, onGatewaySettled }: {
+  result: ExportResult;
+  anchor: AnchorCheck;
+  paidOnChain?: boolean;
+  onGatewaySettled?: () => void;
+}) {
   const [settlement, setSettlement] = useState<{ state: Settlement; tx: string | null }>({ state: result.settlement, tx: null });
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<string | null>(null);
-  const s = SETTLEMENT[settlement.state];
+  const shown: Settlement = displayedSettlement(settlement.state, paidOnChain);
+  const s = SETTLEMENT[shown];
 
   async function check() {
     setChecking(true);
@@ -35,6 +47,7 @@ export function ResearchExportView({ result, anchor }: { result: ExportResult; a
     try {
       const r = await checkSettlement(result.releaseId);
       setSettlement({ state: r.settlement, tx: r.transactionHash });
+      if (r.settlement === "settled") onGatewaySettled?.();
     } catch {
       setCheckError("The settlement could not be checked. Nothing was sent; try again.");
     } finally {
@@ -43,7 +56,7 @@ export function ResearchExportView({ result, anchor }: { result: ExportResult; a
   }
 
   return (
-    <section className="panel" aria-labelledby="ex-heading" data-release-id={result.releaseId.toLowerCase()} data-settlement={settlement.state} data-anchor={anchor}>
+    <section className="panel" aria-labelledby="ex-heading" data-release-id={result.releaseId.toLowerCase()} data-settlement={shown} data-anchor={anchor}>
       <header className="panel-head">
         <div className="row">
           <h2 id="ex-heading">Export</h2>
@@ -81,7 +94,7 @@ export function ResearchExportView({ result, anchor }: { result: ExportResult; a
       )}
       <p className="notice notice-info" role="status">{s.text}</p>
       {checkError && <p className="notice notice-error" role="alert">{checkError}</p>}
-      {settlement.state !== "settled" && (
+      {shown !== "settled" && (
         <div className="row-gap">
           <button type="button" className="btn btn-outline btn-sm" onClick={() => void check()} disabled={checking}>
             {checking ? "Checking…" : "Check payment"}

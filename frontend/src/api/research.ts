@@ -174,6 +174,18 @@ export function researchStage(input: { funded: boolean; hasTerms: boolean; activ
   return input.activeResearchGrant ? "ready-to-export" : "awaiting-approval";
 }
 
+/**
+ * The payment state an export panel shows (CC-13). "Paid" comes only from the page's chain data, which the
+ * request list, the counters and the history are read from too; a gateway answer "settled" stays "pending"
+ * until that chain data holds the settlement. Without chain data (`paidOnChain` undefined) the gateway's
+ * state is shown as is.
+ */
+export function displayedSettlement(gateway: Settlement, paidOnChain: boolean | undefined): Settlement {
+  if (paidOnChain === undefined) return gateway;
+  if (paidOnChain) return "settled";
+  return gateway === "settled" ? "pending" : gateway;
+}
+
 /** A compact, readable rendering of one exported FHIR element (codes, periods, quantities). */
 export function renderExportValue(v: unknown): string {
   if (v === null || v === undefined) return "";
