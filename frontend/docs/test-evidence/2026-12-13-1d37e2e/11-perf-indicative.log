@@ -1,0 +1,7 @@
+T1: median 700 ms, max 1621 ms
+T2: median 720 ms, max 1306 ms
+T3: median 655 ms, max 1187 ms
+T4: median 811 ms, max 1900 ms
+T5: median 650 ms, max 1459 ms
+requests 100, 200 OK 100, other 0 []
+p50 739 ms, p95 (nearest rank) 1304 ms, max 1900 ms; threshold 3000 ms: within (indicative)

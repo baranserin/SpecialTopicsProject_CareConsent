@@ -1,0 +1,18 @@
+run_started_utc: 2026-12-13T16:35:19Z
+run_finished_utc: 2026-12-13T16:48:49Z
+tested_commit: 1d37e2e (Merge origin/main into docs/frontend-final-evidence)
+base: origin/main 509d3ee (PR #30 merge 2096cc6 + worklog #55-58); frontend commits on top, unchanged: 45b171d, d9c2606, 2d47938, 2e7c72c
+main_changes_since_previous_run: 30ecf4a..509d3ee touches docs/, semantic/, proposal/, submission/ only; no change in frontend/, backend/, contracts/, scripts/
+working_tree_clean: yes (only this folder was written by the run)
+os: Microsoft Windows [Version 10.0.26300.10251]
+node: v24.18.0; npm: 11.16.0
+anvil: anvil Version: 1.10.1; forge: forge Version: 1.10.1
+kubo: ipfs version 0.43.1
+java: openjdk version "21.0.13.1" 2026-11-17 LTS
+browser: Microsoft Edge 159.0.4402.55
+gateway: built from origin/main 509d3ee, ./mvnw -DskipTests package, jar sha256 8972d47a32faa15e202101c1f77fa3d8052c19b821cf4447becf9d35440b6a9d (identical to the 2026-12-11 build from 30ecf4a)
+gateway_run: port 8083, profile dev, in-memory H2, own throwaway KEK, -Duser.language=en; test-only roles Anvil #5 patient (P02), #6 clinician
+chain: fresh anvil --chain-id 31337 on 127.0.0.1:8551, contracts by scripts/chain/deploy-local.sh (from 509d3ee)
+ipfs: private Kubo pair, API 127.0.0.1:5011 / 5012 (test nodes, not the manual 5001/5002)
+e2e_chain: separate anvil started by the e2e run on 127.0.0.1:8546; e2e_app: vite synthetic mode (VITE_USE_MOCK=true) on localhost:5174
+manual_setup: chain 8545, gateway 8080, IPFS 5001/5002, app 5173, manual DB and KEK were not started or touched
