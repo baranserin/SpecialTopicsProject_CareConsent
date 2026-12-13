@@ -18,6 +18,7 @@
     "test:fields": "node tests/gateway/fields.mjs",
     "test:research-sync": "node tests/gateway/research-sync.mjs",
     "test:session-race": "node tests/gateway/session-race.mjs",
+    "test:leak-check": "node tests/gateway/leak-check.mjs",
     "test:e2e": "node tests/e2e/run.mjs",
     "chain:manual": "node scripts/manual-chain.mjs start",
     "chain:save": "node scripts/manual-chain.mjs save",
