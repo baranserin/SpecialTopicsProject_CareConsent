@@ -29,9 +29,13 @@ const TIME_FMT = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "shor
 /** Latest block number and chain time, read through the wallet; refreshed after each confirmed transaction. */
 function useChainHead(enabled: boolean) {
   const [head, setHead] = useState<{ block: number; time: number } | "error" | null>(null);
-  const read = useCallback(async () => {
+  const read = useCallback(async (atLeast?: number) => {
     try {
-      const b = await getBrowserProvider().getBlock("latest");
+      const provider = getBrowserProvider();
+      let b = await provider.getBlock("latest");
+      // A page that knows of a newer block (the gateway anchored or settled in it) passes its number: the
+      // wallet's "latest" can still be an older block, while a block asked for by number comes from the node.
+      if (b && atLeast !== undefined && atLeast > b.number) b = (await provider.getBlock(atLeast)) ?? b;
       setHead(b ? { block: b.number, time: b.timestamp } : "error");
     } catch {
       setHead("error");
@@ -40,7 +44,10 @@ function useChainHead(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
     void read();
-    const onTx = () => void read();
+    const onTx = (e: Event) => {
+      const n = (e as CustomEvent<{ blockNumber?: number } | undefined>).detail?.blockNumber;
+      void read(typeof n === "number" ? n : undefined);
+    };
     window.addEventListener(TX_CONFIRMED_EVENT, onTx);
     window.addEventListener(CHAIN_MOVED_EVENT, onTx);
     return () => {

@@ -1,0 +1,15 @@
+
+> careconsent-frontend@0.1.0 test:outage
+> node tests/gateway/outage.mjs
+
+setup: grant 0x8733361d over 75 versions
+PASS - the clinician signs in to the live app
+PASS - outage: both isolated IPFS nodes are shut down
+PASS - outage: the page shows 'Service unavailable' with Try again, not an empty answer or a denial  [unavailable]
+PASS - outage: no clinical row or record title reaches the page and no success is shown
+PASS - outage: the gateway answers 503 without rows  [503]
+PASS - outage: no release is recorded on the chain
+PASS - outage over: both IPFS nodes answer again  [{"ipfs-a":25172,"ipfs-b":25480}]
+PASS - after the outage: Try again runs the question and shows the real answer, anchored on chain  [OK, 15 rows, releases +1]
+
+8/8 checks passed

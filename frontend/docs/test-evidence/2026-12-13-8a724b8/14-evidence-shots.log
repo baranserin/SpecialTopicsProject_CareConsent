@@ -1,0 +1,19 @@
+
+> careconsent-frontend@0.1.0 test:evidence-shots
+> node tests/gateway/evidence-shots.mjs
+
+PASS - the patient signs in
+PASS - refusal: the clinician's pending request is listed
+PASS - refusal: the confirmation dialog explains that nothing is shared
+PASS - refusal: the gateway records the request as refused  [refused]
+PASS - refusal: the page shows the request as refused
+PASS - terms: the patient sees the study purpose, fields and versions
+PASS - terms: the approval dialog opens
+PASS - terms: the research approval is confirmed on chain
+PASS - the researcher signs in
+PASS - export: the request is ready to export
+PASS - export: the receipt matches the chain commitment
+PASS - settlement: the panel and the request row say settled, and the chain says Settled (3)  [3]
+PASS - the patient signs in again
+
+13/13 checks passed

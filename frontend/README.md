@@ -6,6 +6,15 @@ Patient dashboard and access history (React + TypeScript + MetaMask).
 
 ## Current status
 
+**Acceptance-closure work (2026-12-13, commit `8a724b8` on `main` `0e50e5d`).** CC-13 research dashboard
+synchronization fixed (7 / 15 → 15 / 15; manual retest with real MetaMask passed, run M11 in
+[docs/manual-acceptance.md](docs/manual-acceptance.md)), IR-05 abandoned sign-in session fixed (11 / 15 → 15 / 15), CC-11
+browser marker checks (16 / 16, no leak) and CC-12 checked screenshots (13 / 13) added; full run
+**690 / 690** in [docs/test-evidence/2026-12-13-8a724b8](docs/test-evidence/2026-12-13-8a724b8/README.md).
+Status per closure item, the dependency audit and the TC-UI session pack:
+[docs/acceptance-closure-frontend.md](docs/acceptance-closure-frontend.md),
+[docs/dependency-audit.md](docs/dependency-audit.md), [docs/ui-sessions-tc-ui.md](docs/ui-sessions-tc-ui.md).
+
 **Final evidence (2026-12-13, commit `1d37e2e` = current `main` `509d3ee` + this branch).** All
 frontend suites were run again on an isolated stack (gateway built from `main`, fresh Anvil, private IPFS
 pair): **630 / 630 automated checks** plus a clean type check and production build, with the same check
@@ -376,12 +385,12 @@ terms after funding, K4 for NO_MATCH, performance) are in [docs/gateway-requests
 ## Tests
 
 Two kinds of checks, both run from `frontend/`. `npm run build` also type-checks the code. Counts are
-those of the run on 2026-12-13 at `1d37e2e` (identical to 2026-12-11 at `d9c2606`); raw output in
-[docs/test-evidence/2026-12-13-1d37e2e](docs/test-evidence/2026-12-13-1d37e2e/README.md).
+those of the run on 2026-12-13 at `8a724b8`; raw output in
+[docs/test-evidence/2026-12-13-8a724b8](docs/test-evidence/2026-12-13-8a724b8/README.md).
 
 ```bash
 npm run build         # type check + production build
-npm test              # 121 logic and integration tests (app rules, gateway client, recorded gateway answers), no chain or browser
+npm test              # 122 logic and integration tests (app rules, gateway client, recorded gateway answers), no chain or browser
 npm run test:e2e      # 278 end-to-end checks on their own Anvil (port 8546, see prerequisites)
 # the following need the isolated test stack (docs/live-mode-setup.md, section 7); run test:gateway first
 npm run test:gateway  # 62 checks against a REAL gateway (see below)
@@ -390,13 +399,17 @@ npm run test:flows    # 82 checks: scopes, T1–T5, treatment requests, research
 npm run test:outage   # 8 checks: a REAL IPFS outage during a query (S12), then retry
 npm run test:anchor   # 8 checks: the receipt check when the wallet's latest block lags behind
 npm run test:fields   # 12 checks: research fields a record cannot hold, export and one payment
+npm run test:research-sync  # 15 checks (CC-13): research page consistent after export and settlement, no duplicates
+npm run test:session-race   # 15 checks (IR-05): delayed sign-in answer during an account or chain change
+npm run test:leak-check     # 16 checks (CC-11): planted markers in UI, storage, network; run after test:receipts
+EVIDENCE_SHOTS=<folder> npm run test:evidence-shots  # 13 checks (CC-12): checked screenshots
 node tests/gateway/perf.mjs          # indicative timing, 100 queries (not TC-PERF-001)
 E2E_CPU_THROTTLE=4 npm run test:e2e  # same checks on a 4x slower page CPU, to find timing-dependent checks
 npm run test:chain    # 14 checks: the manual chain survives save, restart and crash, and its clock catches up (ports 8547/8548)
 ```
 
-Result of 2026-12-13 (and of 2026-12-11): **630 / 630** (121 + 278 + 62 + 59 + 82 + 8 + 8 + 12), type
-check and build clean. `test:chain` was not part of these runs (it concerns the manual chain's tooling, not the app).
+Result of 2026-12-13 at `8a724b8`: **690 / 690** (122 + 278 + 62 + 59 + 82 + 8 + 8 + 12 + 15 + 15 + 16 + 13),
+type check and build clean (before the closure work, at `1d37e2e` and `d9c2606`: 630 / 630). `test:chain` was not part of these runs (it concerns the manual chain's tooling, not the app).
 
 **Logic tests** (`tests/logic.test.mjs`) bundle the real TypeScript sources with esbuild and run them
 with Node's test runner. They cover the receipt verification rule (verified only when the chain

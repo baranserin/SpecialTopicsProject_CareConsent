@@ -214,6 +214,9 @@ export function useWallet(enabled = true): UseWallet {
         const result = await signInWithWallet(service.current, signer, chainId);
         const now = latest.current;
         if (now.address?.toLowerCase() !== result.address.toLowerCase() || now.chainId !== result.chainId) {
+          // The gateway has already issued a session for the old account (its answer can arrive after the
+          // change, IR-05). It is not used here, so end it on the gateway too and forget its token.
+          await gatewayLogout();
           throw new WalletError("The MetaMask account or network changed during sign-in. Please try again.");
         }
         setSession(result);

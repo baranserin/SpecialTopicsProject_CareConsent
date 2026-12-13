@@ -1,0 +1,21 @@
+
+> careconsent-frontend@0.1.0 test:research-sync
+> node tests/gateway/research-sync.mjs
+
+PASS - A (wallet tracker frozen before the export, like MetaMask): the researcher signs in
+PASS - A (wallet tracker frozen before the export, like MetaMask): right after the export answer the page is consistent (no Export button, release in the history, nothing paid before the chain says so)  [{"stage":"exported","badge":"Exported","exportButtons":0,"panelSettlement":"pending","panelAnchor":"match","releaseId":"0xbcaa0c4391f138ab6a43954f7000433621ea31ff2dcc9af3263aa16522bd6649","historyListed":true,"historyPaid":"no","noExportsYet":false,"waiting":1,"settled":2,"paidStat":"Chain\n\n20\n\n]
+PASS - A (wallet tracker frozen before the export, like MetaMask): once the panel says 'Paid to the patient', the row, the Waiting/Settled counters and the history say so too  [{"stage":"closed","badge":"Settled","exportButtons":0,"panelSettlement":"settled","panelAnchor":"match","releaseId":"0xbcaa0c4391f138ab6a43954f7000433621ea31ff2dcc9af3263aa16522bd6649","historyListed":true,"historyPaid":"yes","noExportsYet":false,"waiting":0,"settled":3,"paidStat":"Chain\n\n30\n\nPa]
+PASS - A (wallet tracker frozen before the export, like MetaMask): the page found the settlement without a manual 'Check payment'  [{"pressed":false}]
+PASS - A (wallet tracker frozen before the export, like MetaMask): the page header has reached the settlement block  [header 40, settled in 40]
+PASS - A (wallet tracker frozen before the export, like MetaMask): Waiting went down and Settled up by one  [{"before":[1,2],"after":[0,3]}]
+PASS - A (wallet tracker frozen before the export, like MetaMask): one release and one ResearchSettled; the patient gained 10 once; a second export is refused (403) and the settlement retry pays nothing more  [{"releases":1,"settled":1,"gain":"10","again":403,"retry":200}]
+PASS - A (wallet tracker frozen before the export, like MetaMask): after the wallet catches up and Refresh, the page is unchanged and consistent  [{"stage":"closed","badge":"Settled","exportButtons":0,"panelSettlement":"settled","panelAnchor":"match","releaseId":"0xbcaa0c4391f138ab6a43954f7000433621ea31ff2dcc9af3263aa16522bd6649","historyListed":true,"historyPaid":"yes","noExportsYet":false,"waiting":0,"settled":3,"paidStat":"Chain\n\n30\n\nPa]
+PASS - B (wallet up to date): the researcher signs in
+PASS - B (wallet up to date): right after the export answer the page is consistent (no Export button, release in the history, nothing paid before the chain says so)  [{"stage":"closed","badge":"Settled","exportButtons":0,"panelSettlement":"settled","panelAnchor":"match","releaseId":"0x0ef4db354c6e3e76a65775f0fe1f3a9c1c0ab96e0dfdc615925fc99bfee29a7e","historyListed":true,"historyPaid":"yes","noExportsYet":false,"waiting":0,"settled":4,"paidStat":"Chain\n\n40\n\nPa]
+PASS - B (wallet up to date): once the panel says 'Paid to the patient', the row, the Waiting/Settled counters and the history say so too  [{"stage":"closed","badge":"Settled","exportButtons":0,"panelSettlement":"settled","panelAnchor":"match","releaseId":"0x0ef4db354c6e3e76a65775f0fe1f3a9c1c0ab96e0dfdc615925fc99bfee29a7e","historyListed":true,"historyPaid":"yes","noExportsYet":false,"waiting":0,"settled":4,"paidStat":"Chain\n\n40\n\nPa]
+PASS - B (wallet up to date): the page found the settlement without a manual 'Check payment'  [{"pressed":false}]
+PASS - B (wallet up to date): the page header has reached the settlement block  [header 44, settled in 44]
+PASS - B (wallet up to date): Waiting went down and Settled up by one  [{"before":[1,3],"after":[0,4]}]
+PASS - B (wallet up to date): one release and one ResearchSettled; the patient gained 10 once; a second export is refused (403) and the settlement retry pays nothing more  [{"releases":1,"settled":1,"gain":"10","again":403,"retry":200}]
+
+15/15 checks passed

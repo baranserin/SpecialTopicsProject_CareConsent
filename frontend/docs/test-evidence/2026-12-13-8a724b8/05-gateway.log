@@ -1,0 +1,68 @@
+
+> careconsent-frontend@0.1.0 test:gateway
+> node tests/gateway/run.mjs
+
+PASS - A01 the patient signs in on the gateway with a wallet signature
+PASS - A04 replaying a used nonce is refused (401)  [status 401]
+PASS - A06 a challenge for another chain is refused (422)  [status 422]
+PASS - A07 a signature from a different account is refused (401)  [status 401]
+PASS - A08 verify without the challenge token is refused (422)  [status 422]
+PASS - a genuine signature from a wallet with no role gets no session (403)  [status 403]
+PASS - clinician and researcher sign in with their own roles
+PASS - a clinician cannot read a patient's record list (403, no data)  [status 403]
+PASS - a researcher cannot read a patient's record list (403, no data)  [status 403]
+PASS - no token, no records (401)
+PASS - a page on another origin cannot start a sign-in (CORS, 403)  [status 403]
+PASS - the app signs in through the gateway: challenge, then verify  [/api/auth/challenge → /api/auth/verify]
+PASS - the gateway's role opens the patient workspace  [/patient/overview]
+PASS - the session token is kept in memory only, not in browser storage  [22 chars stored]
+PASS - the account menu says the session was verified by the gateway  [Signed in as 0x3C44CdDd…FA4293BC Session ends 21:43:11 · verified by the gateway]
+PASS - Overview counts the patient's gateway records, not synthetic ones  [Records Gateway No records imported yet. Import a synthetic FHIR bundl]
+PASS - Requests reads the live gateway: an empty list, not an outage, no demo data and no 'not offered yet' wording
+PASS - Activity reads GET /api/receipts with the session token and loads it (no 'not available yet', no load failure)  [Activity Records the gateway released on a recipient's request, checked against the chain. Chain · block 3 · chain time 13 Dec, 18:12 UTC Gateway · signed in · session ends 18:43 UTC Releases Refresh ]
+PASS - My records shows the live gateway session in its header
+PASS - records are read from GET /api/records with the bearer token
+PASS - the page offers Import records
+PASS - N01 is rejected with rule R02 on field Condition.subject  [R02 · Condition.subject · clinical resource without a patient reference]
+PASS - a rejected bundle stores nothing
+PASS - another patient's bundle is refused and nothing is stored
+PASS - the P01 bundle is stored as 25 encrypted versions, all pending
+PASS - the gateway lists the new versions as pending, without clinical fields
+PASS - stopping half-way leaves the confirmed versions registered and the rest pending  [5 sent]
+PASS - My records offers to continue: 'Register pending records (N)' next to Import records  [Register pending records (20)]
+PASS - 390px: both record actions fit the screen, without horizontal overflow  [overflow 0px]
+PASS - 768px: both record actions fit the screen, without horizontal overflow  [overflow 0px]
+PASS - the continue dialog lists exactly the pending versions, without a new import  [20 listed]
+PASS - each remaining version is registered once by the wallet; the one registered elsewhere is skipped (19 transactions)  [19 sent]
+PASS - in total each of the 25 versions was registered exactly once
+PASS - after each confirmation the gateway confirms owner and digest match
+PASS - with nothing pending the continue button is gone  [Import records · gateway not registered: []]
+PASS - the gateway now reports those versions registered, with summaries from verified data
+PASS - the record list shows registered versions that can be selected for sharing  [{"items":25,"enabled":1}]
+PASS - a registered current version offers Correct  [ok/ok]
+PASS - the correction dialog says existing permissions do not include the correction
+PASS - the correction is stored as one new version linked to the corrected one
+PASS - the gateway lists the correction under the same record, pending, replacing the earlier version
+PASS - the earlier version keeps its registration and digest
+PASS - a pending version cannot be ticked for sharing and offers Register  [{"disabled":true,"btn":"Register"}]
+PASS - registering the correction is confirmed and matches the gateway's copy
+PASS - the list shows the correction as Current and the earlier version as Superseded  [{"old":"Superseded","new":"Current"}]
+PASS - phone 390px: My records with gateway versions has no horizontal overflow  [overflow 0px]
+PASS - phone 390px: the import dialog fits the screen
+PASS - tablet 768px: My records with gateway versions has no horizontal overflow  [overflow 0px]
+PASS - tablet 768px: the import dialog fits the screen
+PASS - the chain links the correction to its predecessor (gateway registration check)
+PASS - when the gateway cannot answer, the page says unavailable, not empty
+PASS - the page's gateway token works while signed in
+PASS - changing the MetaMask account logs out on the gateway
+PASS - the old token no longer works on the gateway (401)  [status 401]
+PASS - the clinician signs in through the gateway with the clinician role  [/clinician/access]
+PASS - clinician 'Patient access' does not call the connected gateway "not connected"
+PASS - clinician 'Clinical queries' does not call the connected gateway "not connected"
+PASS - clinician 'Request access' does not call the connected gateway "not connected"
+PASS - Clinical queries is connected to the gateway: Run is enabled, the header shows the live gateway, and nothing is queried before Run  [The answer lists each matching record with its source version and the receipt recorded on the chain.]
+PASS - the researcher signs in through the gateway with the researcher role  [/researcher/requests]
+PASS - researcher 'Research requests' does not call the connected gateway "not connected"
+PASS - researcher 'New request' does not call the connected gateway "not connected"
+
+62/62 checks passed

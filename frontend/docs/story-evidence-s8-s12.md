@@ -9,7 +9,8 @@ Kinds of evidence, kept apart:
 
 - **Automated** — run on 2026-12-13 at `1d37e2e` (current `main` `509d3ee` with this branch merged)
   against a real gateway built from `main`, a fresh Anvil and a private IPFS pair; raw logs in
-  [test-evidence/2026-12-13-1d37e2e](test-evidence/2026-12-13-1d37e2e/README.md) (630 / 630). The same
+  [test-evidence/2026-12-13-1d37e2e](test-evidence/2026-12-13-1d37e2e/README.md) (630 / 630). Repeated after the
+  acceptance-closure fixes at `8a724b8`: [test-evidence/2026-12-13-8a724b8](test-evidence/2026-12-13-8a724b8/README.md) (690 / 690, same names for these suites). The same
   suites with the same check names passed on 2026-12-11 at `d9c2606`
   ([test-evidence/2026-12-11-d9c2606](test-evidence/2026-12-11-d9c2606/README.md)); log file names
   below refer to either run.

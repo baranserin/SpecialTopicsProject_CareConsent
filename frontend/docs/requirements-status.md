@@ -10,21 +10,21 @@ and PR #29 (scopes, clinical queries, access requests, research flow), on top of
 PR #19 (backend unchanged since `d29d2c7`). Two later frontend commits, `45b171d` (Activity keeps only its
 newest load) and `d9c2606` (the receipt test follows each answer), are described in
 [Receipt test instability](#receipt-test-instability-fixed-2026-12-11). Latest automated run with raw
-output, on the current `main` `509d3ee` merged into this branch:
-[test-evidence/2026-12-13-1d37e2e](test-evidence/2026-12-13-1d37e2e/README.md) (630 / 630, the same check names as the
-first full run [test-evidence/2026-12-11-d9c2606](test-evidence/2026-12-11-d9c2606/README.md)).
+output, after the acceptance-closure fixes (CC-13, IR-05) and new checks (CC-11, CC-12) on `main` `0e50e5d`:
+[test-evidence/2026-12-13-8a724b8](test-evidence/2026-12-13-8a724b8/README.md) (690 / 690; the earlier 630 checks keep their names, see
+[test-evidence/2026-12-13-1d37e2e](test-evidence/2026-12-13-1d37e2e/README.md) and
+[test-evidence/2026-12-11-d9c2606](test-evidence/2026-12-11-d9c2606/README.md)). Closure-plan status: [acceptance-closure-frontend.md](acceptance-closure-frontend.md).
 
 **Legend.** ✅ frontend part done and tested against the real gateway and chain · 🟡 frontend part done,
 something listed in the row is still open · ⛔ blocked by another module · — not a frontend requirement
 (shown for completeness).
 
-Evidence (automated; real results of the run on **2026-12-13** at commit `1d37e2e`, raw logs in
-[test-evidence/2026-12-13-1d37e2e](test-evidence/2026-12-13-1d37e2e/README.md); the 2026-12-11 run at `d9c2606` gave the same
-counts):
+Evidence (automated; real results of the run on **2026-12-13** at commit `8a724b8`, raw logs in
+[test-evidence/2026-12-13-8a724b8](test-evidence/2026-12-13-8a724b8/README.md); the earlier suites gave the same counts at `1d37e2e` and `d9c2606`, except L, which has one new test):
 
 | Key | Command | Checks | Runs against |
 |---|---|---|---|
-| **L** | `npm test` (logic + integration) | 121 / 121 | real sources, no chain or browser; gateway answers recorded in `tests/integration.test.mjs` |
+| **L** | `npm test` (logic + integration) | 122 / 122 | real sources, no chain or browser; gateway answers recorded in `tests/integration.test.mjs` |
 | — | `npx tsc --noEmit`, `npm run build` | 0 errors, built | type check and production build |
 | **E** | `npm run test:e2e` | 278 / 278 | synthetic setup, own Anvil (8546), synthetic-mode app, headless browser |
 | **G** | `npm run test:gateway` | 62 / 62 | real gateway from `main` + IPFS + fresh Anvil, live-mode browser (needs a fresh stack: it expects P01 without treatment requests) |
@@ -33,9 +33,13 @@ counts):
 | **O** | `npm run test:outage` | 8 / 8 | same stack; a **real** outage: the test gateway's two IPFS nodes are shut down while T1 runs in the UI, then started again (refuses 8080/8545/5001/5002) |
 | **A** | `npm run test:anchor` | 8 / 8 | same stack; the receipt check after a query with a wallet whose "latest" block lags behind (like MetaMask), plus fabricated answers (changed commitment, unknown release, block not reached) and "Check again" |
 | **FD** | `npm run test:fields` | 12 / 12 | same stack; Medication (code) over two observations: the patient's warning, no Export before a real Research grant, one grant on approval, the export shows "—" (only `version` and `resourceType` from the gateway), receipt matches, fee settled once, second export 403 |
+| **RS** | `npm run test:research-sync` | 15 / 15 | same stack; CC-13: panel, row, counters, history and header agree after export and settlement, with a frozen and an up-to-date wallet; no duplicate export or payment (7 / 15 before the fix) |
+| **SR** | `npm run test:session-race` | 15 / 15 | same stack; CC-07 / IR-05: delayed verify answer during an account or chain change; abandoned session logged out and refused (11 / 15 before the fix) |
+| **LK** | `npm run test:leak-check` | 16 / 16 | same stack; CC-11: planted synthetic markers in UI, storage and network for unauthorized roles and error answers, with a positive control |
+| **ES** | `npm run test:evidence-shots` | 13 / 13 | same stack; CC-12: checked screenshots of terms, refusal, export and settlement |
 | **P** | `node tests/gateway/perf.mjs` | indicative only | same stack; 100 sequential T1–T5 queries through the API, nearest-rank p95 (NFR-08, see the row) |
 
-Total of the counted suites (L, E, G, R, F, O, A, FD): **630 / 630**. Accessibility and layout are part of
+Total of the counted suites (L, E, G, R, F, O, A, FD, RS, SR, LK, ES): **690 / 690**. Accessibility and layout are part of
 them: 27 axe-core WCAG 2.1 A/AA checks with 0 violations, 79 layout checks (390–1440 px, 200 % zoom)
 and 7 keyboard checks. These are automated frontend checks, not the project's 29 acceptance test
 cases (`docs/test-cases.md`).

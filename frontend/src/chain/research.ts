@@ -27,16 +27,17 @@ export interface ResearchRequestRow {
   settledAt: UnixSeconds;
 }
 
-async function readRequests(filter: "patient" | "researcher", who: Address): Promise<ResearchRequestRow[]> {
+async function readRequests(filter: "patient" | "researcher", who: Address, at?: number): Promise<ResearchRequestRow[]> {
   const settlement = getContract("ResearchSettlement", getBrowserProvider());
   const f = filter === "patient"
     ? settlement.filters.ResearchRequestFunded(null, null, who)
     : settlement.filters.ResearchRequestFunded(null, who, null);
-  const events = await settlement.queryFilter(f);
+  const events = await settlement.queryFilter(f, 0, at ?? "latest");
   const ids = events.map((e) => (e as EventLog).args[0] as Bytes32);
+  const tag = { blockTag: at ?? "latest" };
   const rows = await Promise.all(
     ids.map(async (requestId) => {
-      const [r, status] = await Promise.all([settlement.getRequest(requestId), settlement.getRequestStatus(requestId)]);
+      const [r, status] = await Promise.all([settlement.getRequest(requestId, tag), settlement.getRequestStatus(requestId, tag)]);
       return {
         requestId,
         researcher: r.researcher as Address,
@@ -54,6 +55,20 @@ async function readRequests(filter: "patient" | "researcher", who: Address): Pro
   return rows.sort((a, b) => b.fundedAt - a.fundedAt);
 }
 
+/**
+ * The block holding the ResearchSettled event of `releaseId`, or null when the chain holds none yet. Searched
+ * from `fromBlock` up to the node's newest block, found by asking for blocks by number, so a wallet whose
+ * "latest" lags behind does not hide it. Read-only: nothing is sent and nothing can be paid by calling it.
+ */
+export async function findSettlementBlock(releaseId: Bytes32, fromBlock: number): Promise<number | null> {
+  const provider = getBrowserProvider();
+  let top = Math.max(fromBlock, await provider.getBlockNumber());
+  while (await provider.getBlock(top + 1)) top += 1;
+  const settlement = getContract("ResearchSettlement", provider);
+  const logs = await settlement.queryFilter(settlement.filters.ResearchSettled(releaseId), fromBlock, top);
+  return logs.length > 0 ? logs[0].blockNumber : null;
+}
+
 /** Funded requests naming `patient` (the patient's inbox). */
 export function listResearchRequests(patient: Address): Promise<ResearchRequestRow[]> {
   return readRequests("patient", patient);
@@ -62,12 +77,13 @@ export function listResearchRequests(patient: Address): Promise<ResearchRequestR
 /** Requests `researcher` funded, with the chain time and the researcher's test-credit balance. */
 export async function loadResearcherLedger(
   researcher: Address,
+  at?: number,
 ): Promise<{ rows: ResearchRequestRow[]; balance: bigint; chainTime: UnixSeconds }> {
   const settlement = getContract("ResearchSettlement", getBrowserProvider());
   const [rows, balance, chainTime] = await Promise.all([
-    readRequests("researcher", researcher),
-    settlement.creditBalances(researcher) as Promise<bigint>,
-    readChainTime(),
+    readRequests("researcher", researcher, at),
+    settlement.creditBalances(researcher, { blockTag: at ?? "latest" }) as Promise<bigint>,
+    readChainTime(at),
   ]);
   return { rows, balance: BigInt(balance), chainTime };
 }

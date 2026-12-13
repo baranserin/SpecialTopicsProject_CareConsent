@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { USE_MOCK } from "../../api/records";
 import { loadAccessRequests, type AccessRequestItem } from "../../api/requests";
@@ -7,13 +7,13 @@ import {
   type ExportFailure, type ExportResult, type ResearchStage,
 } from "../../api/research";
 import { listGrantsReceived, type GrantRow } from "../../chain/grants";
-import { checkAnchor, listReleasesTo, type OnChainRelease } from "../../chain/releases";
+import { checkAnchor, listReleasesTo, readHeadAtLeast, type OnChainRelease } from "../../chain/releases";
 import { ResearchExportFailure, ResearchExportView, type AnchorCheck } from "../../components/ResearchExport";
 import { useWorkspace } from "../../app/workspace";
 import { timeLeft } from "../../chain/grantView";
-import { loadResearcherLedger, refundExpired, type ResearchRequestRow } from "../../chain/research";
+import { findSettlementBlock, loadResearcherLedger, refundExpired, type ResearchRequestRow } from "../../chain/research";
 import { canRefund, summarizeLedger } from "../../chain/researchView";
-import { TX_CONFIRMED_EVENT, type TxState } from "../../chain/transactions";
+import { CHAIN_MOVED_EVENT, TX_CONFIRMED_EVENT, type TxState } from "../../chain/transactions";
 import { SourceChip, StatCard } from "../../components/DataCards";
 import { formatEpoch, shortHex } from "../../components/format";
 import { CreditBar } from "../../components/Charts";
@@ -72,6 +72,9 @@ const STAGE_BADGE: Record<Exclude<ResearchStage, "closed">, { label: string; cla
 };
 
 const credits = (n: bigint) => `${n.toString()} test credit${n === 1n ? "" : "s"}`;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** How long the page follows the chain for a settlement the gateway sends after the export response. */
+const FOLLOW_SETTLEMENT_MS = 30_000;
 
 /** R1: the researcher's funded requests and test-credit ledger, read from ResearchSettlement. */
 export function ResearcherRequestsPage() {
@@ -85,29 +88,74 @@ export function ResearcherRequestsPage() {
   const [termsBusy, setTermsBusy] = useState<Bytes32 | null>(null);
   const [termsError, setTermsError] = useState<string | null>(null);
   const [payCheck, setPayCheck] = useState<{ releaseId: Bytes32; text: string } | null>(null);
+  /**
+   * The newest block the gateway has named to this page (an export's anchor, a settlement). Every read is
+   * made at least at this block: the wallet's "latest" can still be older (MetaMask polls and caches per block),
+   * which showed "Paid" in the export panel next to a list, counters and history from before the export (CC-13).
+   */
+  const floor = useRef(0);
+  /** Only the newest load may update the page: an older, slower one never replaces a newer result. */
+  const loadSeq = useRef(0);
+  /** Bumped to stop following a settlement (another account, leaving the page). */
+  const follow = useRef(0);
 
   const refresh = useCallback(async (me: Address) => {
+    const run = ++loadSeq.current;
     setLoad((l) => (l.kind === "ready" ? l : { kind: "loading" }));
     try {
+      const at = await readHeadAtLeast(floor.current);
       const [data, gw, grants, releases] = await Promise.all([
-        loadResearcherLedger(me),
+        loadResearcherLedger(me, at),
         // The gateway is read separately: when it is down the chain ledger still shows, without the terms.
         USE_MOCK ? Promise.resolve(null) : loadAccessRequests().catch(() => null),
-        listGrantsReceived(me).then((g) => g.rows.filter((r) => r.grant.purpose === Purpose.Research)),
-        listReleasesTo(me).then((r) => r.filter((x) => x.purpose === Purpose.Research)),
+        listGrantsReceived(me, at).then((g) => g.rows.filter((r) => r.grant.purpose === Purpose.Research)),
+        listReleasesTo(me, at).then((r) => r.filter((x) => x.purpose === Purpose.Research)),
       ]);
+      if (run !== loadSeq.current) return;
       setLoad({ kind: "ready", ...data, gw: gw ? gw.filter((r) => r.kind === "research") : null, grants, releases });
     } catch {
-      setLoad({ kind: "unavailable" });
+      if (run === loadSeq.current) setLoad({ kind: "unavailable" });
     }
   }, []);
 
+  /** Raises the read floor to `block`, re-reads the page and tells the header the chain moved there. */
+  const advanceTo = useCallback(async (me: Address, block: number) => {
+    floor.current = Math.max(floor.current, block);
+    await refresh(me);
+    window.dispatchEvent(new CustomEvent(CHAIN_MOVED_EVENT, { detail: { blockNumber: floor.current } }));
+  }, [refresh]);
+
+  /**
+   * The gateway settles a research release after the export response (decision K4), in a transaction of its
+   * own, so no wallet confirmation tells the page. Follow the chain, read-only, until the ResearchSettled event
+   * of this release appears, then re-read everything at that block. Nothing here can pay: "Check payment"
+   * stays the only call to the gateway's safe settlement retry.
+   */
+  const followSettlement = useCallback(async (me: Address, releaseId: Bytes32, fromBlock: number) => {
+    const token = ++follow.current;
+    const deadline = Date.now() + FOLLOW_SETTLEMENT_MS;
+    while (token === follow.current && Date.now() < deadline) {
+      const block = await findSettlementBlock(releaseId, fromBlock).catch(() => null);
+      if (token !== follow.current) return;
+      if (block !== null) {
+        await advanceTo(me, block);
+        return;
+      }
+      await sleep(1000);
+    }
+  }, [advanceTo]);
+
   useEffect(() => {
     if (!live || !account) return;
+    floor.current = 0;
     void refresh(account);
     const onTx = () => void refresh(account);
     window.addEventListener(TX_CONFIRMED_EVENT, onTx);
-    return () => window.removeEventListener(TX_CONFIRMED_EVENT, onTx);
+    return () => {
+      window.removeEventListener(TX_CONFIRMED_EVENT, onTx);
+      loadSeq.current += 1; // a load still running for an earlier account is ignored
+      follow.current += 1;
+    };
   }, [live, account, refresh]);
 
   const view = useMemo(() => {
@@ -154,12 +202,13 @@ export function ResearcherRequestsPage() {
   }
 
   /** Safe settlement retry (TC-ERR-002): the gateway reads the chain first and never pays twice. */
-  async function checkPayment(releaseId: Bytes32) {
+  async function checkPayment(releaseId: Bytes32, anchorBlock: number) {
     setPayCheck({ releaseId, text: "Checking…" });
     try {
       const r = await checkSettlement(releaseId);
       setPayCheck({ releaseId, text: r.settlement === "settled" ? "Paid to the patient, once." : `Settlement: ${r.settlement}. Nothing was paid twice.` });
-      if (account) await refresh(account);
+      if (account && r.settlement === "settled") await followSettlement(account, releaseId, anchorBlock);
+      else if (account) await refresh(account);
     } catch {
       setPayCheck({ releaseId, text: "The gateway refused or could not check the payment (for example, the delivery was not confirmed). Nothing was paid." });
     }
@@ -179,7 +228,11 @@ export function ResearcherRequestsPage() {
     // Read at the block the gateway names: the wallet's own "latest" may still be one block behind.
     const anchor: AnchorCheck = await checkAnchor({ releaseId: result.releaseId, receiptCommitment: result.receipt.receiptCommitment, anchorBlock: result.receipt.anchorBlock });
     setExp((x) => (x.phase === "done" && x.result.releaseId === result.releaseId ? { phase: "done", result, anchor } : x));
-    if (account) void refresh(account);
+    if (!account) return;
+    // The list, counters and history are read at least at the anchor block, then the settlement is followed.
+    if (anchor === "match") await advanceTo(account, result.receipt.anchorBlock);
+    else await refresh(account);
+    void followSettlement(account, result.releaseId, result.receipt.anchorBlock);
   }
 
   async function confirmRefund() {
@@ -314,7 +367,11 @@ export function ResearcherRequestsPage() {
               <tbody>
                 {view!.shown.map((r) => {
                   const st = STATUS[r.status] ?? { label: "Unknown", className: "badge-neutral" };
-                  const f = factsFor(r);
+                  const facts = factsFor(r);
+                  // The gateway has answered this page's export of this request: it happens once, so never offer
+                  // Export again, even before the chain data on the page includes the anchored release.
+                  const exportedHere = exp.phase === "done" && exp.result.requestId.toLowerCase() === r.requestId.toLowerCase();
+                  const f = exportedHere && facts.stage === "ready-to-export" ? { ...facts, stage: "exported" as ResearchStage } : facts;
                   const stageText = f.stage !== "closed" && !USE_MOCK && load.gw !== null ? STAGE_TEXT[f.stage] : null;
                   const badge = stageText && f.stage !== "closed" ? STAGE_BADGE[f.stage] : st;
                   return (
@@ -386,7 +443,15 @@ export function ResearcherRequestsPage() {
 
       {exp.phase === "running" && <Loading label="The gateway is preparing the export…" />}
       {exp.phase === "failed" && <ResearchExportFailure kind={exp.kind} onRetry={() => void exportNow(exp.requestId, exp.grantId)} />}
-      {exp.phase === "done" && <ResearchExportView key={exp.result.releaseId} result={exp.result} anchor={exp.anchor} />}
+      {exp.phase === "done" && (
+        <ResearchExportView
+          key={exp.result.releaseId}
+          result={exp.result}
+          anchor={exp.anchor}
+          paidOnChain={load.kind === "ready" && load.rows.some((r) => r.settledReleaseId.toLowerCase() === exp.result.releaseId.toLowerCase())}
+          onGatewaySettled={() => { if (account) void followSettlement(account, exp.result.releaseId, exp.result.receipt.anchorBlock); }}
+        />
+      )}
 
       <section className="panel" aria-labelledby="exp-heading">
         <header className="panel-head">
@@ -427,7 +492,7 @@ export function ResearcherRequestsPage() {
                   </dl>
                   {!settled && !USE_MOCK && (
                     <div className="item-actions">
-                      <button type="button" className="btn btn-outline btn-sm" onClick={() => void checkPayment(x.releaseId)} disabled={payCheck?.text === "Checking…"}>
+                      <button type="button" className="btn btn-outline btn-sm" onClick={() => void checkPayment(x.releaseId, x.blockNumber)} disabled={payCheck?.text === "Checking…"}>
                         Check payment
                       </button>
                     </div>

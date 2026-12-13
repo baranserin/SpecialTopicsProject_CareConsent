@@ -28,12 +28,16 @@
  *   window.__wallet.permit(list)       -> the site's permitted accounts change in the extension
  *   window.__wallet.lagBlocks = n      -> like MetaMask's block tracker, which polls: "latest" (eth_blockNumber,
  *                                         and calls or block reads at "latest") is n blocks behind the node;
- *                                         a call at an explicit block number is answered by the node as is
+ *                                         a call at an explicit block number is answered by the node as is;
+ *                                         eth_getLogs "up to latest" stops at that block too (MetaMask 13.59
+ *                                         serves eth_call, eth_getLogs and eth_blockNumber from a per-block cache)
+ *   window.__wallet.freezeAt = n       -> the tracker has not polled since block n: "latest" stays n until the
+ *                                         test sets freezeAt = null (the tracker catches up)
  */(() => {
   const RPC = window.__SHIM_RPC || "http://127.0.0.1:8546";
   // Account #2 (patient) by default; a test switches account with sessionStorage "shim-account".
   let ACCT = sessionStorage.getItem("shim-account") || "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
-  const L = {}; const w = (window.__wallet = { lagBlocks: 0, reject: false, failSend: false, nonceOffset: 0, staleNonce: 0, sent: [], rejectAfter: null, nextAccount: null, log: [] });
+  const L = {}; const w = (window.__wallet = { lagBlocks: 0, freezeAt: null, reject: false, failSend: false, nonceOffset: 0, staleNonce: 0, sent: [], rejectAfter: null, nextAccount: null, log: [] });
   const rpc = (method, params) => fetch(RPC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method, params }) })
     .then(r => r.json()).then(j => { if (j.error) { const e = new Error(j.error.message); e.code = j.error.code; e.data = j.error.data; throw e; } return j.result; });
   const rejectErr = () => { const e = new Error("User rejected the request."); e.code = 4001; return e; };
@@ -80,12 +84,18 @@
           }
           return rpc(method, [{ ...params[0], from: fromOf(params[0]?.from) }]);
         default: {
-          if (w.lagBlocks > 0) {
-            const head = Math.max(0, parseInt(await rpc("eth_blockNumber", []), 16) - w.lagBlocks);
+          if (w.lagBlocks > 0 || w.freezeAt != null) {
+            const node = parseInt(await rpc("eth_blockNumber", []), 16);
+            const head = w.freezeAt != null ? Math.min(w.freezeAt, node) : Math.max(0, node - w.lagBlocks);
             const tag = "0x" + head.toString(16);
             if (method === "eth_blockNumber") return tag;
             if ((method === "eth_call" || method === "eth_getBlockByNumber") && (params[1] === "latest" || params[0] === "latest")) {
               return rpc(method, method === "eth_call" ? [params[0], tag] : [tag, ...params.slice(1)]);
+            }
+            // MetaMask 13.59 also serves eth_getLogs from its per-block cache: logs "up to latest" are the
+            // logs up to the block its tracker has seen. A filter by blockHash or explicit numbers is the node's.
+            if (method === "eth_getLogs" && params[0] && !params[0].blockHash && (params[0].toBlock == null || params[0].toBlock === "latest")) {
+              return rpc(method, [{ ...params[0], toBlock: tag }]);
             }
           }
           return rpc(method, params);
