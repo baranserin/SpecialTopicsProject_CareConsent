@@ -1,0 +1,24 @@
+
+> careconsent-frontend@0.1.0 test:leak-check
+> node tests/gateway/leak-check.mjs
+
+markers: CCLEAKAMXM62EKE72517 (request to PATIENT), CCLEAKBMXM62EKE72517 (request to PATIENT2); synthetic, this run only
+PASS - control, target patient: the marker is shown on one of their pages  [[{"href":"/patient/overview","marker":false},{"href":"/patient/records","marker":false},{"href":"/patient/requests","marker":true},{"href":"/patient/shared","marker":false},{"href":"/patient/activity","marker":false}]]
+PASS - another patient: UI - no page shows the other patient's marker
+PASS - another patient: storage - localStorage, sessionStorage and cookies hold no marker of the other patient
+PASS - another patient: network - no response the page received carries the other patient's marker (gateway scope)
+PASS - control, target patient: the marker reached the browser through the gateway  [200 /api/access-requests, 200 /api/access-requests, 200 /api/access-requests, 200 /api/access-requests, 200 /api/access-requests, 200 /api/access-requests]
+PASS - after sign-out, target patient: browser storage holds neither the marker nor a gateway token  [{"l":{},"s":{"shim-account":"0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC","shim-connected":"1"},"c":""}]
+PASS - control, requesting researcher: the marker reached the browser through the gateway  [200 /api/access-requests, 200 /api/access-requests]
+PASS - after sign-out, requesting researcher: browser storage holds neither the marker nor a gateway token  [{"l":{},"s":{"shim-account":"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65","shim-connected":"1"},"c":""}]
+PASS - clinician: signed in and opened every page of the role  [/clinician/access /clinician/queries /clinician/request]
+PASS - clinician: UI - no page shows either marker
+PASS - clinician: storage - localStorage, sessionStorage and cookies hold no marker
+PASS - clinician: network - no response the page received carries either marker (gateway scope)
+PASS - error states: the stubbed error answers reached the page  [14 answers]
+PASS - error states: no page shows the server's error text (500, 403, 400)
+PASS - error states: browser storage holds none of the error text
+PASS - error states: a refused sign-in shows the app's own wording, not the server's  [Welcome to CareConsent Secure access to your healthcare workspace. Patient-signed consent Every permission is signed in the patient's wallet. Encrypted off th]
+INFO - gateway scope: FHIR free text (display, code.text, note) in an imported bundle: import 200, kept in the import answer: false, returned by /api/records: false
+
+16/16 checks passed

@@ -1,0 +1,21 @@
+
+> careconsent-frontend@0.1.0 test:session-race
+> node tests/gateway/session-race.mjs
+
+PASS - account change: the sign-in page is ready for the patient account
+PASS - account change: the gateway issued a session for the patient while its answer is held
+PASS - account change: no session is shown and the page says the account or network changed during sign-in  [/login: Welcome to CareConsent Secure access to your healthcare workspace. Patient-signed consent Every permission is signed in the patient's wallet. Encrypted off th]
+FAIL - account change: the page logs out the abandoned gateway session  [[]]
+FAIL - account change: the abandoned token is refused by the gateway afterwards (401)  [200]
+PASS - account change: a new sign-in as the clinician works  [/clinician/access]
+PASS - account change: no request after the change carries the patient's old token  [[["/api/auth/challenge",null],["/api/auth/verify",null],["/api/access-requests","Bearer DAIyqKVCI"],["/api/access-requests","Bearer DAIyqKVCI"]]]
+PASS - account change: authenticated requests of the clinician's session carry the clinician's token
+PASS - network change: the sign-in page is ready for the patient account
+PASS - network change: the gateway issued a session for the patient while its answer is held
+PASS - network change: no session is shown and the page says the account or network changed during sign-in  [/login: Welcome to CareConsent Secure access to your healthcare workspace. Patient-signed consent Every permission is signed in the patient's wallet. Encrypted off th]
+FAIL - network change: the page logs out the abandoned gateway session  [[]]
+FAIL - network change: the abandoned token is refused by the gateway afterwards (401)  [200]
+PASS - control: the sign-in page is ready
+PASS - control: a delayed answer without a change signs in, and that session works
+
+11/15 checks passed

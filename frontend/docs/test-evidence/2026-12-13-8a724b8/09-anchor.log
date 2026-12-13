@@ -1,0 +1,14 @@
+
+> careconsent-frontend@0.1.0 test:anchor
+> node tests/gateway/anchor.mjs
+
+PASS - the clinician signs in to the live app
+PASS - wallet one block behind the anchor: the receipt is found and matches the chain (no false 'not found')  [wallet head 128, anchor block 129, match]
+PASS - a changed receipt commitment is shown as differing from the chain, never Verified  [mismatch]
+PASS - an unknown release id is 'not found on the chain', never Verified  [missing]
+PASS - a release in a block the chain has not reached is 'not confirmed yet' with Check again, never Verified  [behind: Receipt not confirmed on the chain yet]
+PASS - Check again sends no new query and records no new release  [posts +0]
+PASS - after Check again the fabricated far-future release is still not Verified
+PASS - the patient's grant and releases are untouched by the checks (only the two real queries were anchored)
+
+8/8 checks passed

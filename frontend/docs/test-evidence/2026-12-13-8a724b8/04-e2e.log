@@ -1,0 +1,293 @@
+
+> careconsent-frontend@0.1.0 test:e2e
+> node tests/e2e/run.mjs
+
+  started a separate test chain on http://127.0.0.1:8546 and deployed the contracts
+PASS - axe WCAG 2.1 A/AA: the sign-in page has no violations
+PASS - signs in as the patient on Anvil (sidebar visible)
+PASS - a slow first wallet read does not undo a connect made meanwhile (still connected, one connect, then sign-in)  [connected after the late answer: true, 1 connect request(s)]
+PASS - network status is a compact chip in the topbar (<= 40px)  [height 34]
+PASS - network chip shows the chain and block number  [Anvil (local) · block 3]
+PASS - after sign-in the patient lands on the Overview
+PASS - Overview has four summary cards, each labelled as chain data
+PASS - the page header shows the chain head the network chip shows, and the gateway as not connected  [header 3, chip 3]
+PASS - Overview keeps permissions and people as separate numbers (people never exceed permissions)  [permissions 0, people 0]
+PASS - Overview has a compact welcome strip
+PASS - Overview separates synthetic records from versions registered on the chain
+  baseline grants active/expired/revoked: {"active":0,"expired":0,"revoked":0}
+PASS - Overview active count equals the Shared with others page  [overview 0, grants page 0]
+PASS - selection bar says 2 record versions selected
+PASS - guide is on step 2 after selecting  [Choose who and how long]
+PASS - share button reads 'Share selected records'
+PASS - exactly one document keydown listener while the dialog is open (no duplicate Escape handler)  [listeners 1]
+PASS - guide stays on step 2 while choosing recipient and duration  [Choose who and how long]
+PASS - guide moves to step 3 on the review step  [Confirm with your wallet]
+PASS - review shows recipient, purpose, versions and expiry
+PASS - technical details are collapsed
+PASS - rejected signature says it was declined and nothing changed
+PASS - rejection keeps the dialog and the selection
+PASS - button offers 'Try again'
+PASS - generic send failure says the transaction could not be sent
+PASS - a nonce gap ends the wait with a clear message instead of waiting forever  [MetaMask numbered this transaction 7, but the chain expects number 0, so it cannot be confirmed.]
+PASS - after a nonce gap the dialog is not stuck: it offers 'Try again' and shows no success
+PASS - the gapped transaction really was queued on the node (not mined)
+PASS - grant is confirmed on chain ('Permission created')
+PASS - the app sends the nonce the chain expects, so a stale wallet nonce cannot open a gap  [sent 0x0, chain expected 0]
+PASS - nothing was left queued on the node
+PASS - after the chain sat idle the grant still lasts exactly 30 days from its own block (expiry counted from the next block, not the last one)  [granted 1797195665, expires 1799787665, 720 h]
+PASS - block number in the network bar refreshed after the transaction  [block 3 -> 4]
+PASS - guide shows all three steps done after success
+PASS - selection is still shown until Done
+PASS - selection is cleared after Done
+PASS - guide is back on step 1  [Pick what to share]
+PASS - Active group gained the new grant  [active 0 -> 1]
+PASS - Shared with others shows the known recipient by name
+PASS - Overview shows the new grant without a reload  [overview 0 -> 1]
+PASS - People with access equals the distinct recipients of active permissions  [overview 1, permissions page 1]
+PASS - active grant lists purpose, items and expiry
+PASS - privacy: the shared item list is not written to browser storage (no titles, no grant memory)  [title "Type 2 diabetes mellitus", storage []]
+PASS - Overview counts the real gateway release  [releases 0 -> 1]
+PASS - Overview recent activity shows it as not verified, never verified
+PASS - activity shows the real on-chain release without a Demo badge  [Released to ]
+PASS - a real release without receipt details is 'Not verified', never 'Verified'
+PASS - activity wording does not claim the recipient read the data
+PASS - revoke dialog states the future-only effect and that copies are not recalled
+PASS - contract revert is decoded ('already been revoked', Nothing was changed)
+PASS - revoked grant moved from Active to Revoked  [active 0, revoked 1]
+PASS - revoked grant shows 'Revoked on'
+PASS - a slow confirmation says it is taking longer and shows nothing as changed
+PASS - a valid slow transaction is not reported as a nonce gap
+PASS - the slow transaction is confirmed once the node mines it
+PASS - a rejected revoke says nothing was changed
+PASS - Expired group gained grants after the end date passed  [expired 0 -> 2]
+PASS - an expired grant has no stop-sharing button
+PASS - an unknown wallet is labelled as unknown, never given a name
+PASS - privacy: record titles left in localStorage by an earlier version are removed on start
+PASS - after a reload the wallet is restored but sign-in is required again  [{"badge":true,"shell":false,"signin":true}]
+PASS - with the patient's wallet the Patient card is preselected and the button reads 'Continue as Patient'  [{"sel":"patient","checked":"patient","cta":"Continue as Patient","disabled":false,"mismatch":""}]
+PASS - the role cards are a labelled group of three real radio buttons, and the wallet's card is marked
+PASS - wallet, account and network fit in one compact status strip
+PASS - the arrow key selects Clinician  [{"sel":"clinician","checked":"clinician","cta":"Switch to a clinician account","disabled":false,"mismatch":"This account opens the Patient workspace. Choose your clinician account in MetaMask to continue as Clinician; keep your other CareConsent accounts ticked to switch back without MetaMask."}]
+PASS - a patient wallet with Clinician selected offers an active 'Switch to a clinician account' and explains why  [Switch to a clinician account | This account opens the Patient workspace. Choose your clinician account in MetaMask to continue as Clinician; keep your ]
+PASS - axe WCAG 2.1 A/AA: the sign-in page with a wallet-role mismatch has no violations
+PASS - switching opens MetaMask's account picker, asks for no signature and opens nothing
+PASS - after picking the clinician account the chosen role is kept and the button reads 'Continue as Clinician'  [{"sel":"clinician","checked":"clinician","cta":"Continue as Clinician","disabled":false,"mismatch":""}]
+PASS - selecting Researcher with the clinician's wallet offers 'Switch to a researcher account'  [{"sel":"researcher","cta":"Switch to a researcher account"}]
+PASS - 'Continue as Clinician instead' selects the wallet's role and clears the mismatch  [{"sel":"clinician","checked":"clinician","cta":"Continue as Clinician","disabled":false,"mismatch":""}]
+PASS - switching back to the patient account keeps Patient selected and enables 'Continue as Patient'  [{"sel":"patient","checked":"patient","cta":"Continue as Patient","disabled":false,"mismatch":""}]
+PASS - axe WCAG 2.1 A/AA: the sign-in page with a connected wallet has no violations
+PASS - after signing in again the selection is empty and the page is the Overview
+PASS - privacy: after the session ended, the shared item list is gone; the page says it is kept only for the session
+PASS - privacy: nothing about grants or records is left in browser storage after sign-out and sign-in  [[]]
+PASS - signing out returns to the sign-in page
+PASS - the sign-in page offers the demo as an option, not by default
+PASS - the demo button is visible without scrolling, right under the primary action
+PASS - the demo shows its ribbon and synthetic records
+PASS - axe WCAG 2.1 A/AA: the demo records page has no violations
+PASS - the demo Overview has a welcome note and only demo-labelled cards
+PASS - the demo notice is a labelled landmark
+PASS - the demo makes no wallet request and no chain call  [wallet calls 0, chain calls 0]
+PASS - in the demo the sharing dialog cannot send (explains why)
+PASS - the demo cannot read permissions (they come from the chain)
+PASS - the demo still made no wallet request after using it
+PASS - the demo role grants no access to the live workspace
+PASS - typing in the search box filters the list  [1 of 6 records shown]
+PASS - a clear-search control is visible while a query exists
+PASS - Escape clears the search
+PASS - Enter on the focused button opens the dialog
+PASS - axe WCAG 2.1 A/AA: the open sharing dialog has no violations
+PASS - Tab stays inside the dialog (focus trap)  [in:Close > in:Dr. ClinicianTre > in:Another walletPa > in:Cancel > in:Continue]
+PASS - one Escape closes the dialog and returns focus to the opener
+PASS - no keydown listener is left on the document after closing  [listeners 0]
+PASS - mobile: the navigation drawer is closed by default
+PASS - mobile: the menu button opens the drawer
+PASS - mobile: Tab stays inside the open drawer
+PASS - mobile: Escape closes the drawer and returns focus to the menu button
+PASS - mobile: choosing a page closes the drawer and shows that page
+PASS - mobile: the account button keeps its name (role and address) although its text is hidden visually
+PASS - mobile: the topbar has no breadcrumb that could be clipped
+PASS - mobile: the Overview activity table stacks into labelled rows
+PASS - mobile 390px: no horizontal overflow on 'Overview'  [overflow 0px]
+PASS - mobile 390px: no horizontal overflow on 'My records'  [overflow 0px]
+PASS - mobile 390px: no horizontal overflow on 'Requests'  [overflow 0px]
+PASS - mobile 390px: no horizontal overflow on 'Shared with others'  [overflow 0px]
+PASS - mobile 390px: no horizontal overflow on 'Activity'  [overflow 0px]
+PASS - mobile 390px: the selection bar does not cover the end of the page  [overlap -73px]
+PASS - mobile 390px: the sharing dialog fits and its close button is reachable  [{"over":0,"inX":true,"closeVisible":true}]
+PASS - tablet portrait 768px: no horizontal overflow on 'Overview'  [overflow 0px]
+PASS - tablet portrait 768px: no horizontal overflow on 'My records'  [overflow 0px]
+PASS - tablet portrait 768px: no horizontal overflow on 'Requests'  [overflow 0px]
+PASS - tablet portrait 768px: no horizontal overflow on 'Shared with others'  [overflow 0px]
+PASS - tablet portrait 768px: no horizontal overflow on 'Activity'  [overflow 0px]
+PASS - tablet portrait 768px: the selection bar does not cover the end of the page  [overlap -84px]
+PASS - tablet portrait 768px: the sharing dialog fits and its close button is reachable  [{"over":0,"inX":true,"closeVisible":true}]
+PASS - tablet 820px: no horizontal overflow on 'Overview'  [overflow 0px]
+PASS - tablet 820px: no horizontal overflow on 'My records'  [overflow 0px]
+PASS - tablet 820px: no horizontal overflow on 'Requests'  [overflow 0px]
+PASS - tablet 820px: no horizontal overflow on 'Shared with others'  [overflow 0px]
+PASS - tablet 820px: no horizontal overflow on 'Activity'  [overflow 0px]
+PASS - tablet 820px: the selection bar does not cover the end of the page  [overlap -85px]
+PASS - tablet 820px: the sharing dialog fits and its close button is reachable  [{"over":0,"inX":true,"closeVisible":true}]
+PASS - tablet landscape 1024px: no horizontal overflow on 'Overview'  [overflow 0px]
+PASS - tablet landscape 1024px: no horizontal overflow on 'My records'  [overflow 0px]
+PASS - tablet landscape 1024px: no horizontal overflow on 'Requests'  [overflow 0px]
+PASS - tablet landscape 1024px: no horizontal overflow on 'Shared with others'  [overflow 0px]
+PASS - tablet landscape 1024px: no horizontal overflow on 'Activity'  [overflow 0px]
+PASS - tablet landscape 1024px: the selection bar does not cover the end of the page  [overlap -86px]
+PASS - tablet landscape 1024px: the sharing dialog fits and its close button is reachable  [{"over":0,"inX":true,"closeVisible":true}]
+PASS - 200% zoom on a 1280px window (640 CSS px): no horizontal overflow on 'Overview'  [overflow 0px]
+PASS - 200% zoom on a 1280px window (640 CSS px): no horizontal overflow on 'My records'  [overflow 0px]
+PASS - 200% zoom on a 1280px window (640 CSS px): no horizontal overflow on 'Requests'  [overflow 0px]
+PASS - 200% zoom on a 1280px window (640 CSS px): no horizontal overflow on 'Shared with others'  [overflow 0px]
+PASS - 200% zoom on a 1280px window (640 CSS px): no horizontal overflow on 'Activity'  [overflow 0px]
+PASS - 200% zoom on a 1280px window (640 CSS px): the selection bar does not cover the end of the page  [overlap -73px]
+PASS - 200% zoom on a 1280px window (640 CSS px): the sharing dialog fits and its close button is reachable  [{"over":0,"inX":true,"closeVisible":true}]
+PASS - 200% zoom on a 1024px window (512 CSS px): no horizontal overflow on 'Overview'  [overflow 0px]
+PASS - 200% zoom on a 1024px window (512 CSS px): no horizontal overflow on 'My records'  [overflow 0px]
+PASS - 200% zoom on a 1024px window (512 CSS px): no horizontal overflow on 'Requests'  [overflow 0px]
+PASS - 200% zoom on a 1024px window (512 CSS px): no horizontal overflow on 'Shared with others'  [overflow 0px]
+PASS - 200% zoom on a 1024px window (512 CSS px): no horizontal overflow on 'Activity'  [overflow 0px]
+PASS - 200% zoom on a 1024px window (512 CSS px): the selection bar does not cover the end of the page  [overlap -72px]
+PASS - 200% zoom on a 1024px window (512 CSS px): the sharing dialog fits and its close button is reachable  [{"over":0,"inX":true,"closeVisible":true}]
+PASS - a11y: 'Overview' has one h1, named controls, labelled fields and the current page marked
+PASS - axe WCAG 2.1 A/AA: patient 'Overview' has no violations
+PASS - a11y: 'My records' has one h1, named controls, labelled fields and the current page marked
+PASS - axe WCAG 2.1 A/AA: patient 'My records' has no violations
+PASS - a11y: 'Requests' has one h1, named controls, labelled fields and the current page marked
+PASS - axe WCAG 2.1 A/AA: patient 'Requests' has no violations
+PASS - a11y: 'Shared with others' has one h1, named controls, labelled fields and the current page marked
+PASS - axe WCAG 2.1 A/AA: patient 'Shared with others' has no violations
+PASS - a11y: 'Activity' has one h1, named controls, labelled fields and the current page marked
+PASS - axe WCAG 2.1 A/AA: patient 'Activity' has no violations
+PASS - a clinician link before sign-in leads to the sign-in page
+PASS - for the clinician's wallet the Clinician card is preselected and the button reads 'Continue as Clinician'
+PASS - a clinician's wallet with Patient selected offers 'Switch to a patient account' and explains why
+PASS - clinician signs in
+PASS - after sign-in the clinician returns to the page they asked for
+PASS - the sidebar is the clinician workspace with its own pages
+PASS - a signed-in clinician opening a patient page is sent to the clinician workspace  [/clinician/access]
+PASS - the patient records were never rendered for the clinician
+  clinician baseline active/expired/revoked: {"active":0,"expired":1,"revoked":1}
+PASS - clinician summary cards are all labelled as chain data
+PASS - the cards and the filter counts agree
+PASS - permissions that ended earlier in this run show as Expired  [expired 1]
+PASS - a new permission appears as Active and a revoked one as Revoked  [active 1, revoked 2]
+PASS - a permission given to someone else is not listed
+PASS - the active row names the patient, shows chain-time expiry, its release and an Open queries link  [Patient P01 0x3C44…93BC 0x000000…00c1a1 Treatment 22 Jan 2027, 21:02 UTC 21 Feb 2027, 21:11 UTC Ends in 30 days 1 Active Open queries]
+PASS - the revoked row says when it was revoked and offers no action
+PASS - the Expired filter shows only expired permissions
+PASS - the filter state is exposed with aria-pressed
+PASS - pending and refused requests are labelled as gateway data that is not connected
+PASS - the Sent requests tab is a keyboard tab with its panel
+PASS - the permissions page shows no health data
+PASS - a11y: 'Patient access' passes the structural audit
+PASS - axe WCAG 2.1 A/AA: clinician 'Patient access' has no violations
+PASS - 1440px: the permissions table fits without sideways scrolling  [{"page":0,"table":0}]
+PASS - 1280px: the permissions table fits without sideways scrolling  [{"page":0,"table":0}]
+PASS - 1180px: the permissions table fits without sideways scrolling  [{"page":0,"table":0}]
+PASS - 1100px: the permissions table fits without sideways scrolling  [{"page":0,"table":0}]
+PASS - 1024px: the permissions table fits without sideways scrolling  [{"page":0,"table":0}]
+PASS - 960px: the permissions table fits without sideways scrolling  [{"page":0,"table":0}]
+PASS - 900px: the permissions table fits without sideways scrolling  [{"page":0,"table":0}]
+PASS - Open queries selects that permission
+PASS - every permission option shows in full (no clipped text)
+PASS - the five reviewed questions are offered, with no free query text
+PASS - running a question is disabled and the page says the query service is not connected
+PASS - the interval comes from chain time and excludes its end
+PASS - an allergy question has no interval
+PASS - the queries page shows no health data
+PASS - a11y: 'Clinical queries' passes the structural audit
+PASS - axe WCAG 2.1 A/AA: clinician 'Clinical queries' has no violations
+PASS - the request page shows the clinician's own address
+PASS - sending a request is disabled until the gateway is connected
+PASS - a11y: 'Request access' passes the structural audit
+PASS - axe WCAG 2.1 A/AA: clinician 'Request access' has no violations
+PASS - after the patient revokes, the question page denies access (no active treatment permission)  [No active treatment permission
+
+Questions can only be asked under a permission that is active on the chain. Expired or revoked permissions cannot be used. Ask the patient to share again.]
+PASS - mobile 390px: no horizontal overflow on clinician 'Patient access'  [overflow 0px]
+PASS - mobile 390px: no horizontal overflow on clinician 'Clinical queries'  [overflow 0px]
+PASS - mobile 390px: no horizontal overflow on clinician 'Request access'  [overflow 0px]
+PASS - tablet portrait 768px: no horizontal overflow on clinician 'Patient access'  [overflow 0px]
+PASS - tablet portrait 768px: no horizontal overflow on clinician 'Clinical queries'  [overflow 0px]
+PASS - tablet portrait 768px: no horizontal overflow on clinician 'Request access'  [overflow 0px]
+PASS - tablet landscape 1024px: no horizontal overflow on clinician 'Patient access'  [overflow 0px]
+PASS - tablet landscape 1024px: no horizontal overflow on clinician 'Clinical queries'  [overflow 0px]
+PASS - tablet landscape 1024px: no horizontal overflow on clinician 'Request access'  [overflow 0px]
+PASS - 200% zoom on a 1280px window (640 CSS px): no horizontal overflow on clinician 'Patient access'  [overflow 0px]
+PASS - 200% zoom on a 1280px window (640 CSS px): no horizontal overflow on clinician 'Clinical queries'  [overflow 0px]
+PASS - 200% zoom on a 1280px window (640 CSS px): no horizontal overflow on clinician 'Request access'  [overflow 0px]
+PASS - for the researcher's wallet the Researcher card is preselected and the button reads 'Continue as Researcher'
+PASS - researcher signs in
+PASS - after sign-in the researcher returns to the page they asked for
+PASS - the sidebar is the researcher workspace with its own pages
+PASS - a signed-in researcher opening a clinician page is sent to the researcher workspace  [/researcher/requests]
+PASS - without registered versions, P01's synthetic versions are offered and clearly labelled as not registered  [Record versions
+Demo data
+
+Versions this patient registered on the chain. Only opaque identifiers and dates are public; titles and contents are not.]
+PASS - axe WCAG 2.1 A/AA: researcher 'New request' with synthetic versions has no violations
+PASS - a request for synthetic versions is funded through the wallet and confirmed on chain  [1000 -> 985]
+  researcher balance before the main funding checks: 985 test credits
+PASS - submitting without a patient shows a field error tied to the input
+PASS - an invalid address is explained
+PASS - Use patient P01 fills the address and names the development account
+PASS - the patient's registered versions are listed as opaque identifiers, without titles
+PASS - once versions are registered, only those are listed, labelled as chain data
+PASS - a retired version cannot be selected
+PASS - a fee that is not a whole number is explained
+PASS - a fee above the balance is explained
+PASS - submitting without a version sends nothing and says what is missing
+PASS - the review shows the selection and the scope commitment
+PASS - the study purpose and fields are labelled as gateway terms, not asked for
+PASS - axe WCAG 2.1 A/AA: researcher 'New request' (filled) has no violations
+PASS - a11y: 'New request' passes the structural audit
+PASS - funding is confirmed on chain before the page says so
+PASS - the fee left the researcher's balance on chain  [985 -> 945]
+PASS - after funding a summary replaces the form: the new balance from the chain, the fee in escrow and 'View your request'  [945 test credits]
+PASS - axe WCAG 2.1 A/AA: researcher 'New request' after funding (summary) has no violations
+PASS - 'Create another request' shows an empty form with the new balance and no selection  [Available: 945 test credits. They have no monetary value.]
+PASS - the balance card matches the chain  [945]
+PASS - the funded request is listed first as waiting for the patient
+PASS - a refusal by the patient shows as refused and the fee as returned  [returned 0 -> 40]
+PASS - an unanswered request past its end is 'Expired, refund due' with a Refund action and a notice
+PASS - the refund dialog says why, what happens and that credits have no value
+PASS - axe WCAG 2.1 A/AA: the refund dialog has no violations
+PASS - a rejected refund says nothing was changed and keeps the credits in escrow
+PASS - the refund is confirmed on chain before the page says so
+PASS - the refunded request shows as Refunded and the credits are back
+PASS - a gateway-attested settlement shows as Settled and counts as paid to the patient  [paid 0 -> 30]
+PASS - a settled request does not show an export; it says the export needs the gateway, and the chain release is listed as paid without any exported records
+PASS - the balance card agrees with the chain balance  [955 vs 955]
+PASS - a11y: 'Research requests' passes the structural audit
+PASS - axe WCAG 2.1 A/AA: researcher 'Research requests' has no violations
+PASS - mobile 390px: no horizontal overflow on researcher 'Research requests'  [overflow 0px]
+PASS - mobile 390px: no horizontal overflow on researcher 'New request'  [overflow 0px]
+PASS - tablet portrait 768px: no horizontal overflow on researcher 'Research requests'  [overflow 0px]
+PASS - tablet portrait 768px: no horizontal overflow on researcher 'New request'  [overflow 0px]
+PASS - tablet landscape 1024px: no horizontal overflow on researcher 'Research requests'  [overflow 0px]
+PASS - tablet landscape 1024px: no horizontal overflow on researcher 'New request'  [overflow 0px]
+PASS - 200% zoom on a 1280px window (640 CSS px): no horizontal overflow on researcher 'Research requests'  [overflow 0px]
+PASS - 200% zoom on a 1280px window (640 CSS px): no horizontal overflow on researcher 'New request'  [overflow 0px]
+PASS - with all accounts connected, choosing Clinician offers to continue with its connected account  [Continue as Clinician (0x90F7…b906)]
+PASS - choosing Clinician and confirming one signature signs in, with no MetaMask account prompt  [{"before":{"perm":0,"sign":0},"after":{"perm":0,"sign":1}}]
+PASS - Clinician then signs the challenge with that account and opens the clinician workspace  [/clinician/access | C Clinician 0x90F7…b906 , account menu]
+PASS - with all accounts connected, choosing Researcher offers to continue with its connected account  [Continue as Researcher (0x15d3…6A65)]
+PASS - choosing Researcher and confirming one signature signs in, with no MetaMask account prompt  [{"before":{"perm":0,"sign":1},"after":{"perm":0,"sign":2}}]
+PASS - Researcher then signs the challenge with that account and opens the researcher workspace  [/researcher/requests | R Researcher 0x15d3…6A65 , account menu]
+PASS - with all accounts connected, choosing Patient offers to continue with its connected account  [Continue as Patient (0x3C44…93BC)]
+PASS - choosing Patient and confirming one signature signs in, with no MetaMask account prompt  [{"before":{"perm":0,"sign":2},"after":{"perm":0,"sign":3}}]
+PASS - Patient then signs the challenge with that account and opens the patient workspace  [/patient/overview | P Patient 0x3C44…93BC , account menu]
+PASS - Requests separates treatment and research into tabs; treatment is the default and research is hidden
+PASS - the Research tab shows the research panel and keeps the choice in the address (?tab=research)
+PASS - the patient sees the settled research fee once, with its release, read from the chain  [Research payments Research Refresh Fees researchers paid you after the gateway confirmed a research release. Read from the chain; each request can be paid only ]
+PASS - the patient's balance on the payments panel equals the chain balance  [30 test credits vs chain 30]
+PASS - 390 px: no horizontal overflow with the payments panel
+PASS - axe WCAG 2.1 A/AA: patient research payments has no violations
+PASS - with only the patient account connected, choosing Clinician opens MetaMask's picker and says to keep the other accounts ticked
+PASS - after the picker adds the clinician account, the app uses it although MetaMask still lists the patient first  [["0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC","0x90F79bf6EB2c4f870365E785982E1f101E93b906"]]
+PASS - the clinician signs in with the clinician account
+PASS - MetaMask reordering its accounts (another account selected) does not end a session whose account is still connected
+PASS - removing the signed-in account's permission in MetaMask ends the session  [/login]
+
+278/278 checks passed

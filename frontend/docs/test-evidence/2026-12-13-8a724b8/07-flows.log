@@ -1,0 +1,89 @@
+
+> careconsent-frontend@0.1.0 test:flows
+> node tests/gateway/flows.mjs
+
+setup: P01 imported and registered 25 versions
+PASS - the patient signs in to the live app
+PASS - IR-02: when the gateway cannot register the list, the dialog says nothing was signed and offers Try again  [The gateway could not register the list of versions, so nothing was signed. Try again when it is available.]
+PASS - IR-02: no transaction was sent to the wallet and no grant was created  [wallet sends 0]
+PASS - IR-02: list registered but the transaction declined in the wallet: no success, no grant on chain, and a query under that grant id is refused (403, no rows)  [true true 403]
+PASS - IR-02: list registered but the transaction could not be sent: no success, no grant on chain, and a query under that grant id is refused (403, no rows)  [true true 403]
+PASS - IR-02: the list was registered before the declined signature (one registration, no repeat on Try again)
+PASS - IR-02: Try again creates the grant ('Permission created')
+PASS - IR-02: POST /api/scopes carried exactly the selected versions and no owner field  [{"versionIds":["0x41a3fe1f2e80a57f1601ac9d299ee6177f0e37c565da84da9a49130bee762b12","0xa844db7a90fc00d544084592f82081606cc9aeca2400d79292734a5a18b5253f"]}]
+PASS - IR-02: the grant on chain commits to that same list (scope commitment)
+PASS - IR-02: the confirmation says the gateway holds exactly this list
+PASS - IR-02: a clinician query under the grant made in the interface is answered by the gateway  [200 NO_MATCH]
+PASS - the grant is Active on chain  [status 1]
+PASS - the clinician signs in to the live app
+PASS - Clinical queries: Run is enabled with the real gateway and the header shows the live gateway, not 'not available yet'  [Chain · block 99 · chain time 13 Dec, 18:14 UTC Gateway · signed in · session ends 18:44 UTC]
+PASS - T1 runs from the interface: OK, the same rows (source versions) as the gateway API, anchored on chain and checked by the page  [OK ui 15 rows, api OK 15 rows, anchor match]
+PASS - T2 runs from the interface: OK, the same rows (source versions) as the gateway API, anchored on chain and checked by the page  [OK ui 6 rows, api OK 6 rows, anchor match]
+PASS - T3 runs from the interface: OK, the same rows (source versions) as the gateway API, anchored on chain and checked by the page  [OK ui 3 rows, api OK 3 rows, anchor match]
+PASS - T4 runs from the interface: OK, the same rows (source versions) as the gateway API, anchored on chain and checked by the page  [OK ui 9 rows, api OK 9 rows, anchor match]
+PASS - T5 runs from the interface: OK, the same rows (source versions) as the gateway API, anchored on chain and checked by the page  [OK ui 12 rows, api OK 12 rows, anchor match]
+PASS - T1 shows the interval from chain time (12 months, end not included, UTC) and the versions searched  [Result · 15 records Gateway Run again Receipt matches the chain The release recorded on the chain carries the same receipt commitment the gateway returned. Recorded in block 110. Source version Code]
+PASS - a11y: the query result (table, receipt, provenance) has no axe WCAG 2.1 A/AA violations
+PASS - the query result fits at 390, 768 and 1024 px (no sideways scrolling)  [{"390":false,"768":false,"1024":false}]
+PASS - U02: an authorised question with no match says 'No matching records', not a denial or an error  [Result · no matching records Gateway Run again Receipt matches the chain The release recorded on the chain carries the same receipt commitment the gateway retu]
+PASS - S12/U04: an unavailable gateway is shown as unavailable with a safe retry, without clinical fields  [Result Service unavailable The gateway or a service it depends on (storage, keys or the chain) could not complete the question, so no clinical data was released. You can try again safely: the gatewa]
+PASS - S12: Try again after the outage runs the question (the permission is checked again) and gives the real answer
+PASS - U05: an integrity failure has its own wording, never an empty or successful result
+PASS - U03: a question under a permission revoked after the page loaded is refused as 'Permission revoked', with no clinical fields and no release  [Result Permission revoked The patient revoked this permission on 13 Dec 2026, 18:15 UTC (chain time). The gateway refused the question and released nothing. ]
+PASS - C05/U03: a question under a permission that expired by chain time is refused as 'Permission expired', with no release  [Result Permission expired This permission ended on 13 Dec 2026, 18:16 UTC (chain time). The gateway refused the question and released nothing. Ask the patient]
+PASS - a11y: the refused-question state has no axe WCAG 2.1 A/AA violations
+PASS - another clinician is refused (403) on this grant and gets no rows; a patient session cannot run queries (403)  [403 403]
+PASS - C01: the clinician sends a treatment request from the interface; the gateway lists it as pending with exactly the chosen versions  [{"requestId":"0x999419c5d23edfceeee656ccd5a01611624f2414017cf72fab4de236bc779af9","kind":"treatment","requester":"0x90f79bf6eb2c4f870365e785982e1f101e93b906","requesterLabel":"Clinician 0x90f7…b906","]
+PASS - C01: the request status answer carries no clinical fields (no titles, codes or values)
+PASS - C01: 'See your requests' opens the Sent requests tab of Patient access
+PASS - duplicate guard: sending the same patient, versions and duration again warns first and sends nothing  [posts 0]
+PASS - duplicate guard: a deliberate second request is still possible after confirming, and creates exactly one  [posts 1]
+PASS - uncertain send: a send without a clear answer says it may or may not be stored and offers Try again
+PASS - uncertain send: Try again finds the request the gateway stored and does not send it a second time  [posts 0]
+PASS - in-flight guard: submitting twice at once sends one request  [posts 1]
+PASS - the patient signs in again
+PASS - the patient's Requests page lists the real request with readable record names and no 'Demo data' label, header shows the live gateway  [Clinician 0x90f7…b906 Waiting for your decision Wallet 0x90f79b…93b906 Purpose Treatment Record versions Metformin · version 1 Ciprofloxacin · version 1 Request]
+PASS - C02: refusing in the interface moves the request to 'Refused'; the gateway reports refused and no grant exists
+PASS - C03: while the approval waits for confirmation the dialog shows no success and the request is still pending without a grant  [pool true, pending]
+PASS - IR-02: when linking fails after confirmation the dialog says the permission is on the chain and offers 'Try linking again'; the request is not yet linked
+PASS - C04: after the retry the request is Active and linked to a grant that names only the kept version, to this clinician, for Treatment, the 30-day option  [{"linked":true,"active":true,"onlyKept":true,"grantee":true,"treatment":true,"thirtyDays":true,"span":2592000,"heldFor":3}]
+PASS - approving one request changes no other request (the refused ones stay refused, without a grant)  [["refused","refused","refused","refused"]]
+PASS - C04: linking a grant that adds an unrequested version is refused (422); the request stays pending  [422]
+PASS - C05: the expired request's grant releases nothing (403, no rows)  [403]
+PASS - the clinician signs in again
+PASS - Patient access: the Sent requests tab shows the number of requests waiting for the patient  [1 vs 1]
+PASS - Patient access: sent requests are listed newest first
+PASS - Patient access: a partly approved request shows Requested 2 and Approved 1 (worked out from the chain commitment)  [["2","1"]]
+PASS - S5: 'Requests you sent' shows Pending, Refused, Active, Expired and Revoked from the gateway, each worded  [{"0x5b83e4c7c37286ff767af9052bb3f0e77f751f4c08b9dc5d8523954966b5a318":"pending|Pending","0xe06813caa9731d4fb75b006a108d0e0a01be4a05aad96d27df3b2e1bebeaeb8c":"expired|Expired","0x2d5c57c0485eeaf7f4e19e7ea27c1b149074f4069d6b2ee75308758f3d102d15":"revoked|Revoked","0x07f3ef795660bf0e724caaf8830c80a17cb]
+PASS - S5: the clinician's request list shows no clinical fields
+PASS - a11y: Patient access with the request list has no axe WCAG 2.1 A/AA violations
+PASS - the request list fits at 390 px
+PASS - the researcher signs in
+PASS - a11y: New research request with the terms fields has no axe WCAG 2.1 A/AA violations
+PASS - K3: when the terms cannot be sent after funding, the page says the request stays funded and offers 'Send terms again'  [1]
+PASS - after funding, a summary replaces the form: request id, fee in escrow and a 'View your request' link to Research requests
+PASS - terms draft: kept in this tab's sessionStorage under the researcher's address and the request id, nothing in localStorage  [{"s":["careconsent.terms.0x15d34aaf54267db7d7c367839aaf71a00a2c6a65.0xaba26181de71418a7e6054ac4eeb5053ec639aa770a6d5090b8c700244a84596"],"l":[]}]
+PASS - the researcher signs in again in the same tab (reload)
+PASS - terms draft: removed once the gateway holds the terms  [{"s":[],"l":[]}]
+PASS - K3: after a reload the retry from Research requests sends the terms without funding again; the gateway holds exactly the purpose, fields and versions  [{"txBefore":0,"txAfter":0,"status":"funded"}]
+PASS - the patient signs in again
+PASS - Overview counts the treatment requests waiting for the patient from the gateway (no 'not available yet' label)  [1 vs 1]
+PASS - Requests has Treatment and Research tabs with the number waiting for a decision (treatment from the gateway, research from the chain)  [{"t":"1","pendingApi":1,"r":"1","resOpenChain":1}]
+PASS - the patient sees the study purpose, the fields and the requested versions by their own record names  [Researcher Research group 0x15d3…6A65 Waiting for your decision Purpose Research · not treatment Offered fee 50 test credits (no monetary value) Request ends 20 Dec 2026, 18:21 UTC Study purpose Synt]
+PASS - a11y: the research approval dialog has no axe WCAG 2.1 A/AA violations
+PASS - S9: the research approval is a separate Research grant (purpose 2) to the researcher over exactly the funded commitment, ending with the request; no /api/scopes call
+PASS - after approving, the request reads 'Approved, waiting for the export' and offers no second approval (no duplicate grant)
+PASS - S9: a Treatment grant over the same versions cannot be used for the export (403), and the Research grant cannot answer a clinical query (403)  [403/403]
+PASS - the researcher signs in again
+PASS - S9: the export runs from the interface; two records with only the approved fields are shown and the release is anchored with the same commitment  [{"rows":2,"text":"Exported records\nVersion\tType\tPeriod of use\tMedication (code)\n0x35140f…8bf4e2\tMedicationStatement\t2015-06-15T00:00:00Z – …\tA10BA02\n0x41a3fe…762b12\tMedicationStatement\t2025-11-24T00:00:00Z – 2025-12-01"}]
+PASS - S10: the settlement shows 'Paid to the patient'; the chain holds one ResearchSettled for this request and release and the patient gained the fee once  [{"settled":true,"n":1,"gain":"50"}]
+PASS - R10/TC-ERR-002: a second export is refused (403); the settlement retry reports settled and pays nothing more  [403/200/settled/1]
+PASS - after a reload the request is closed with no Export button, and the chain list shows the release as paid  [closed]
+PASS - a11y: Research requests with exports has no axe WCAG 2.1 A/AA violations
+PASS - Research requests fits at 390, 768 and 1024 px  [[false,false,false]]
+PASS - terms draft: sign-out removes every draft in the tab  [{"s":[],"l":[]}]
+PASS - the patient signs in again
+PASS - a completed research request is listed under a collapsed 'Earlier research requests', not among the requests waiting for a decision  [{"open":false,"summary":"Earlier research requests (1)","current":0,"completed":true}]
+PASS - a11y: the patient's Research requests tab has no axe WCAG 2.1 A/AA violations
+
+82/82 checks passed
