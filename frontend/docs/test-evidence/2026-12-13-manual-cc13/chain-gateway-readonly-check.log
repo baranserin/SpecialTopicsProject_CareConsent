@@ -1,0 +1,51 @@
+# CC-13 manual run, read-only verification (2026-12-13T20:27:43Z); chain 8545, gateway 8080; no transaction sent
+block now 72
+funded at block >= 69: [
+  {
+    block: 69,
+    requestId: '0x4ab8dd1660491312e88413e9d5a8f1ade1912219e002f7986da70703c07100cf',
+    researcher: '0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65',
+    patient: '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC',
+    fee: '10'
+  }
+]
+{
+ "request": "0x4ab8dd16",
+ "status": 3,
+ "researchGrants": [
+  {
+   "block": 70,
+   "grantId": "0x2fa42f3f",
+   "owner": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"
+  }
+ ],
+ "releases": [
+  {
+   "block": 71,
+   "releaseId": "0x5db8a676",
+   "purpose": 2
+  }
+ ],
+ "settlements": [
+  {
+   "block": 72,
+   "releaseId": "0x5db8a676",
+   "fee": "10",
+   "patient": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+   "gateway": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8"
+  }
+ ],
+ "settlementMatchesRelease": true
+}
+totals: settlements 2 funded 4 releases 10
+patient credits at block 68: 50  now: 60
+researcher credits at block 68: 950  now: 940
+refunds total 0
+gateway terms for 0x4ab8dd16 {"kind":"research","purpose":2,"status":"settled","fields":["effectivePeriod"],"studyPurpose":"Analysis of medication usage patterns","versions":2}
+receipts 200 10
+patient's research receipts: 2 [{"releaseId":"0x5db8a676","grantId":"0x2fa42f3f","purpose":2,"recordedAt":1797192316},{"releaseId":"0x65aa9db7","grantId":"0x8061796f","purpose":2,"recordedAt":1796755757}]
+txpool {"pending":"0x0","queued":"0x0"}
+chain commitment 0x57df3172e7cceeae gateway 0x57df3172e7cceeae sha256(encrypted) 0x57df3172e7cceeae match: true
+terms fields ["effectivePeriod"] study "Analysis of medication usage patterns"
+ version 0x12d4af2d -> Fatigue (demo) | version 3 of 3 | Observation
+ version 0x37e19f63 -> Fatigue (demo) | version 2 of 3 | Observation

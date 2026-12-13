@@ -7,7 +7,8 @@ Patient dashboard and access history (React + TypeScript + MetaMask).
 ## Current status
 
 **Acceptance-closure work (2026-12-13, commit `8a724b8` on `main` `0e50e5d`).** CC-13 research dashboard
-synchronization fixed (7 / 15 → 15 / 15), IR-05 abandoned sign-in session fixed (11 / 15 → 15 / 15), CC-11
+synchronization fixed (7 / 15 → 15 / 15; manual retest with real MetaMask passed, run M11 in
+[docs/manual-acceptance.md](docs/manual-acceptance.md)), IR-05 abandoned sign-in session fixed (11 / 15 → 15 / 15), CC-11
 browser marker checks (16 / 16, no leak) and CC-12 checked screenshots (13 / 13) added; full run
 **690 / 690** in [docs/test-evidence/2026-12-13-8a724b8](docs/test-evidence/2026-12-13-8a724b8/README.md).
 Status per closure item, the dependency audit and the TC-UI session pack:

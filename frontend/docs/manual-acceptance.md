@@ -7,16 +7,16 @@ results are **reported by the tester**. They are kept apart from the automated r
 An automated run never fills in a row of this file; the latest automated results are in
 [test-evidence/2026-12-11-d9c2606](test-evidence/2026-12-11-d9c2606/README.md), repeated on the current
 `main` on 2026-12-13 ([test-evidence/2026-12-13-1d37e2e](test-evidence/2026-12-13-1d37e2e/README.md), same result) and after the
-acceptance-closure fixes ([test-evidence/2026-12-13-8a724b8](test-evidence/2026-12-13-8a724b8/README.md), 690 / 690). No manual run
-was added after 2026-12-08.
+acceptance-closure fixes ([test-evidence/2026-12-13-8a724b8](test-evidence/2026-12-13-8a724b8/README.md), 690 / 690). The latest
+manual run is [M11](#run-m11--2026-12-13-cc-13-research-dashboard-retest-real-metamask) (2026-12-13, CC-13 retest).
 
 Each run says which steps were done **in the user interface** and which were done **outside it** (a
 helper script calling the gateway API). A step done outside the interface proves the gateway and the
 chain, not the screen that should offer it.
 
-## Coverage at a glance (status of 2026-12-11)
+## Coverage at a glance (status of 2026-12-13)
 
-All manual runs so far took place on 2026-12-08 on the manual setup (chain 8545, gateway from `main`
+Runs M1, M9 and M10 took place on 2026-12-08 and M11 on 2026-12-13, all on the manual setup (chain 8545, gateway from `main`
 `d29d2c7` on 8080, IPFS 5001/5002, app 5173 in live mode) with the development accounts #2 patient
 (P01), #3 clinician and #4 researcher. A row is "run" only when the tester reported it.
 
@@ -31,6 +31,7 @@ All manual runs so far took place on 2026-12-08 on the manual setup (chain 8545,
 | M7 final interface pass | — | rows 4a, 4c, 6 (M9, M10) | 1, 2, 3, 4, 4b, 5 |
 | M8 research follow-up | S9 | rows 1–4 (M9, M10) | 5, 6 |
 | M9 final MetaMask run | S8, S9, S10 | run (M9) | — |
+| M11 research dashboard retest (CC-13) | S9, S10 | run (M11): fund, terms, approval, export, settlement and the page state after it | second export and settlement retry (automated: `test:research-sync`, 403 and no second payment) |
 
 ## Run M1 — 2026-12-08, receipts and S8 (IR-03)
 
@@ -159,6 +160,37 @@ coverage table.
 Explicitly **not** claimed by this run: rows with data in a query result (automated: `test:flows`
 T1–T5), a refused query after revocation or expiry (automated: `test:flows` U03, C05), the dialog
 wording of M2 6, the "Requested: 2" label of M2 2 and the duplicate warning of M2 2a.
+
+## Run M11 — 2026-12-13, CC-13 research dashboard retest (real MetaMask)
+
+- **Tester:** Elif Naz Akdora (frontend owner), 2026-12-13, blocks 69–72 (20:02–20:05 UTC).
+- **Purpose:** retest of the Phase 5 finding CC-13 (the export panel said "Paid" while the request row
+  still offered Export and the history was empty; header two blocks behind) with the fix `630eb69`, on a
+  real MetaMask wallet, whose block cache is the condition that caused the finding.
+- **Setup:** manual Anvil 8545 continued from its saved state, gateway `d29d2c7` on 8080 with the manual
+  database and key file (backend and contracts equal to `main` `0e50e5d`), manual IPFS pair, live-mode
+  app on 5173 serving branch `fix/frontend-acceptance-closure` at `7c9f52f` (code of `8a724b8`). The
+  chain state, database, KEK and IPFS data were backed up before the start; `chain:manual` added one empty
+  block (68) to bring the chain clock to the real time.
+- **Accounts:** #4 researcher, #2 patient (P01). All steps **in the interface**, no helper script. The
+  read-only check after the run is a script and proves chain and gateway state only, not the screen.
+
+| Step (as reported) | Reported result | Read-only check of chain and gateway | Block |
+|---|---|---|---|
+| Researcher funds a research request of **10** test credits for P01 and sends terms | request created | `ResearchRequestFunded`, fee 10, researcher #4, patient P01; gateway terms: study "Analysis of medication usage patterns", field **Period of use** only, 2 versions | 69 |
+| Patient approves the research request in MetaMask | approved | one Research grant (purpose 2) by P01 to #4 over the funded commitment; the two versions are **Fatigue (demo) version 2 and version 3** (Observation) | 70 |
+| Researcher exports | export shown; **Period of use** cells empty for the two Observations (an Observation has no period of use) | exactly **one** `ReleaseRecorded` (purpose 2) under that grant; the patient's receipt for it: commitment equals the chain's and equals SHA-256 of the encrypted receipt bytes | 71 |
+| Researcher's page after the export, without pressing Refresh or Check payment | Payment **Paid to the patient**; request **Settled**; the Export button gone, **Exported and paid** shown; Waiting **0**, Settled **2**; Held in escrow **0**; Available balance **940**; Paid to patients **60**; export history updated; header and chain indicator at **block 72** | exactly **one** `ResearchSettled` for this request, in block **72**, for the same release, fee 10, to P01; request status **3 (Settled)**, gateway status `settled`; credits at block 68 → now: patient 50 → **60**, researcher 950 → **940**; settlements on the chain in total **2** (the earlier 50-credit run of M9 and this one), so Settled 2 and Paid to patients 50 + 10 = 60 agree; no open funded request (escrow 0); transaction pool empty | 72 |
+
+**Result.** Every value the tester reported that the chain or gateway can confirm was confirmed; payment,
+request status, counters and the header agree with the chain at block 72, and the release, the settlement
+and the payment happened **once**. The screen observations themselves (Export button gone, history entry,
+empty Period of use cells, the wording) are **reported by the tester**; no screenshot of this run was
+kept. Raw read-only check: [test-evidence/2026-12-13-manual-cc13](test-evidence/2026-12-13-manual-cc13/README.md).
+
+Explicitly **not** done in this run: a second export or a settlement retry (the automated
+`test:research-sync` covers both: 403, no second payment); the patient's own view after the payment; a
+retest on a phone.
 
 ## Scenarios M2–M6 — written 2026-12-08; results from M9 and M10, empty rows **not run**
 

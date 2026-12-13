@@ -15,7 +15,7 @@ used or touched. All data is synthetic.
 
 | Item | Frontend part | Status | Waiting on |
 |---|---|---|---|
-| **CC-13** Research dashboard synchronization | Reproduce, find the cause, fix, regression test | **Done (frontend).** Reproduced 7 / 15 → fixed 15 / 15 | Enes: defect review and disposition (CC-16). Retest inside the nominated CC-12 run once CC-01 names the candidate. |
+| **CC-13** Research dashboard synchronization | Reproduce, find the cause, fix, regression test, manual retest | **Done (frontend).** Reproduced 7 / 15 → fixed 15 / 15; manual retest with real MetaMask passed (M11, blocks 69–72) | Enes: defect review and disposition (CC-16). Retest inside the nominated CC-12 run once CC-01 names the candidate. |
 | **CC-07 / IR-05** delayed wallet verification | Execute the delayed-answer variant for account and chain change; fix | **Done (frontend).** Real defect found and fixed: 11 / 15 → 15 / 15 | Baran: the gateway-side oracle for abandoned sessions (CC-03 decision). Enes: record. A01–A08 at API level are Baran's. |
 | **CC-11** browser markers | Browser rendering, storage and network for unauthorized roles and error states | **Partly done.** Browser part 16 / 16, no leak | Baran/Ayset: P01/P02 concurrent dataset scenario, version/correction markers, CC-12 raw projection marker. |
 | **CC-12** terms, refusal, export, settlement | Terms/export UI and screenshots | **Done for the UI evidence** (13 / 13, 9 screenshots) | Hasan/Baran: R01–R10, refund/expiry, interruption and recovery. |
@@ -73,6 +73,34 @@ tracker is still at the block before the export (MetaMask 13.59 answers `eth_blo
 | "Check payment" | Not needed |
 | Duplicates | No duplicate export or payment |
 | Logic tests | One added test fixes the display rule (`displayedSettlement`) |
+
+**Manual retest with real MetaMask (Run M11, 2026-12-13).** Elif ran the same transition by hand on the
+manual setup (chain 8545, gateway 8080) with the fixed app:
+
+| Block | Step |
+|---|---|
+| 69 | 10-credit request |
+| 70 | Separate research approval over Fatigue version 2 and 3 |
+| 71 | Export |
+| 72 | Settlement |
+
+Without Refresh or Check payment, she reported this researcher page:
+
+- Payment: Paid to the patient.
+- Request: Settled; Export replaced by "Exported and paid".
+- Counters: Waiting 0, Settled 2, escrow 0, available balance 940, paid to patients 60.
+- Export history: updated.
+- Header: block 72.
+
+A read-only check confirmed the chain and gateway side:
+
+- one release, and one settlement of that release in block 72;
+- patient credits 50 → 60, researcher credits 950 → 940;
+- request status Settled;
+- receipt commitment matches the chain.
+
+Screen observations are recorded as reported by the tester:
+[manual-acceptance.md, Run M11](manual-acceptance.md#run-m11--2026-12-13-cc-13-research-dashboard-retest-real-metamask).
 
 ## CC-07 / IR-05 · Delayed wallet verification during an account or network change
 
