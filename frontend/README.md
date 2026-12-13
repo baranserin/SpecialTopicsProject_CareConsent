@@ -6,9 +6,11 @@ Patient dashboard and access history (React + TypeScript + MetaMask).
 
 ## Current status
 
-**Final evidence (2026-12-11, commit `d9c2606`).** All frontend suites were run again on an isolated
-stack (gateway built from `main`, fresh Anvil, private IPFS pair): **630 / 630 automated checks** plus a
-clean type check and production build; raw logs, versions and SHA-256 in
+**Final evidence (2026-12-13, commit `1d37e2e` = current `main` `509d3ee` + this branch).** All
+frontend suites were run again on an isolated stack (gateway built from `main`, fresh Anvil, private IPFS
+pair): **630 / 630 automated checks** plus a clean type check and production build, with the same check
+names as the first full run on 2026-12-11 (`d9c2606`); raw logs, versions and SHA-256 in
+[docs/test-evidence/2026-12-13-1d37e2e](docs/test-evidence/2026-12-13-1d37e2e/README.md) and
 [docs/test-evidence/2026-12-11-d9c2606](docs/test-evidence/2026-12-11-d9c2606/README.md). Manual MetaMask runs M1, M9 and M10 (2026-12-08) are in
 [docs/manual-acceptance.md](docs/manual-acceptance.md); the S8 and S12 acceptance criteria are mapped to
 code, tests and runs in [docs/story-evidence-s8-s12.md](docs/story-evidence-s8-s12.md).
@@ -374,7 +376,8 @@ terms after funding, K4 for NO_MATCH, performance) are in [docs/gateway-requests
 ## Tests
 
 Two kinds of checks, both run from `frontend/`. `npm run build` also type-checks the code. Counts are
-those of the run on 2026-12-11 at `d9c2606`; raw output in [docs/test-evidence/2026-12-11-d9c2606](docs/test-evidence/2026-12-11-d9c2606/README.md).
+those of the run on 2026-12-13 at `1d37e2e` (identical to 2026-12-11 at `d9c2606`); raw output in
+[docs/test-evidence/2026-12-13-1d37e2e](docs/test-evidence/2026-12-13-1d37e2e/README.md).
 
 ```bash
 npm run build         # type check + production build
@@ -392,8 +395,8 @@ E2E_CPU_THROTTLE=4 npm run test:e2e  # same checks on a 4x slower page CPU, to f
 npm run test:chain    # 14 checks: the manual chain survives save, restart and crash, and its clock catches up (ports 8547/8548)
 ```
 
-Result of 2026-12-11: **630 / 630** (121 + 278 + 62 + 59 + 82 + 8 + 8 + 12), type check and build clean.
-`test:chain` was not part of that run (it concerns the manual chain's tooling, not the app).
+Result of 2026-12-13 (and of 2026-12-11): **630 / 630** (121 + 278 + 62 + 59 + 82 + 8 + 8 + 12), type
+check and build clean. `test:chain` was not part of these runs (it concerns the manual chain's tooling, not the app).
 
 **Logic tests** (`tests/logic.test.mjs`) bundle the real TypeScript sources with esbuild and run them
 with Node's test runner. They cover the receipt verification rule (verified only when the chain

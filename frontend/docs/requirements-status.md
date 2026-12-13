@@ -5,19 +5,22 @@ what it needs from other modules. Sources: `proposal/…_proposal.json` (spec, S
 `docs/requirements.md` (FR-01–FR-27, NFR-01–NFR-20), `docs/backend-api.md`, `docs/contract-interface.md`,
 `docs/acceptance-test-plan.md`, `docs/final/integration-readiness-assessment.md`.
 
-Status date: **2026-12-11**. The frontend work is in `main` through PR #28 (receipt verification, IR-03)
+Status date: **2026-12-13**. The frontend work is in `main` through PR #28 (receipt verification, IR-03)
 and PR #29 (scopes, clinical queries, access requests, research flow), on top of the gateway merged in
 PR #19 (backend unchanged since `d29d2c7`). Two later frontend commits, `45b171d` (Activity keeps only its
 newest load) and `d9c2606` (the receipt test follows each answer), are described in
 [Receipt test instability](#receipt-test-instability-fixed-2026-12-11). Latest automated run with raw
-output: [test-evidence/2026-12-11-d9c2606](test-evidence/2026-12-11-d9c2606/README.md).
+output, on the current `main` `509d3ee` merged into this branch:
+[test-evidence/2026-12-13-1d37e2e](test-evidence/2026-12-13-1d37e2e/README.md) (630 / 630, the same check names as the
+first full run [test-evidence/2026-12-11-d9c2606](test-evidence/2026-12-11-d9c2606/README.md)).
 
 **Legend.** ✅ frontend part done and tested against the real gateway and chain · 🟡 frontend part done,
 something listed in the row is still open · ⛔ blocked by another module · — not a frontend requirement
 (shown for completeness).
 
-Evidence (automated; real results of the run on **2026-12-11** at commit `d9c2606`, raw logs in
-[test-evidence/2026-12-11-d9c2606](test-evidence/2026-12-11-d9c2606/README.md)):
+Evidence (automated; real results of the run on **2026-12-13** at commit `1d37e2e`, raw logs in
+[test-evidence/2026-12-13-1d37e2e](test-evidence/2026-12-13-1d37e2e/README.md); the 2026-12-11 run at `d9c2606` gave the same
+counts):
 
 | Key | Command | Checks | Runs against |
 |---|---|---|---|
@@ -352,7 +355,7 @@ there and it is left unchanged.
 |---|---|---|
 | #28 `fix(frontend): verify release receipts against the encrypted receipt bytes (IR-03)` | IR-03 receipt rule, S8 version ids, manual run M1 | merged into `main` (`643241f`) |
 | #29 `feat(frontend): connect scopes, clinical queries, access requests and research flow to the gateway` | header labels, IR-02 scopes, T1–T5, treatment requests, research flow, terms draft, anchor check, request tabs, manual run M9, docs | merged into `main` (`261a627`) |
-| final evidence (`45b171d`, `d9c2606` and this documentation) | Activity load fix, receipt test fix, 2026-12-11 test run, manual run M10, S8/S12 evidence | to be reviewed and merged like the others |
+| final evidence (`45b171d`, `d9c2606`, `2d47938`, `2e7c72c`, merge of `main` `509d3ee`, the 2026-12-13 run and this documentation) | Activity load fix with regression check, receipt test fix, 2026-12-11 and 2026-12-13 test runs, manual run M10, S8/S12 evidence with H01–H08 and Definition of Done mapping | pull request open, to be merged with a merge commit |
 
 ## Known limitations
 

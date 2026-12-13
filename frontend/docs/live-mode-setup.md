@@ -3,8 +3,8 @@
 For a second team member to repeat the live flows (sign-in, import, registration, correction, requests,
 clinical queries, receipts, research) (NFR-19), and to run the automated gateway suites. Gateway from
 `main` (merged in PR #19; backend unchanged since `d29d2c7`). Checked on Windows 11: the manual setup on
-2026-12-08 (manual runs M1, M9, M10), the isolated stack on 2026-12-11 (all suites, see
-[test-evidence/2026-12-11-d9c2606](test-evidence/2026-12-11-d9c2606/README.md)). Everything uses
+2026-12-08 (manual runs M1, M9, M10), the isolated stack on 2026-12-11 and 2026-12-13 (all suites, see
+[test-evidence/2026-12-13-1d37e2e](test-evidence/2026-12-13-1d37e2e/README.md)). Everything uses
 synthetic data and Anvil's public development accounts.
 
 Two separate setups, following `docs/demo-script.md` (8545 for the persistent manual chain, 5173 for
@@ -141,5 +141,6 @@ unaffected because its variables in section 5 take precedence. A throwaway KEK i
 profile on first use. `test:gateway` alone also runs against a gateway on 8081 / chain 8549 / app 5175
 (its defaults); the other suites default to 8083 / 8551 / 5176.
 
-Expected on 2026-12-11: gateway 62 / 62, receipts 59 / 59, flows 82 / 82, outage 8 / 8, anchor 8 / 8,
-fields 12 / 12 ([raw logs](test-evidence/2026-12-11-d9c2606/README.md)).
+Expected (2026-12-11 and again 2026-12-13 on `main` `509d3ee`): gateway 62 / 62, receipts 59 / 59, flows
+82 / 82, outage 8 / 8, anchor 8 / 8, fields 12 / 12 ([raw logs](test-evidence/2026-12-13-1d37e2e/README.md)). Pass
+`STACK_PID_FILE=<stack pid file>` to `test:outage` so the restarted IPFS nodes can be stopped by PID.

@@ -5,7 +5,9 @@ results are **reported by the tester**. They are kept apart from the automated r
 `npm run test:e2e`, `npm run test:gateway`, `npm run test:receipts`, `npm run test:flows`,
 `npm run test:outage`, `npm run test:anchor`, `npm run test:fields`), which never count as manual tests.
 An automated run never fills in a row of this file; the latest automated results are in
-[test-evidence/2026-12-11-d9c2606](test-evidence/2026-12-11-d9c2606/README.md).
+[test-evidence/2026-12-11-d9c2606](test-evidence/2026-12-11-d9c2606/README.md), repeated on the current
+`main` on 2026-12-13 ([test-evidence/2026-12-13-1d37e2e](test-evidence/2026-12-13-1d37e2e/README.md), same result). No manual run
+was added after 2026-12-08.
 
 Each run says which steps were done **in the user interface** and which were done **outside it** (a
 helper script calling the gateway API). A step done outside the interface proves the gateway and the
