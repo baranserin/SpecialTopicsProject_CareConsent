@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NotOfferedError } from "../api/gateway";
 import { USE_MOCK } from "../api/records";
 import { demoChainEvidence, loadDemoReceipts, loadReceipts } from "../api/receipts";
@@ -77,8 +77,13 @@ function verificationKey(v: Verification): string {
  */
 export function AccessHistory({ patient, live, demo = false }: { patient: Address; live: boolean; demo?: boolean }) {
   const [load, setLoad] = useState<LoadState>({ kind: "loading" });
+  // Only the newest load may update the page: an older, slower one (a second Refresh, another account,
+  // or React's double effect in development) must never replace a newer result.
+  const latestLoad = useRef(0);
 
   const refresh = useCallback(async () => {
+    const run = ++latestLoad.current;
+    const isLatest = () => run === latestLoad.current;
     setLoad({ kind: "loading" });
 
     // Receipts: GET /api/receipts with the gateway connected, labelled demo receipts otherwise.
@@ -142,9 +147,9 @@ export function AccessHistory({ patient, live, demo = false }: { patient: Addres
       }
 
       rows.sort((a, b) => (b.recordedAt ?? -1) - (a.recordedAt ?? -1));
-      setLoad({ kind: "ready", rows, gatewayNote });
+      if (isLatest()) setLoad({ kind: "ready", rows, gatewayNote });
     } catch {
-      setLoad({
+      if (isLatest()) setLoad({
         kind: "unavailable",
         detail: "The release events could not be read from the chain. Check that Anvil is running and the contracts are deployed.",
       });
@@ -153,6 +158,9 @@ export function AccessHistory({ patient, live, demo = false }: { patient: Addres
 
   useEffect(() => {
     void refresh();
+    return () => {
+      latestLoad.current += 1; // a load still running for an earlier patient or mode is ignored
+    };
   }, [refresh]);
 
   const counts = useMemo(() => {

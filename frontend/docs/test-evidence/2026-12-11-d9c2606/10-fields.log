@@ -1,0 +1,18 @@
+
+> careconsent-frontend@0.1.0 test:fields
+> node tests/gateway/fields.mjs
+
+PASS - the gateway accepts Medication (code) over two observations as terms (it is an allowed field)  [200 {"requestId":"0x569a6d336285596e4c72a0a79935a32f539e1e679374e54d215e80b023794629","kind":"research","requester":"0x15d34aaf54267db7d7c367839aaf71a00a2c6a65","re]
+PASS - the researcher signs in
+PASS - before the patient approves, the row reads 'Waiting for the patient' and has no Export button
+PASS - an export without a Research grant is refused by the gateway  [422]
+PASS - the patient signs in
+PASS - the patient sees that none of the two observations can hold Medication (code), named by their own record names  [None of these records can hold the requested fields. Fatigue (demo) · version 2, Fatigue (demo) · version 1 have no Medication (code), so the export would carry no value for them. You can still decide]
+PASS - a11y: the approval dialog with the field warning has no axe WCAG 2.1 A/AA violations
+PASS - the approval creates exactly one Research grant (purpose 2) to the researcher over the funded commitment  [["2"]]
+PASS - the researcher signs in again
+PASS - with the Research grant the row reads 'Approved' and offers Export
+PASS - the export shows two records with no Medication (code) value ('—'), and the receipt matches the chain  [["—","—"]]
+PASS - the fee is settled once (status Settled, patient +50); a second export is refused  [{"settled":true,"gain":"50","again":403,"relId":"0x2a35a605755909695890122f1647a0c18a21e6f573d51c0cbf13f25f22f3643d"}]
+
+12/12 checks passed
