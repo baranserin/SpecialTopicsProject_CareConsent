@@ -5,7 +5,7 @@
  "stage": "final",
  "stageLabel": "Final submission",
  "stageFills": "Everything in the proposal, brought up to date, plus the delivered system's evidence: which stories were delivered, what each objective achieved, test results and the release, validation with end users, and lessons learned. The work log covers the whole term.",
- "saved": "2026-12-10T19:22:37.264Z",
+ "saved": "2026-12-12T22:59:46.680Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -916,6 +916,62 @@
     "ref": "",
     "prev": "9060543460e4b378b4eb44b3fa294c013c95450e06aa12a40cd16f4575565d09",
     "hash": "63fc61eb75d3569dd41fd39b9d929db504fbbd4af99ee0b34e6fcd4e3f526ef2"
+   },
+   {
+    "seq": 55,
+    "ts": "2026-12-12T22:54:03.103Z",
+    "member": "Enes Malik Çolak",
+    "process": "P09",
+    "story": "",
+    "hours": 0.5,
+    "description": "Retrospective work on 11–12 December 2026. Reconciled evidence for all 29 approved acceptance cases against the merged application baseline. Updated the integration-readiness findings and candidate entry gates, keeping earlier component results attributable to their original revisions and recording the remaining verification gaps.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/be78646ba4cdad5d0a1807063a8e60485da3a961",
+    "kind": "work",
+    "ref": "",
+    "prev": "63fc61eb75d3569dd41fd39b9d929db504fbbd4af99ee0b34e6fcd4e3f526ef2",
+    "hash": "098f289ec9646d0a71e4b0ff24796b495dffeaf651ecfbe0054876de2b813148"
+   },
+   {
+    "seq": 56,
+    "ts": "2026-12-12T22:54:35.719Z",
+    "member": "Enes Malik Çolak",
+    "process": "P08",
+    "story": "",
+    "hours": 0.75,
+    "description": "Retrospective work on 12 December 2026. Set up the existing frontend, gateway, local Anvil and two private Kubo nodes on an isolated Windows stack. Corrected the local KEK setting and reran the smoke import. Registered 25 synthetic versions and matched their committed ciphertext digests on both nodes, yielding 50 node-level matches. Persisted-KEK restart provenance remained open.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/8434468597e0e5cc9e859cbf3a9224998413731e",
+    "kind": "work",
+    "ref": "",
+    "prev": "098f289ec9646d0a71e4b0ff24796b495dffeaf651ecfbe0054876de2b813148",
+    "hash": "c44fc7539e37d29c46acf3c002814f91d9f3899ed1266d380db4785ff0d3b3e1"
+   },
+   {
+    "seq": 57,
+    "ts": "2026-12-12T22:55:01.023Z",
+    "member": "Enes Malik Çolak",
+    "process": "P09",
+    "story": "",
+    "hours": 1,
+    "description": "Retrospective work on 12 December 2026. Ran existing portable, Python, Foundry, Maven and frontend checks. Documented the controlled, real-dependency and browser-shim execution levels and reconciled 451 Maven tests against 57 retained reports. Preserved the Windows symlink limitation, the original A5 failure and corrected retest, and the unresolved exit capture for the reported anchor suite.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/4ee8c034b8190e445a33e60f7702baef8fd3946b",
+    "kind": "work",
+    "ref": "",
+    "prev": "c44fc7539e37d29c46acf3c002814f91d9f3899ed1266d380db4785ff0d3b3e1",
+    "hash": "410f2efcc2659c5c846b099404b41d4aca4226d638273fad31787cf64d7d5b95"
+   },
+   {
+    "seq": 58,
+    "ts": "2026-12-12T22:56:02.973Z",
+    "member": "Enes Malik Çolak",
+    "process": "P09",
+    "story": "",
+    "hours": 1.25,
+    "description": "Retrospective work on 12 December 2026. Exercised the internal Chrome/MetaMask Clinical and Research workflows and recorded supplemental API and chain observations. Observed a 30-day Treatment grant, an anchored antibiotic query, confirmed revocation and denied replay, and separate V1/V2 grant results. Recorded one 10-credit Research settlement, duplicate-export denial with zero added payment, and the stale dashboard state.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/4ee8c034b8190e445a33e60f7702baef8fd3946b",
+    "kind": "work",
+    "ref": "",
+    "prev": "410f2efcc2659c5c846b099404b41d4aca4226d638273fad31787cf64d7d5b95",
+    "hash": "c9dfaf22bcc756deb9fc81e1e2c7a8a771d4a31615776aacdb0e61f3dc6e1d39"
    }
   ],
   "customers": [],
@@ -1647,12 +1703,12 @@
    "id": 1423204151
   },
   "importedFrom": {
-   "source": "CareConsent_Patient-Controlled_Health_Data_and_Aud_proposal.json",
-   "tool": "proposal_tool",
-   "version": "4.11.0",
-   "saved": "2026-12-08T19:26:55.904Z",
-   "stage": "proposal",
-   "at": "2026-12-10T19:19:50.196Z"
+   "source": "submission.json",
+   "tool": "project_submission",
+   "version": "2.2.0",
+   "saved": "2026-12-10T19:22:37.264Z",
+   "stage": "final",
+   "at": "2026-12-12T22:49:42.588Z"
   }
  }
 }

@@ -43,7 +43,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Meth
 
 ### Work log
 
-54 entries; chain intact; head fingerprint 63fc61eb75d3569dd41fd39b9d929db504fbbd4af99ee0b34e6fcd4e3f526ef2.
+58 entries; chain intact; head fingerprint c9dfaf22bcc756deb9fc81e1e2c7a8a771d4a31615776aacdb0e61f3dc6e1d39.
 
 | No. | Time (UTC) | Member | Process | Hours | What | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -101,6 +101,10 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Meth
 | 52 | 2026-12-08 17:36 | Hasan Samet Yurtbilir | Architecture definition | 0.75 | Updated docs/blockchain-justification.md baseline, off-chain gateway data boundaries, evidence provenance tables, and open integration items against post-PR #19 implementation and test reports. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/7a283bfedc5f491d92b6989f942002a1307cb7a1 |
 | 53 | 2026-12-08 19:14 | Elif Naz Akdora | Integration | 1 | Integrated encrypted receipt verification into Activity and Overview, added released record version IDs, and validated receipt integrity against gateway and blockchain commitments. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/28 |
 | 54 | 2026-12-08 19:15 | Elif Naz Akdora | Integration | 0.5 | Integrated clinical queries, treatment requests and research workflows with the gateway. Improved all three role interfaces and verified access control, receipt integrity, research export, settlement and IPFS failure handling through automated and manual tests. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/29 |
+| 55 | 2026-12-12 22:54 | Enes Malik Çolak | Verification | 0.5 | Retrospective work on 11–12 December 2026. Reconciled evidence for all 29 approved acceptance cases against the merged application baseline. Updated the integration-readiness findings and candidate entry gates, keeping earlier component results attributable to their original revisions and recording the remaining verification gaps. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/be78646ba4cdad5d0a1807063a8e60485da3a961 |
+| 56 | 2026-12-12 22:54 | Enes Malik Çolak | Integration | 0.75 | Retrospective work on 12 December 2026. Set up the existing frontend, gateway, local Anvil and two private Kubo nodes on an isolated Windows stack. Corrected the local KEK setting and reran the smoke import. Registered 25 synthetic versions and matched their committed ciphertext digests on both nodes, yielding 50 node-level matches. Persisted-KEK restart provenance remained open. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/8434468597e0e5cc9e859cbf3a9224998413731e |
+| 57 | 2026-12-12 22:55 | Enes Malik Çolak | Verification | 1 | Retrospective work on 12 December 2026. Ran existing portable, Python, Foundry, Maven and frontend checks. Documented the controlled, real-dependency and browser-shim execution levels and reconciled 451 Maven tests against 57 retained reports. Preserved the Windows symlink limitation, the original A5 failure and corrected retest, and the unresolved exit capture for the reported anchor suite. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/4ee8c034b8190e445a33e60f7702baef8fd3946b |
+| 58 | 2026-12-12 22:56 | Enes Malik Çolak | Verification | 1.25 | Retrospective work on 12 December 2026. Exercised the internal Chrome/MetaMask Clinical and Research workflows and recorded supplemental API and chain observations. Observed a 30-day Treatment grant, an anchored antibiotic query, confirmed revocation and denied replay, and separate V1/V2 grant results. Recorded one 10-credit Research settlement, duplicate-export denial with zero added payment, and the stale dashboard state. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/4ee8c034b8190e445a33e60f7702baef8fd3946b |
 
 ## 1. Mission
 

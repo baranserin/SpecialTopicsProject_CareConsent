@@ -1,0 +1,48 @@
+{
+  "case": "TC-SEC-001",
+  "surfaces": [
+    "chain calldata+events",
+    "contract state dump",
+    "IPFS envelopes (both nodes)",
+    "gateway database",
+    "routine logs",
+    "API: other roles and errors",
+    "API: research export",
+    "API: patient's own view"
+  ],
+  "matrix": [
+    {"markerClass": "clinical text", "hits": [0, 0, 0, 0, 0, 0, 0, 0]},
+    {"markerClass": "direct identifier", "hits": [0, 0, 0, 0, 0, 0, 0, 0]},
+    {"markerClass": "plaintext patient id", "hits": [0, 0, 0, 0, 0, 0, 0, 0]},
+    {"markerClass": "raw CID", "hits": [0, 0, 0, 0, 0, 0, 0, 0]},
+    {"markerClass": "data key (DEK)", "hits": [0, 0, 0, 0, 0, 0, 0, 0]},
+    {"markerClass": "wrapped key", "hits": [0, 0, 0, null, 0, 0, 0, 0]},
+    {"markerClass": "sealed CID", "hits": [0, 0, 0, null, 0, 0, 0, 0]},
+    {"markerClass": "GCM nonce", "hits": [0, 0, 0, 0, 0, 0, 0, 0]},
+    {"markerClass": "wallet private key", "hits": [0, 0, 0, 0, 0, 0, 0, 0]},
+    {"markerClass": "KEK", "hits": [0, 0, 0, 0, 0, 0, 0, 0]}
+  ],
+  "excludedCell": "null denotes a protected manifest exclusion",
+  "counts": {
+    "markerClasses": 10,
+    "surfaces": 8,
+    "measuredCells": 78,
+    "excludedCells": 2,
+    "forbiddenMatches": 0,
+    "reportedFailures": 0
+  },
+  "controls": {
+    "versionIdsOnChain": 25,
+    "ipfsEnvelopesScanned": 58,
+    "databaseCellsScanned": 2777,
+    "databaseCellsWithStudyPurpose": 1,
+    "logLinesWithAnchoredRelease": 7,
+    "logLinesScanned": 276,
+    "debugLogLinesScanned": 203,
+    "chainItemsScanned": 261,
+    "apiExchangesScanned": 23,
+    "researchExportRecords": 10,
+    "expectedSyntheticVersionCount": 25,
+    "markerInStoredPlaintext": true
+  }
+}
