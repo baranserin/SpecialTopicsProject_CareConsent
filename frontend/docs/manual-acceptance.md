@@ -6,7 +6,8 @@ results are **reported by the tester**. They are kept apart from the automated r
 `npm run test:outage`, `npm run test:anchor`, `npm run test:fields`), which never count as manual tests.
 An automated run never fills in a row of this file; the latest automated results are in
 [test-evidence/2026-12-11-d9c2606](test-evidence/2026-12-11-d9c2606/README.md), repeated on the current
-`main` on 2026-12-13 ([test-evidence/2026-12-13-1d37e2e](test-evidence/2026-12-13-1d37e2e/README.md), same result). No manual run
+`main` on 2026-12-13 ([test-evidence/2026-12-13-1d37e2e](test-evidence/2026-12-13-1d37e2e/README.md), same result) and after the
+acceptance-closure fixes ([test-evidence/2026-12-13-8a724b8](test-evidence/2026-12-13-8a724b8/README.md), 690 / 690). No manual run
 was added after 2026-12-08.
 
 Each run says which steps were done **in the user interface** and which were done **outside it** (a

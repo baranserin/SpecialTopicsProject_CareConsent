@@ -96,7 +96,7 @@ Not called: `GET /api/auth/session` (the token is in memory only; a reload signs
 - Which acceptance cases (`docs/acceptance-test-plan.md`) count the frontend runs as evidence: F covers
   TC-CON-001 C01–C05, TC-RES (terms, approval, export, one settlement, no duplicate), TC-ERR-002
   (settlement retry), S12 through a simulated 503; O covers S12/U04 with a real IPFS outage on the test
-  stack; R covers TC-AUD-001/002. Latest run, raw logs: [test-evidence/2026-12-13-1d37e2e](test-evidence/2026-12-13-1d37e2e/README.md) (630 / 630, 2026-12-13 on `main` `509d3ee`).
+  stack; R covers TC-AUD-001/002. Latest run, raw logs: [test-evidence/2026-12-13-8a724b8](test-evidence/2026-12-13-8a724b8/README.md) (690 / 690, 2026-12-13 at `8a724b8` on `main` `0e50e5d`; the earlier 630 checks unchanged).
 - IR-02 and IR-03 are done for the frontend: merged in PR #29 (scope before signature) and PR #28 (receipt
   rule on the encrypted bytes). IR-01 (protected release path) is exercised by every query, export and
   receipt suite against the gateway on `main`; its closure record in
