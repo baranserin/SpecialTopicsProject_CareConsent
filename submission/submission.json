@@ -5,7 +5,7 @@
  "stage": "final",
  "stageLabel": "Final submission",
  "stageFills": "Everything in the proposal, brought up to date, plus the delivered system's evidence: which stories were delivered, what each objective achieved, test results and the release, validation with end users, and lessons learned. The work log covers the whole term.",
- "saved": "2026-12-15T16:01:34.777Z",
+ "saved": "2026-12-15T16:45:52.926Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -1170,6 +1170,20 @@
     "ref": "",
     "prev": "d49f506841b894c982170ce2ed348108fe7e38656e46ef3fbdb5905885a2c63c",
     "hash": "f33d064327b30ee5d640773589d2dd247fc771ae71c7bfd2700d52493539aa25"
+   },
+   {
+    "seq": 73,
+    "ts": "2026-12-15T16:40:27.584Z",
+    "member": "Bahattin Baran Serin",
+    "process": "P09",
+    "story": "",
+    "hours": 0.75,
+    "description": "Management and support work: re-assessed all twelve stories against the merged main branch through PR 32 and recorded each delivery status with verified GitHub evidence links.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/19",
+    "kind": "work",
+    "ref": "",
+    "prev": "f33d064327b30ee5d640773589d2dd247fc771ae71c7bfd2700d52493539aa25",
+    "hash": "d0247b9531d3a8df96fada165cb0d4eec5f331662a7087b2d4c11da0dd9fa285"
    }
   ],
   "customers": [],
@@ -1901,13 +1915,87 @@
    "id": 1423204151
   },
   "importedFrom": {
-   "source": "CareConsent_Patient-Controlled_Health_Data_and_Aud_submission.json",
+   "source": "submission.json",
    "tool": "project_submission",
    "version": "2.2.0",
-   "saved": "2026-12-14T00:58:26.843Z",
+   "saved": "2026-12-15T16:01:34.777Z",
    "stage": "final",
-   "at": "2026-12-15T15:01:04.485Z"
+   "at": "2026-12-15T16:26:59.876Z"
   },
-  "release": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0-rc1"
+  "release": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0-rc1",
+  "storyDelivery": [
+   {
+    "story": "S1",
+    "status": "partial",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/docs/final/runtime-validation-report.md",
+    "note": "50/50 bundles (1,000 versions) imported and 20/20 Java rule/field negatives pass; awaiting live HTTP N01-   N20 no-write ledger, IR-04 partial-import recovery, second-member replay and peer sign-off."
+   },
+   {
+    "story": "S2",
+    "status": "partial",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/docs/test-reports/storage-acceptance.md",
+    "note": "1,000/1,000 AES-256-GCM dual-pinned round trips, 20/20 ST-X faults, 3/3 registry checks and 0/78 privacy   scan pass; awaiting TC-STO-003 manifest/key-unwrap evidence, second-member replay and peer sign-off."
+   },
+   {
+    "story": "S3",
+    "status": "partial",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/29",
+    "note": "Wallet-signed Treatment grants, IR-02 scope registration/linking, IR-05 session-race fix (PR #32), 76/76   contract and live flow checks pass; awaiting candidate C01-C05/C15a-b ledger, second-member replay and peer sign-   off."
+   },
+   {
+    "story": "S4",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/docs/contracts-test-report.md",
+    "status": "partial",
+    "note": " Owner revocation, 403 post-revoke replay denial, retained history, controlled HTTP C20 and UI retained-copy   notice pass; awaiting live paused-before-final-check C20 trace, second-member replay and peer sign-off."
+   },
+   {
+    "story": "S5",
+    "status": "partial",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32",
+    "note": "All five states and metadata-only pre-permission views verified in live flows (82/82), IR-05 delayed-auth   fix (15/15) and CC-11 leak check (16/16); awaiting manual expired-state observation, second-member replay and peer   sign-off."
+   },
+   {
+    "story": "S6",
+    "status": "partial",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/19",
+    "note": "T1 runs end to end in UI and gateway with Jena QF01-QF04, manual ordered Azithromycin/Nitrofurantoin result   and anchored receipt; awaiting live canonical 1-Dec window QF01-QF03, live N07 trace, second-member replay and peer   sign-off."
+   },
+   {
+    "story": "S7",
+    "status": "partial",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/docs/test-reports/performance.md",
+    "note": "T2-T5 run end to end through gateway/UI with Jena QF05-QF10, 100/100 latency run (p95 439 ms) and distinct   empty/denied/unavailable states; awaiting canonical QF05-QF10 live window disposition, concurrent cross-patient   isolation, second-member replay and peer sign-off."
+   },
+   {
+    "story": "S8",
+    "status": "partial",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/story-evidence-s8-s12.md",
+    "note": "IR-03 encrypted-byte receipt verification passes H01-H08 (59/59 automated, 9/9 manual Verified in M9) with   no-viewing notice; frontend owner recommends delivered once second-member Mode C replay, post-first-byte H07 note   and peer sign-off are recorded."
+   },
+   {
+    "story": "S9",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/acceptance-closure-frontend.md",
+    "status": "partial",
+    "note": "Funded terms, separate Research grant, Treatment-grant 403 denial, allowlisted projection and CC-12   screenshots (13/13) pass; awaiting live funded-refusal/refund walkthrough on canonical terms, second-member replay   and peer sign-off."
+   },
+   {
+    "story": "S10",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32",
+    "status": "partial",
+    "note": "One-time 10-credit settlement, duplicate-export 403, R01-R10 contract suite (23/23) and CC-13 Research UI   sync fix (15/15 + real MetaMask M11 retest) pass; awaiting candidate R01-R10 integrated ledger, second-member   replay and peer sign-off."
+   },
+   {
+    "story": "S11",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/docs/final/runtime-validation-report.md",
+    "note": "Manual V1/V2 correction (13/13 assertions), unchanged V1 commitment, 7/7 storage correction tests and   distinct old/new grants pass; awaiting same-pair DEK/nonce/CID freshness, explicit V2-under-V1 guard denial trace,   second-member replay and peer sign-off.",
+    "status": "partial"
+   },
+   {
+    "story": "S12",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/story-evidence-s8-s12.md",
+    "status": "partial",
+    "note": " Real dual-IPFS outage (8/8, 503 with safe retry), rejected receipt anchor (503, no event) and distinct UI   states pass; awaiting gateway key-unwrap failure (F03), dataset-cleanup-on-failure, stale-chain/duplicate-release   traces, second-member replay and peer sign-off."
+   }
+  ]
  }
 }
