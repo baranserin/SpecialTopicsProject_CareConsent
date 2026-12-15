@@ -53,6 +53,8 @@ class RecordsEndpointTest {
 
 	static final EvmAddress PATIENT = EvmAddress.of("0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC");
 
+	static final EvmAddress OTHER_PATIENT = EvmAddress.of("0x976EA74026E726554dB657fA54763abd0C3a0aa9");
+
 	static final Path ROOT = Path.of("..").toAbsolutePath().normalize();
 
 	static final FakeKuboNode NODE_A = start();
@@ -115,7 +117,11 @@ class RecordsEndpointTest {
 	}
 
 	String token(Role role) {
-		return "Bearer " + sessions.create(new VerifiedWallet(PATIENT, role, 31337)).token();
+		return token(PATIENT, role);
+	}
+
+	String token(EvmAddress wallet, Role role) {
+		return "Bearer " + sessions.create(new VerifiedWallet(wallet, role, 31337)).token();
 	}
 
 	static String fixture(String relative) {
@@ -267,13 +273,83 @@ class RecordsEndpointTest {
 	}
 
 	@Test
+	void anotherPatientCannotListInspectOrCorrectThisPatientsVersions() throws Exception {
+		String imported = importBundle(fixture("semantic/fixtures/valid/p01.fhir.json")).andReturn().getResponse()
+				.getContentAsString();
+		registerAll(imported);
+		String c04 = JsonPath.<List<String>>read(imported, "$[?(@.sourceResource == 'Condition/c04')].versionId").get(0);
+		long storedBefore = jdbc.sql("SELECT COUNT(*) FROM storage_manifest").query(Long.class).single();
+
+		String otherList = mvc.perform(get("/api/records").header("Authorization", token(OTHER_PATIENT, Role.PATIENT)))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+		assertThat(otherList).isEqualTo("[]");
+		assertThat(otherList).doesNotContain(c04, "Ciprofloxacin");
+		assertNoCid(otherList);
+
+		String otherRegBody = mvc.perform(get("/api/records/versions/" + c04 + "/registration")
+				.header("Authorization", token(OTHER_PATIENT, Role.PATIENT)))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.code").value("DENIED"))
+				.andReturn().getResponse().getContentAsString();
+		String unknownRegBody = mvc.perform(get("/api/records/versions/0x" + "ef".repeat(32) + "/registration")
+				.header("Authorization", token(OTHER_PATIENT, Role.PATIENT)))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.code").value("DENIED"))
+				.andReturn().getResponse().getContentAsString();
+		assertThat(otherRegBody).as("another patient's version and an unknown version get the same denial")
+				.isEqualTo(unknownRegBody);
+		assertNoCid(otherRegBody);
+
+		String otherCorrection = singleResourceBundle("semantic/fixtures/valid/p02.fhir.json", "Condition/c01");
+		mvc.perform(post("/api/records/versions/" + c04 + "/corrections")
+				.header("Authorization", token(OTHER_PATIENT, Role.PATIENT))
+				.contentType(MediaType.APPLICATION_JSON).content(otherCorrection))
+				.andExpect(status().isUnprocessableContent())
+				.andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+		assertThat(jdbc.sql("SELECT COUNT(*) FROM storage_manifest").query(Long.class).single()).isEqualTo(storedBefore);
+
+		mvc.perform(get("/api/records/versions/" + c04 + "/registration").header("Authorization", token(Role.CLINICIAN)))
+				.andExpect(status().isForbidden());
+		mvc.perform(get("/api/records/versions/" + c04 + "/registration").header("Authorization", token(Role.RESEARCHER)))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void mismatchedOnChainOwnerOrDigestWithholdsClinicalFields() throws Exception {
+		String imported = importBundle(fixture("semantic/fixtures/valid/p01.fhir.json")).andReturn().getResponse()
+				.getContentAsString();
+		String c04 = JsonPath.<List<String>>read(imported, "$[?(@.sourceResource == 'Condition/c04')].versionId").get(0);
+		String wrongDigest = "0x" + "11".repeat(32);
+		REGISTERED.put(Bytes32.fromHex(c04), new AnchoredVersion(Bytes32.fromHex(c04), PATIENT,
+				Bytes32.fromHex(wrongDigest), Bytes32.ZERO, 1_764_000_000L, false));
+
+		mvc.perform(get("/api/records/versions/" + c04 + "/registration").header("Authorization", token(Role.PATIENT)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.registered").value(true))
+				.andExpect(jsonPath("$.ownerMatches").value(true))
+				.andExpect(jsonPath("$.digestMatches").value(false));
+
+		String list = mvc.perform(get("/api/records").header("Authorization", token(Role.PATIENT)))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+		List<String> regState = JsonPath.read(list, "$[*].versions[?(@.versionId == '" + c04 + "')].registration");
+		List<String> summary = JsonPath.read(list, "$[*].versions[?(@.versionId == '" + c04 + "')].summary");
+		assertThat(regState).containsExactly("mismatch");
+		assertThat(summary).containsExactly("");
+		assertNoCid(list);
+	}
+
+	@Test
 	void malformedVersionIdsAreValidationFailures() throws Exception {
 		mvc.perform(get("/api/records/versions/0x1234/registration").header("Authorization", token(Role.PATIENT)))
 				.andExpect(status().isUnprocessableContent());
 	}
 
 	private static String singleResourceBundle(String sourceResource) {
-		String full = fixture("semantic/fixtures/valid/p01.fhir.json");
+		return singleResourceBundle("semantic/fixtures/valid/p01.fhir.json", sourceResource);
+	}
+
+	private static String singleResourceBundle(String fixturePath, String sourceResource) {
+		String full = fixture(fixturePath);
 		List<Object> entries = JsonPath.read(full, "$.entry");
 		Object patient = entries.get(0);
 		Object match = entries.stream().filter(e -> {
