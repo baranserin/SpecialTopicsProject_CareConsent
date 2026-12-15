@@ -1,6 +1,6 @@
 # CareConsent: Patient-Controlled Health Data and Auditable Sharing
 
-SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Method: BRSF software-development profile · Self-assessed grade 75/100
+SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Method: BRSF software-development profile · Self-assessed grade 80/100
 
 ## Team, roles and work distribution
 
@@ -43,7 +43,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Meth
 
 ### Work log
 
-72 entries; chain intact; head fingerprint f33d064327b30ee5d640773589d2dd247fc771ae71c7bfd2700d52493539aa25.
+73 entries; chain intact; head fingerprint d0247b9531d3a8df96fada165cb0d4eec5f331662a7087b2d4c11da0dd9fa285.
 
 | No. | Time (UTC) | Member | Process | Hours | What | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -119,6 +119,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Meth
 | 70 | 2026-12-14 00:57 | Ayset Mammadova | Implementation | 0.25 | Developed the Python-based CareConsent semantic reference engine (`semref.py`). Implemented FHIR validation (R01–R13), terminology mapping, FHIR-to-RDF transformation, opaque SHA-256 identifiers, and Turtle/JSON-LD serialization. Added independent evaluation of SPARQL query templates (T1–T5), covering patient isolation, grant-based access control, temporal filtering, and clinical status restrictions. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/f2dfc6c0f9352725fc1677d36bb841712cf64878/semantic/tools/semref.py |
 | 71 | 2026-12-15 15:06 | Bahattin Baran Serin | Transition | 0.5 | Wrote the setup guide, added a single command to start both private IPFS nodes, the local chain, contracts, gateway and frontend, and documented the development-only OpenAPI endpoint. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/cca7d62cffcf6dad61da26cc5a5bc4f1e260ea9c |
 | 72 | 2026-12-15 15:07 | Bahattin Baran Serin | Operation | 0.5 | Management and support work: moved the team to the new submission page, posted the first submission and tagged the v1.0.0-rc1 candidate release. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0-rc1 |
+| 73 | 2026-12-15 16:40 | Bahattin Baran Serin | Verification | 0.75 | Management and support work: re-assessed all twelve stories against the merged main branch through PR 32 and recorded each delivery status with verified GitHub evidence links. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/19 |
 
 ## 1. Mission
 
@@ -362,7 +363,20 @@ The mandatory demonstration will use Solidity contracts on Anvil, an isolated Et
 
 ### Stories delivered
 
-Not yet written.
+| Story | Status | Evidence (link) | Note |
+| --- | --- | --- | --- |
+| import a structured medication, allergy, condition or observation record | Partly delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/docs/final/runtime-validation-report.md | 50/50 bundles (1,000 versions) imported and 20/20 Java rule/field negatives pass; awaiting live HTTP N01-   N20 no-write ledger, IR-04 partial-import recovery, second-member replay and peer sign-off. |
+| store an encrypted and verifiable version of each accepted record | Partly delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/docs/test-reports/storage-acceptance.md | 1,000/1,000 AES-256-GCM dual-pinned round trips, 20/20 ST-X faults, 3/3 registry checks and 0/78 privacy   scan pass; awaiting TC-STO-003 manifest/key-unwrap evidence, second-member replay and peer sign-off. |
+| grant a named clinician access to selected versions until a chosen expiry | Partly delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/29 | Wallet-signed Treatment grants, IR-02 scope registration/linking, IR-05 session-race fix (PR #32), 76/76   contract and live flow checks pass; awaiting candidate C01-C05/C15a-b ledger, second-member replay and peer sign-   off. |
+| revoke an existing grant | Partly delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/docs/contracts-test-report.md |  Owner revocation, 403 post-revoke replay denial, retained history, controlled HTTP C20 and UI retained-copy   notice pass; awaiting live paused-before-final-check C20 trace, second-member replay and peer sign-off. |
+| see whether my requested access is pending, active, refused, expired or revoked | Partly delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32 | All five states and metadata-only pre-permission views verified in live flows (82/82), IR-05 delayed-auth   fix (15/15) and CC-11 leak check (16/16); awaiting manual expired-state observation, second-member replay and peer   sign-off. |
+| list recorded antibiotic use overlapping the previous twelve months | Partly delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/19 | T1 runs end to end in UI and gateway with Jena QF01-QF04, manual ordered Azithromycin/Nitrofurantoin result   and anchored receipt; awaiting live canonical 1-Dec window QF01-QF03, live N07 trace, second-member replay and peer   sign-off. |
+| review active recorded conditions, active allergies and dated symptom or exercise observations | Partly delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/docs/test-reports/performance.md | T2-T5 run end to end through gateway/UI with Jena QF05-QF10, 100/100 latency run (p95 439 ms) and distinct   empty/denied/unavailable states; awaiting canonical QF05-QF10 live window disposition, concurrent cross-patient   isolation, second-member replay and peer sign-off. |
+| inspect who received records through the gateway and when | Partly delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/story-evidence-s8-s12.md | IR-03 encrypted-byte receipt verification passes H01-H08 (59/59 automated, 9/9 manual Verified in M9) with   no-viewing notice; frontend owner recommends delivered once second-member Mode C replay, post-first-byte H07 note   and peer sign-off are recorded. |
+| request a narrow dataset for a stated study purpose and test-credit fee | Partly delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/acceptance-closure-frontend.md | Funded terms, separate Research grant, Treatment-grant 403 denial, allowlisted projection and CC-12   screenshots (13/13) pass; awaiting live funded-refusal/refund walkthrough on canonical terms, second-member replay   and peer sign-off. |
+| receive the agreed test-credit fee once for an approved research release | Partly delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32 | One-time 10-credit settlement, duplicate-export 403, R01-R10 contract suite (23/23) and CC-13 Research UI   sync fix (15/15 + real MetaMask M11 retest) pass; awaiting candidate R01-R10 integrated ledger, second-member   replay and peer sign-off. |
+| create a corrected version without silently changing earlier records | Partly delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/docs/final/runtime-validation-report.md | Manual V1/V2 correction (13/13 assertions), unchanged V1 commitment, 7/7 storage correction tests and   distinct old/new grants pass; awaiting same-pair DEK/nonce/CID freshness, explicit V2-under-V1 guard denial trace,   second-member replay and peer sign-off. |
+| receive a clear failure message when a safe release cannot be completed | Partly delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/story-evidence-s8-s12.md |  Real dual-IPFS outage (8/8, 503 with safe retry), rejected receipt anchor (503, no event) and distinct UI   states pass; awaiting gateway key-unwrap failure (F03), dataset-cleanup-on-failure, stale-chain/duplicate-release   traces, second-member replay and peer sign-off. |
 
 ### Objectives achieved
 
@@ -431,18 +445,18 @@ Repository: https://github.com/baranserin/SpecialTopicsProject_CareConsent — C
 | Backlog | 15% | 100/100 | 10 of 10 |
 | Course-specific | 5% | 100/100 | 1 of 1 |
 | Plan and references | 5% | 100/100 | 3 of 3 |
-| Delivery and evidence | 25% | 13/100 | 1 of 6 |
-| Overall | 100% | 75/100 |  |
+| Delivery and evidence | 25% | 33/100 | 2 of 6 |
+| Overall | 100% | 80/100 |  |
 
 ### Member grades (Final submission)
 
-Project grade 72.2 (50%), team grade 100 (20%), individual contribution (30%).
+Project grade 77.7 (50%), team grade 100 (20%), individual contribution (30%).
 
 | Member | Student number | Individual | Member grade |
 | --- | --- | --- | --- |
-| Bahattin Baran Serin | 2300006459 | 79 | 79.8 |
-| Elif Naz Akdora | 2300003761 | 79 | 79.8 |
-| Ayset Mammadova | 2300003102 | 79 | 79.8 |
-| Enes Malik Çolak | 2200005577 | 79 | 79.8 |
-| Hasan Samet Yurtbilir | 2100004509 | 79 | 79.8 |
+| Bahattin Baran Serin | 2300006459 | 79 | 82.6 |
+| Elif Naz Akdora | 2300003761 | 79 | 82.6 |
+| Ayset Mammadova | 2300003102 | 79 | 82.6 |
+| Enes Malik Çolak | 2200005577 | 79 | 82.6 |
+| Hasan Samet Yurtbilir | 2100004509 | 79 | 82.6 |
 
