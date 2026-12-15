@@ -43,7 +43,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Meth
 
 ### Work log
 
-74 entries; chain intact; head fingerprint f41ac9de36f97b52bc7453dd4424d1a13027b30bc20b00a842438b5c14db51da.
+76 entries; chain intact; head fingerprint 38f421f9acc9844c4cf53715ef4b3dd63d33e9470ac614fd17d92c4264381f97.
 
 | No. | Time (UTC) | Member | Process | Hours | What | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -121,6 +121,8 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Meth
 | 72 | 2026-12-15 15:07 | Bahattin Baran Serin | Operation | 0.5 | Management and support work: moved the team to the new submission page, posted the first submission and tagged the v1.0.0-rc1 candidate release. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0-rc1 |
 | 73 | 2026-12-15 16:40 | Bahattin Baran Serin | Verification | 0.75 | Management and support work: re-assessed all twelve stories against the merged main branch through PR 32 and recorded each delivery status with verified GitHub evidence links. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/19 |
 | 74 | 2026-12-15 17:57 | Bahattin Baran Serin | Verification | 1.5 | Closed the S2 definition-of-done gaps with ownership and digest checks, TC-STO-003/F03 manifest and key-unwrap boundary tests (438/438 Maven tests), independent reproduction links and a delivery evidence page (PR #34). | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/34 |
+| 75 | 2026-12-15 18:23 | Elif Naz Akdora | Verification | 1 | Fixed an Activity loading issue and added a regression test. Completed 630 frontend checks, saved raw test results and updated the acceptance documentation for S8 and S12. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/31 |
+| 76 | 2026-12-15 18:23 | Elif Naz Akdora | Implementation | 0.75 | Fixed research dashboard synchronization and wallet session handling. Added data isolation tests, completed 690 automated checks and manually verified research export and settlement using MetaMask. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32 |
 
 ## 1. Mission
 

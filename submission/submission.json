@@ -5,7 +5,7 @@
  "stage": "final",
  "stageLabel": "Final submission",
  "stageFills": "Everything in the proposal, brought up to date, plus the delivered system's evidence: which stories were delivered, what each objective achieved, test results and the release, validation with end users, and lessons learned. The work log covers the whole term.",
- "saved": "2026-12-15T18:00:07.821Z",
+ "saved": "2026-12-15T18:25:13.437Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -1198,6 +1198,34 @@
     "ref": "",
     "prev": "d0247b9531d3a8df96fada165cb0d4eec5f331662a7087b2d4c11da0dd9fa285",
     "hash": "f41ac9de36f97b52bc7453dd4424d1a13027b30bc20b00a842438b5c14db51da"
+   },
+   {
+    "seq": 75,
+    "ts": "2026-12-15T18:23:28.419Z",
+    "member": "Elif Naz Akdora",
+    "process": "P09",
+    "story": "",
+    "hours": 1,
+    "description": "Fixed an Activity loading issue and added a regression test. Completed 630 frontend checks, saved raw test results and updated the acceptance documentation for S8 and S12.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/31",
+    "kind": "work",
+    "ref": "",
+    "prev": "f41ac9de36f97b52bc7453dd4424d1a13027b30bc20b00a842438b5c14db51da",
+    "hash": "fb4473b0dc909086423ddff128474dd15d09a30e9de115d91ec6d819d16877c9"
+   },
+   {
+    "seq": 76,
+    "ts": "2026-12-15T18:23:52.615Z",
+    "member": "Elif Naz Akdora",
+    "process": "P07",
+    "story": "",
+    "hours": 0.75,
+    "description": "Fixed research dashboard synchronization and wallet session handling. Added data isolation tests, completed 690 automated checks and manually verified research export and settlement using MetaMask.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32",
+    "kind": "work",
+    "ref": "",
+    "prev": "fb4473b0dc909086423ddff128474dd15d09a30e9de115d91ec6d819d16877c9",
+    "hash": "38f421f9acc9844c4cf53715ef4b3dd63d33e9470ac614fd17d92c4264381f97"
    }
   ],
   "customers": [],
@@ -1929,12 +1957,12 @@
    "id": 1423204151
   },
   "importedFrom": {
-   "source": "submission.json",
+   "source": "submission (2).json",
    "tool": "project_submission",
    "version": "2.2.0",
-   "saved": "2026-12-15T16:45:52.926Z",
+   "saved": "2026-12-15T18:00:07.821Z",
    "stage": "final",
-   "at": "2026-12-15T17:54:51.589Z"
+   "at": "2026-12-15T18:21:30.274Z"
   },
   "release": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0-rc1",
   "storyDelivery": [
