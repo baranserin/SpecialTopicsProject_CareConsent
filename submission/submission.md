@@ -43,7 +43,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Meth
 
 ### Work log
 
-73 entries; chain intact; head fingerprint d0247b9531d3a8df96fada165cb0d4eec5f331662a7087b2d4c11da0dd9fa285.
+74 entries; chain intact; head fingerprint f41ac9de36f97b52bc7453dd4424d1a13027b30bc20b00a842438b5c14db51da.
 
 | No. | Time (UTC) | Member | Process | Hours | What | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -120,6 +120,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Meth
 | 71 | 2026-12-15 15:06 | Bahattin Baran Serin | Transition | 0.5 | Wrote the setup guide, added a single command to start both private IPFS nodes, the local chain, contracts, gateway and frontend, and documented the development-only OpenAPI endpoint. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/cca7d62cffcf6dad61da26cc5a5bc4f1e260ea9c |
 | 72 | 2026-12-15 15:07 | Bahattin Baran Serin | Operation | 0.5 | Management and support work: moved the team to the new submission page, posted the first submission and tagged the v1.0.0-rc1 candidate release. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0-rc1 |
 | 73 | 2026-12-15 16:40 | Bahattin Baran Serin | Verification | 0.75 | Management and support work: re-assessed all twelve stories against the merged main branch through PR 32 and recorded each delivery status with verified GitHub evidence links. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/19 |
+| 74 | 2026-12-15 17:57 | Bahattin Baran Serin | Verification | 1.5 | Closed the S2 definition-of-done gaps with ownership and digest checks, TC-STO-003/F03 manifest and key-unwrap boundary tests (438/438 Maven tests), independent reproduction links and a delivery evidence page (PR #34). | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/34 |
 
 ## 1. Mission
 
@@ -366,7 +367,7 @@ The mandatory demonstration will use Solidity contracts on Anvil, an isolated Et
 | Story | Status | Evidence (link) | Note |
 | --- | --- | --- | --- |
 | import a structured medication, allergy, condition or observation record | Partly delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/docs/final/runtime-validation-report.md | 50/50 bundles (1,000 versions) imported and 20/20 Java rule/field negatives pass; awaiting live HTTP N01-   N20 no-write ledger, IR-04 partial-import recovery, second-member replay and peer sign-off. |
-| store an encrypted and verifiable version of each accepted record | Partly delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/docs/test-reports/storage-acceptance.md | 1,000/1,000 AES-256-GCM dual-pinned round trips, 20/20 ST-X faults, 3/3 registry checks and 0/78 privacy   scan pass; awaiting TC-STO-003 manifest/key-unwrap evidence, second-member replay and peer sign-off. |
+| store an encrypted and verifiable version of each accepted record | Delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/34 | TC-STO-001/002/003, TC-SEC-001, F03 passed (438/438 Maven + 1,000/1,000 live acceptance); independently reproduced by Enes (2026-12-12) and Hasan (2026-12-08); S2 evidence merged in PR #34 (closes #33). |
 | grant a named clinician access to selected versions until a chosen expiry | Partly delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/29 | Wallet-signed Treatment grants, IR-02 scope registration/linking, IR-05 session-race fix (PR #32), 76/76   contract and live flow checks pass; awaiting candidate C01-C05/C15a-b ledger, second-member replay and peer sign-   off. |
 | revoke an existing grant | Partly delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/docs/contracts-test-report.md |  Owner revocation, 403 post-revoke replay denial, retained history, controlled HTTP C20 and UI retained-copy   notice pass; awaiting live paused-before-final-check C20 trace, second-member replay and peer sign-off. |
 | see whether my requested access is pending, active, refused, expired or revoked | Partly delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32 | All five states and metadata-only pre-permission views verified in live flows (82/82), IR-05 delayed-auth   fix (15/15) and CC-11 leak check (16/16); awaiting manual expired-state observation, second-member replay and peer   sign-off. |
@@ -454,7 +455,7 @@ Project grade 77.7 (50%), team grade 100 (20%), individual contribution (30%).
 
 | Member | Student number | Individual | Member grade |
 | --- | --- | --- | --- |
-| Bahattin Baran Serin | 2300006459 | 79 | 82.6 |
+| Bahattin Baran Serin | 2300006459 | 100 | 88.9 |
 | Elif Naz Akdora | 2300003761 | 79 | 82.6 |
 | Ayset Mammadova | 2300003102 | 79 | 82.6 |
 | Enes Malik Çolak | 2200005577 | 79 | 82.6 |
