@@ -43,7 +43,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Meth
 
 ### Work log
 
-77 entries; chain intact; head fingerprint 36b9ee94d0213b4f52c425e1ce7bdd49e63db2ca2837b4af35edaa32bc7a21c4.
+78 entries; chain intact; head fingerprint 2ea34d5688b5a15b5e1c57952f8ac3ce877a7f89f5b30e1f2a61b4da51b25073.
 
 | No. | Time (UTC) | Member | Process | Hours | What | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -124,6 +124,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Meth
 | 75 | 2026-12-15 18:23 | Elif Naz Akdora | Verification | 1 | Fixed an Activity loading issue and added a regression test. Completed 630 frontend checks, saved raw test results and updated the acceptance documentation for S8 and S12. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/31 |
 | 76 | 2026-12-15 18:23 | Elif Naz Akdora | Implementation | 0.75 | Fixed research dashboard synchronization and wallet session handling. Added data isolation tests, completed 690 automated checks and manually verified research export and settlement using MetaMask. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32 |
 | 77 | 2026-12-16 08:16 | Bahattin Baran Serin | Verification | 1 | Verified corrected record versions end to end (TC-VER-001, S11-DoD4): fresh DEK, nonce and CID, untouched predecessor and registry entry, explicit refusal of the correction under an older grant, and zero planted-marker leakage (443/443 Maven tests, PR #36). | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/36 |
+| 78 | 2026-12-16 08:47 | Bahattin Baran Serin | Maintenance | 1.5 | Made interrupted record imports resumable (IR-04): a repeated bundle reuses already stored versions via a  KEK-derived HMAC batch checkpoint, reports truthful 503 partial progress and creates no duplicates (450/450 Maven tests). | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/37 |
 
 ## 1. Mission
 
