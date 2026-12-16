@@ -24,6 +24,7 @@ import org.junit.jupiter.api.io.TempDir;
 import com.careconsent.gateway.api.ValidationFailedException;
 import com.careconsent.gateway.ids.Bytes32;
 import com.careconsent.gateway.ids.EvmAddress;
+import com.careconsent.gateway.manifest.ImportBatchRepository;
 import com.careconsent.gateway.records.ForeignPatientException;
 import com.careconsent.gateway.records.PatientDirectory;
 import com.careconsent.gateway.records.RecordsProperties;
@@ -60,7 +61,8 @@ class HealthRecordImporterTest {
 	HealthRecordImporter importer(Map<String, String> configuredBindings) {
 		directory = new PatientDirectory(new RecordsProperties(configuredBindings), fx.jdbc, fx.keys);
 		return new HealthRecordImporter(new FhirImportValidator(), new FhirRdfMapper(), FhirRdfMapperTest.shapes,
-				directory, fx.pipeline, Clock.fixed(Instant.parse("2026-12-01T12:00:00Z"), ZoneOffset.UTC));
+				directory, fx.pipeline, fx.keys, fx.manifest, new ImportBatchRepository(fx.jdbc), fx.anchors,
+				Clock.fixed(Instant.parse("2026-12-01T12:00:00Z"), ZoneOffset.UTC));
 	}
 
 	@AfterEach
