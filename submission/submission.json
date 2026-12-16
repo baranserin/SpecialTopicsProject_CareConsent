@@ -5,7 +5,7 @@
  "stage": "final",
  "stageLabel": "Final submission",
  "stageFills": "Everything in the proposal, brought up to date, plus the delivered system's evidence: which stories were delivered, what each objective achieved, test results and the release, validation with end users, and lessons learned. The work log covers the whole term.",
- "saved": "2026-12-16T08:17:52.008Z",
+ "saved": "2026-12-16T08:53:11.975Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -1240,6 +1240,20 @@
     "ref": "",
     "prev": "38f421f9acc9844c4cf53715ef4b3dd63d33e9470ac614fd17d92c4264381f97",
     "hash": "36b9ee94d0213b4f52c425e1ce7bdd49e63db2ca2837b4af35edaa32bc7a21c4"
+   },
+   {
+    "seq": 78,
+    "ts": "2026-12-16T08:47:39.642Z",
+    "member": "Bahattin Baran Serin",
+    "process": "P13",
+    "story": "S1",
+    "hours": 1.5,
+    "description": "Made interrupted record imports resumable (IR-04): a repeated bundle reuses already stored versions via a\n KEK-derived HMAC batch checkpoint, reports truthful 503 partial progress and creates no duplicates (450/450 Maven tests).",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/37",
+    "kind": "work",
+    "ref": "",
+    "prev": "36b9ee94d0213b4f52c425e1ce7bdd49e63db2ca2837b4af35edaa32bc7a21c4",
+    "hash": "2ea34d5688b5a15b5e1c57952f8ac3ce877a7f89f5b30e1f2a61b4da51b25073"
    }
   ],
   "customers": [],
@@ -1974,9 +1988,9 @@
    "source": "submission.json",
    "tool": "project_submission",
    "version": "2.2.0",
-   "saved": "2026-12-15T18:25:13.437Z",
+   "saved": "2026-12-16T08:17:52.008Z",
    "stage": "final",
-   "at": "2026-12-16T08:02:04.128Z"
+   "at": "2026-12-16T08:45:59.939Z"
   },
   "release": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0-rc1",
   "storyDelivery": [
