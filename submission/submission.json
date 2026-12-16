@@ -5,7 +5,7 @@
  "stage": "final",
  "stageLabel": "Final submission",
  "stageFills": "Everything in the proposal, brought up to date, plus the delivered system's evidence: which stories were delivered, what each objective achieved, test results and the release, validation with end users, and lessons learned. The work log covers the whole term.",
- "saved": "2026-12-16T08:53:11.975Z",
+ "saved": "2026-12-16T10:06:41.576Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -1254,6 +1254,20 @@
     "ref": "",
     "prev": "36b9ee94d0213b4f52c425e1ce7bdd49e63db2ca2837b4af35edaa32bc7a21c4",
     "hash": "2ea34d5688b5a15b5e1c57952f8ac3ce877a7f89f5b30e1f2a61b4da51b25073"
+   },
+   {
+    "seq": 79,
+    "ts": "2026-12-16T10:05:43.477Z",
+    "member": "Bahattin Baran Serin",
+    "process": "P09",
+    "story": "S2",
+    "hours": 1,
+    "description": "Compiled the measured results for objectives O1-O6 and the verified team automated test\ntotals (1,305/1,305 across 470 backend, 76 Foundry, 69 semantic and 690 frontend checks) with links to the acceptance, privacy, contract and latency reports.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/README.md",
+    "kind": "work",
+    "ref": "",
+    "prev": "2ea34d5688b5a15b5e1c57952f8ac3ce877a7f89f5b30e1f2a61b4da51b25073",
+    "hash": "a56c3651ff6f370d9bf29b699e29f71f9f93414d04184d0b3cc2bd7b629d0645"
    }
   ],
   "customers": [],
@@ -1988,9 +2002,9 @@
    "source": "submission.json",
    "tool": "project_submission",
    "version": "2.2.0",
-   "saved": "2026-12-16T08:17:52.008Z",
+   "saved": "2026-12-16T08:53:11.975Z",
    "stage": "final",
-   "at": "2026-12-16T08:45:59.939Z"
+   "at": "2026-12-16T09:57:29.909Z"
   },
   "release": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0-rc1",
   "storyDelivery": [
@@ -2066,6 +2080,41 @@
     "status": "partial",
     "note": " Real dual-IPFS outage (8/8, 503 with safe retry), rejected receipt anchor (503, no event) and distinct UI   states pass; awaiting gateway key-unwrap failure (F03), dataset-cleanup-on-failure, stale-chain/duplicate-release   traces, second-member replay and peer sign-off."
    }
-  ]
+  ],
+  "objectiveResults": [
+   {
+    "objective": "O1",
+    "achieved": "50/50 synthetic patient bundles and 1,000/1,000 clinical resources (250 per type) validated, mapped through\nJava/Jena SHACL, stored and registered; 20/20 malformed fixtures (N01-N20) rejected with exact expected\nrule/field and 0 pins/manifest writes in Java importer tests; Python reference 39/39 + 30/30 unit tests pass;\nIR-04 resumable import added (PR #37).",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/final/objective-evaluation-record.md"
+   },
+   {
+    "objective": "O2",
+    "achieved": "1,000/1,000 AES-256-GCM dual-pinned encrypted round trips with fresh DEK/nonce/CID and digest-before-decrypt; 20/20 ST-X tampered/wrong-key faults + 3/3 registry subcases rejected (409/503, 0 plaintext/key leak); 0/78 forbidden markers in TC-SEC-001 chain/log/DB/IPFS scan; TC-STO-003/F03 and TC-VER-001 verified (PR #34, #36). Target met.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/storage-acceptance.md"
+   },
+   {
+    "objective": "O3",
+    "achieved": "100% of executed denial controls returned no clinical data or key across 27/27 ConsentGuard matrix tests, 76/76\nFoundry contract tests (C24-C27, strict T-1/T expiry, revocation), 48 HTTP access/release/boundary tests (incl.\nC20 prepared-response discard and V2-under-V1 refusal), 82/82 live flows, and live revoked-grant 403 replay.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/contracts-test-report.md"
+   },
+   {
+    "objective": "O4",
+    "achieved": "10/10 exact ordered Jena fixture matches (QF01-QF10), 7/7 API-expressible HTTP matches with zero cross-patient leakage; 100/100 live anchored releases with nearest-rank p95 = 439.1 ms (Baran, 7 Dec) and 503.5 ms (Enes, 12 Dec) vs 3,000 ms target; 59/59 encrypted-byte receipt verification checks + 9/9 manual Verified Activity entries.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/performance.md"
+   },
+   {
+    "objective": "O5",
+    "achieved": "23/23 ResearchSettlement Foundry tests (R01-R10 incl. R04a/b, R09a/b, R10) and 14/14 gateway Research HTTP tests pass with exact one-time fee credit and 0 transfer on denied/unfunded/duplicate calls; live Chrome/MetaMask run verified 10-credit settlement (blocks 32-35), 403 duplicate export, and CC-13 UI sync fix (15/15, PR #32).",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/contracts-test-report.md"
+   },
+   {
+    "objective": "O6",
+    "achieved": "All merged modules trace to A1-A5 and E1-E6 (RTM validated: 47 requirements, 29 cases, 221 links); 100% synthetic fixtures (50 bundles / 1,000 resources), local Anvil (31337), private dual Kubo, and valueless test credits only; 0 excluded clinical/real-money integrations; independently reproduced across 4 team members' machines.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/requirements-traceability-matrix.md"
+   }
+  ],
+  "testsRun": "1305",
+  "testsPassed": "1305",
+  "testReport": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/README.md"
  }
 }
