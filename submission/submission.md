@@ -1,6 +1,6 @@
 # CareConsent: Patient-Controlled Health Data and Auditable Sharing
 
-SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Method: BRSF software-development profile · Self-assessed grade 91.7/100
+SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Method: BRSF software-development profile · Self-assessed grade 95/100
 
 ## Team, roles and work distribution
 
@@ -43,7 +43,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Meth
 
 ### Work log
 
-80 entries; chain intact; head fingerprint a4512be61be57aadf699a59a2aa4c0c9e2c5d44fb0c83bd3a95cd1e81812816d.
+81 entries; chain intact; head fingerprint 7a75deff496b858f4d9722ac887f70686cb2f849d7ae25dea34aea6bfecf19eb.
 
 | No. | Time (UTC) | Member | Process | Hours | What | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -127,12 +127,15 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Meth
 | 78 | 2026-12-16 08:47 | Bahattin Baran Serin | Maintenance | 1.5 | Made interrupted record imports resumable (IR-04): a repeated bundle reuses already stored versions via a  KEK-derived HMAC batch checkpoint, reports truthful 503 partial progress and creates no duplicates (450/450 Maven tests). | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/37 |
 | 79 | 2026-12-16 10:05 | Bahattin Baran Serin | Verification | 1 | Compiled the measured results for objectives O1-O6 and the verified team automated test totals (1,305/1,305 across 470 backend, 76 Foundry, 69 semantic and 690 frontend checks) with links to the acceptance, privacy, contract and latency reports. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/README.md |
 | 80 | 2026-12-16 10:38 | Bahattin Baran Serin | Validation | 0.5 | Ran an end-user validation session (P-01) with a radiology technician acting as a patient on the live CareConsent stack and recorded task observations, ratings, usability findings and lessons learned. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/issues/38 |
+| 81 | 2026-12-16 11:17 | Bahattin Baran Serin | Validation | 0.5 | Conducted an online video-conference customer and domain-expert interview on 2026-12-16 with an Internal Medicine Specialist Physician (anonymous by consent) and recorded the customer entry and clinician validation findings. |  |
 
 ## 1. Mission
 
 ### Customer
 
-Not yet written.
+| Customer (organisation or role) | Contact person or role | How and when you reached them | Relation | What they get from it |
+| --- | --- | --- | --- | --- |
+| Internal Medicine Specialist Physician (outpatient chronic-care clinic) | Internal Medicine Specialist Physician (anonymous by consent; chronic-care follow-up) | Introduced by a radiology technician from the same hospital; online video conference interview on 2026-12-16 | Client who orders it | Patient-approved, time-limited, scoped clinical query access (e.g., 12-month antibiotic history, active allergies and chronic conditions) without whole-file clutter, plus a prototype walkthrough and summary of project findings. |
 
 ### End users
 
@@ -404,7 +407,8 @@ The mandatory demonstration will use Solidity contracts on Anvil, an isolated Et
 
 | End-user group | Date | Findings |
 | --- | --- | --- |
-| Patients (end user) | 2026-12-10 | P-01, a radiology technician acting as a patient (healthcare professional, not a physician; in person, about 30 min, on the live local stack). Viewing "My records" and choosing which incoming requests to allow was easy and felt familiar from hospital examination lists. The participant hesitated at wallet connection and at every transaction signature (gas, nonce) and needed reassurance before confirming. The participant correctly explained a grant in her own words: only the selected records, for a limited period, for treatment or research, with only the answer needed rather than the whole file, and no new queries after expiry or revocation. Active/Revoked labels and the Verified mark in Activity were clear and built trust, but the few seconds of waiting for chain confirmation felt like a frozen screen. Denied and no-match messages were clear; gateway, chain and integrity/unavailable errors used technical terms. The biggest problem was the two-step flow (upload, then "Register pending records" with the wallet; the same again for grants); the participant suggested a single "Approve and share" action. Ratings 1-5: understandability 4, confidence in the displayed state 4, error messages 4. |
+| Patients (end user) | 2026-12-10 | P-01, a radiology technician acting as a patient (healthcare professional, not a physician; in person, about 30 min, on the live local stack). Viewing "My records" and choosing which incoming requests to allow was easy and felt familiar from hospital examination lists. The participant hesitated at wallet connection and at every transaction signature (gas, nonce) and needed reassurance before confirming. The participant correctly explained a grant in her own words: only the selected records, for a limited period, for treatment or research, with only the answer needed rather than the whole file, and no new queries after expiry or revocation. Active/Revoked labels and the Verified mark in Activity were clear and built trust, but the few seconds of waiting for chain confirmation felt like a frozen screen. Denied and no-match messages were clear; gateway, chain and integrity/unavailable errors used technical terms. The biggest problem was the two-step flow (upload, then "Register pending records" with the wallet; the same again for grants); the participant suggested a single "Approve and share" action. Ratings 1-5: understandability 4, confidence in the displayed state 4, error messages 3. |
+| Clinicians (end user) | 2026-12-16 | Domain-expert evaluation via online video conference with an Internal Medicine Specialist Physician (chronic-disease follow-up and outpatient clinic; referred by the same hospital's radiology technician; listed anonymously by consent). The physician found patient-controlled, time-limited, selective sharing of chronic-care data (such as 12-month antibiotic history, allergies and chronic diagnoses) clinically valuable for reducing consultation time lost gathering fragmented records across facilities. Returning scoped answers to structured clinical questions (T1-T5) instead of whole-file dumps and automatic access expiry were viewed positively for both patient privacy and avoiding data clutter. For high-volume outpatient clinics, the physician noted that wallet and transaction-signing steps must be integrated invisibly into the Hospital Information System (HIS/HBYS); once such integration is in place, the physician stated they would definitely want such a system used for their patients. |
 
 ### Lessons learned
 
@@ -454,7 +458,7 @@ Repository: https://github.com/baranserin/SpecialTopicsProject_CareConsent — C
 | Part | Weight | Grade | Criteria met |
 | --- | --- | --- | --- |
 | Team and work | 10% | 100/100 | 12 of 12 |
-| Mission | 10% | 67/100 | 5 of 7 |
+| Mission | 10% | 100/100 | 7 of 7 |
 | Scope | 10% | 100/100 | 8 of 8 |
 | Goal | 10% | 100/100 | 7 of 7 |
 | Objective | 10% | 100/100 | 3 of 3 |
@@ -462,17 +466,17 @@ Repository: https://github.com/baranserin/SpecialTopicsProject_CareConsent — C
 | Course-specific | 5% | 100/100 | 1 of 1 |
 | Plan and references | 5% | 100/100 | 3 of 3 |
 | Delivery and evidence | 25% | 80/100 | 5 of 6 |
-| Overall | 100% | 91.7/100 |  |
+| Overall | 100% | 95/100 |  |
 
 ### Member grades (Final submission)
 
-Project grade 90.8 (50%), team grade 100 (20%), individual contribution (30%).
+Project grade 94.4 (50%), team grade 100 (20%), individual contribution (30%).
 
 | Member | Student number | Individual | Member grade |
 | --- | --- | --- | --- |
-| Bahattin Baran Serin | 2300006459 | 100 | 95.4 |
-| Elif Naz Akdora | 2300003761 | 79 | 89.1 |
-| Ayset Mammadova | 2300003102 | 79 | 89.1 |
-| Enes Malik Çolak | 2200005577 | 79 | 89.1 |
-| Hasan Samet Yurtbilir | 2100004509 | 79 | 89.1 |
+| Bahattin Baran Serin | 2300006459 | 100 | 97.2 |
+| Elif Naz Akdora | 2300003761 | 79 | 90.9 |
+| Ayset Mammadova | 2300003102 | 79 | 90.9 |
+| Enes Malik Çolak | 2200005577 | 79 | 90.9 |
+| Hasan Samet Yurtbilir | 2100004509 | 79 | 90.9 |
 
