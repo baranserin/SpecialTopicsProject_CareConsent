@@ -43,7 +43,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Meth
 
 ### Work log
 
-76 entries; chain intact; head fingerprint 38f421f9acc9844c4cf53715ef4b3dd63d33e9470ac614fd17d92c4264381f97.
+77 entries; chain intact; head fingerprint 36b9ee94d0213b4f52c425e1ce7bdd49e63db2ca2837b4af35edaa32bc7a21c4.
 
 | No. | Time (UTC) | Member | Process | Hours | What | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -123,6 +123,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Meth
 | 74 | 2026-12-15 17:57 | Bahattin Baran Serin | Verification | 1.5 | Closed the S2 definition-of-done gaps with ownership and digest checks, TC-STO-003/F03 manifest and key-unwrap boundary tests (438/438 Maven tests), independent reproduction links and a delivery evidence page (PR #34). | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/34 |
 | 75 | 2026-12-15 18:23 | Elif Naz Akdora | Verification | 1 | Fixed an Activity loading issue and added a regression test. Completed 630 frontend checks, saved raw test results and updated the acceptance documentation for S8 and S12. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/31 |
 | 76 | 2026-12-15 18:23 | Elif Naz Akdora | Implementation | 0.75 | Fixed research dashboard synchronization and wallet session handling. Added data isolation tests, completed 690 automated checks and manually verified research export and settlement using MetaMask. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32 |
+| 77 | 2026-12-16 08:16 | Bahattin Baran Serin | Verification | 1 | Verified corrected record versions end to end (TC-VER-001, S11-DoD4): fresh DEK, nonce and CID, untouched predecessor and registry entry, explicit refusal of the correction under an older grant, and zero planted-marker leakage (443/443 Maven tests, PR #36). | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/36 |
 
 ## 1. Mission
 
@@ -378,7 +379,7 @@ The mandatory demonstration will use Solidity contracts on Anvil, an isolated Et
 | inspect who received records through the gateway and when | Partly delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/story-evidence-s8-s12.md | IR-03 encrypted-byte receipt verification passes H01-H08 (59/59 automated, 9/9 manual Verified in M9) with   no-viewing notice; frontend owner recommends delivered once second-member Mode C replay, post-first-byte H07 note   and peer sign-off are recorded. |
 | request a narrow dataset for a stated study purpose and test-credit fee | Partly delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/acceptance-closure-frontend.md | Funded terms, separate Research grant, Treatment-grant 403 denial, allowlisted projection and CC-12   screenshots (13/13) pass; awaiting live funded-refusal/refund walkthrough on canonical terms, second-member replay   and peer sign-off. |
 | receive the agreed test-credit fee once for an approved research release | Partly delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32 | One-time 10-credit settlement, duplicate-export 403, R01-R10 contract suite (23/23) and CC-13 Research UI   sync fix (15/15 + real MetaMask M11 retest) pass; awaiting candidate R01-R10 integrated ledger, second-member   replay and peer sign-off. |
-| create a corrected version without silently changing earlier records | Partly delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/docs/final/runtime-validation-report.md | Manual V1/V2 correction (13/13 assertions), unchanged V1 commitment, 7/7 storage correction tests and   distinct old/new grants pass; awaiting same-pair DEK/nonce/CID freshness, explicit V2-under-V1 guard denial trace,   second-member replay and peer sign-off. |
+| create a corrected version without silently changing earlier records | Delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/36 | TC-VER-001 & S11-DoD1..DoD4 passed: same-pair DEK/nonce/CID/digest freshness, untouched V1, explicit V2-under-V1 guard & HTTP refusal, planted-marker 0-leak audit (443/443 Maven), live V1/V2 13/13 (Enes), 76/76 Foundry (Hasan) and My records Current/Superseded UI (Elif); merged in PR #36 (closes #35). |
 | receive a clear failure message when a safe release cannot be completed | Partly delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/story-evidence-s8-s12.md |  Real dual-IPFS outage (8/8, 503 with safe retry), rejected receipt anchor (503, no event) and distinct UI   states pass; awaiting gateway key-unwrap failure (F03), dataset-cleanup-on-failure, stale-chain/duplicate-release   traces, second-member replay and peer sign-off. |
 
 ### Objectives achieved
