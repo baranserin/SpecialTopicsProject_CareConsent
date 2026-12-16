@@ -128,6 +128,16 @@ cp .env.example .env      # then fill in the values you need
 Profiles: the default profile uses an in-memory database (used by the tests); `dev` keeps data under
 `backend/data/` (git-ignored).
 
+### Resumable record imports (IR-04)
+
+`POST /api/records/import` checkpoints each stored resource of an accepted FHIR bundle in `import_batch`
+under a KEK-derived HMAC of `(ownerAddress, canonical bundle)` (no clinical fields or unkeyed hashes are
+stored). If IPFS, the key service, or the database fails part-way through, the `503 UNAVAILABLE` response
+reports `storedCount`, `totalCount`, and `storedVersionIds` (already visible as `pending` in
+`GET /api/records`). Retrying the same bundle reuses the stored versions and completes only the missing
+ones without creating duplicates. Single-resource corrections (`POST /api/records/versions/{id}/corrections`)
+are outside batch recovery.
+
 ### Key-encryption key (KEK)
 
 The KEK is a file of exactly 32 random bytes. It wraps every per-version data key, so losing it

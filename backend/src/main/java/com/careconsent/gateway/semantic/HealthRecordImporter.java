@@ -5,11 +5,15 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
 import java.util.function.UnaryOperator;
 
 import org.apache.jena.rdf.model.Model;
@@ -19,17 +23,26 @@ import org.apache.jena.riot.RDFDataMgr;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 
 import com.careconsent.gateway.api.ValidationFailedException;
+import com.careconsent.gateway.chain.ChainUnavailableException;
+import com.careconsent.gateway.chain.VersionAnchors;
 import com.careconsent.gateway.crypto.Digests;
 import com.careconsent.gateway.ids.Bytes32;
 import com.careconsent.gateway.ids.EvmAddress;
+import com.careconsent.gateway.keys.KeyService;
+import com.careconsent.gateway.keys.KeyServiceException;
+import com.careconsent.gateway.manifest.ImportBatchRepository;
+import com.careconsent.gateway.manifest.StorageManifestEntry;
+import com.careconsent.gateway.manifest.StorageManifestRepository;
 import com.careconsent.gateway.records.PatientDirectory;
 import com.careconsent.gateway.semantic.FhirImportValidator.Violation;
 import com.careconsent.gateway.semantic.ImportRejectedException.ImportError;
 import com.careconsent.gateway.semantic.ShapesCheck.ShapeViolation;
 import com.careconsent.gateway.storage.StoragePipeline;
+import com.careconsent.gateway.storage.StorageUnavailableException;
 import com.careconsent.gateway.storage.StoredVersion;
 
 import tools.jackson.databind.JsonNode;
@@ -55,6 +68,8 @@ public class HealthRecordImporter {
 
 	private static final Logger log = LoggerFactory.getLogger(HealthRecordImporter.class);
 
+	static final String IMPORT_BATCH_HMAC_DOMAIN = "import-batch";
+
 	private final FhirImportValidator validator;
 
 	private final FhirRdfMapper mapper;
@@ -65,6 +80,14 @@ public class HealthRecordImporter {
 
 	private final StoragePipeline storage;
 
+	private final KeyService keys;
+
+	private final StorageManifestRepository manifest;
+
+	private final ImportBatchRepository batches;
+
+	private final VersionAnchors anchors;
+
 	private final Clock clock;
 
 	private final JsonMapper json = JsonMapper.builder().build();
@@ -74,17 +97,23 @@ public class HealthRecordImporter {
 
 	@Autowired
 	public HealthRecordImporter(FhirImportValidator validator, FhirRdfMapper mapper, ShapesCheck shapes,
-			PatientDirectory patients, StoragePipeline storage) {
-		this(validator, mapper, shapes, patients, storage, Clock.systemUTC());
+			PatientDirectory patients, StoragePipeline storage, KeyService keys, StorageManifestRepository manifest,
+			ImportBatchRepository batches, VersionAnchors anchors) {
+		this(validator, mapper, shapes, patients, storage, keys, manifest, batches, anchors, Clock.systemUTC());
 	}
 
 	HealthRecordImporter(FhirImportValidator validator, FhirRdfMapper mapper, ShapesCheck shapes,
-			PatientDirectory patients, StoragePipeline storage, Clock clock) {
+			PatientDirectory patients, StoragePipeline storage, KeyService keys, StorageManifestRepository manifest,
+			ImportBatchRepository batches, VersionAnchors anchors, Clock clock) {
 		this.validator = validator;
 		this.mapper = mapper;
 		this.shapes = shapes;
 		this.patients = patients;
 		this.storage = storage;
+		this.keys = keys;
+		this.manifest = manifest;
+		this.batches = batches;
+		this.anchors = anchors;
 		this.clock = clock;
 	}
 
@@ -93,15 +122,106 @@ public class HealthRecordImporter {
 			String resourceType, String sourceResource) {
 	}
 
-	/** Imports every clinical resource of {@code bundle} as a new version owned by {@code owner}. */
+	/**
+	 * Imports every clinical resource of {@code bundle} as a version owned by {@code owner}.
+	 *
+	 * <p>Resumable on interruption (IR-04): each stored resource is checkpointed under a KEK-derived
+	 * HMAC key of {@code (owner, canonical bundle)}. If storage, key service, or manifest persistence
+	 * fails part-way through, {@link ImportInterruptedException} reports the exact partial progress and
+	 * retrying the same bundle reuses already stored versions instead of creating duplicates. Once every
+	 * version of a completed batch has been confirmed on chain, a later intentional re-import starts a
+	 * fresh batch with new keys and nonces (TC-STO-001 repeat pair).
+	 */
 	public List<ImportedVersion> importBundle(EvmAddress owner, JsonNode bundle) {
 		Prepared prepared = prepare(owner, bundle);
-		List<ImportedVersion> out = new ArrayList<>();
-		for (PreparedRecord r : prepared.records()) {
-			out.add(store(owner, r, null));
+		int total = prepared.records().size();
+		Bytes32 importKey = importKey(owner, bundle);
+
+		Map<Integer, Bytes32> existing = new LinkedHashMap<>(batches.findByImportKey(owner, importKey));
+		if (existing.size() == total && allAnchored(existing.values())) {
+			batches.deleteBatch(owner, importKey);
+			existing.clear();
 		}
-		log.info("Imported {} record version(s) for {}", out.size(), owner);
+
+		List<ImportedVersion> out = new ArrayList<>(total);
+		int reused = 0;
+		for (int i = 0; i < total; i++) {
+			PreparedRecord r = prepared.records().get(i);
+			Bytes32 existingId = existing.get(i);
+			if (existingId != null) {
+				Optional<StorageManifestEntry> entry = manifest.findByVersionId(existingId)
+						.filter(e -> e.owner().equals(owner));
+				if (entry.isPresent()) {
+					StorageManifestEntry e = entry.get();
+					out.add(new ImportedVersion(e.versionId(), e.ciphertextDigest(), e.replacesVersionId(),
+							r.resourceType(), r.sourceResource()));
+					reused++;
+					continue;
+				}
+			}
+			try {
+				ImportedVersion stored = store(owner, r, null);
+				existing.put(i, stored.versionId());
+				batches.record(importKey, owner, i, stored.versionId(), clock.instant().truncatedTo(ChronoUnit.MICROS));
+				out.add(stored);
+			}
+			catch (StorageUnavailableException | KeyServiceException | DataAccessException ex) {
+				List<Bytes32> alreadyStored = existing.entrySet().stream()
+						.sorted(Map.Entry.comparingByKey())
+						.map(Map.Entry::getValue)
+						.toList();
+				throw new ImportInterruptedException(alreadyStored.size(), total, alreadyStored, ex);
+			}
+		}
+		log.info("Imported {} record version(s) for {} ({} reused)", out.size(), owner, reused);
 		return out;
+	}
+
+	private Bytes32 importKey(EvmAddress owner, JsonNode bundle) {
+		String canonical = canonicalJson(bundle);
+		byte[] material = (owner.value() + "\0" + canonical).getBytes(StandardCharsets.UTF_8);
+		return keys.deriveHmac(IMPORT_BATCH_HMAC_DOMAIN, material);
+	}
+
+	private boolean allAnchored(Collection<Bytes32> versionIds) {
+		try {
+			for (Bytes32 id : versionIds) {
+				if (anchors.anchoredVersion(id).isEmpty()) {
+					return false;
+				}
+			}
+			return !versionIds.isEmpty();
+		}
+		catch (ChainUnavailableException ex) {
+			return false;
+		}
+	}
+
+	private String canonicalJson(JsonNode node) {
+		return json.writeValueAsString(normalizeJson(node));
+	}
+
+	private static Object normalizeJson(JsonNode node) {
+		if (node == null || node.isNull()) {
+			return null;
+		}
+		if (node.isObject()) {
+			Map<String, Object> sorted = new TreeMap<>();
+			node.properties().forEach(entry -> sorted.put(entry.getKey(), normalizeJson(entry.getValue())));
+			return sorted;
+		}
+		if (node.isArray()) {
+			List<Object> items = new ArrayList<>();
+			node.forEach(child -> items.add(normalizeJson(child)));
+			return items;
+		}
+		if (node.isBoolean()) {
+			return node.booleanValue();
+		}
+		if (node.isNumber()) {
+			return node.numberValue();
+		}
+		return node.asString();
 	}
 
 	/**

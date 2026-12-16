@@ -9,8 +9,12 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
 import java.util.Arrays;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,6 +52,9 @@ public class KeyService {
 
 	/** Domain prefix of the AAD for {@link #sealField}; keeps field seals apart from DEK wraps. */
 	static final String FIELD_AAD_PREFIX = "CareConsent:ManifestField:v1:";
+
+	/** Domain prefix used to derive HMAC subkeys from the KEK, separate from AES-GCM encryption. */
+	static final String HMAC_SUBKEY_PREFIX = "CareConsent:HmacSubkey:v1:";
 
 	private final CareConsentProperties.Keys config;
 
@@ -130,6 +137,45 @@ public class KeyService {
 		SealedPayload sealed = new SealedPayload(Arrays.copyOf(sealedField, SealedPayload.NONCE_LENGTH),
 				Arrays.copyOfRange(sealedField, SealedPayload.NONCE_LENGTH, sealedField.length));
 		return cipher.open(kek(), aad, sealed);
+	}
+
+	/**
+	 * Computes a keyed HMAC-SHA256 using a domain-separated subkey derived from the KEK. Used for
+	 * deterministic lookup keys (such as resumable import batches, IR-04) without storing unkeyed
+	 * hashes of clinical content in the gateway database.
+	 *
+	 * @throws KeyServiceException if no KEK is available
+	 */
+	public Bytes32 deriveHmac(String domain, byte[] input) {
+		if (domain == null || domain.isBlank()) {
+			throw new IllegalArgumentException("HMAC domain is required");
+		}
+		if (input == null) {
+			throw new IllegalArgumentException("HMAC input is required");
+		}
+		byte[] rawKek = kek().copyMaterial();
+		byte[] subkey = null;
+		try {
+			subkey = hmacSha256(rawKek, (HMAC_SUBKEY_PREFIX + domain).getBytes(StandardCharsets.UTF_8));
+			return Bytes32.of(hmacSha256(subkey, input));
+		}
+		finally {
+			Arrays.fill(rawKek, (byte) 0);
+			if (subkey != null) {
+				Arrays.fill(subkey, (byte) 0);
+			}
+		}
+	}
+
+	private static byte[] hmacSha256(byte[] key, byte[] message) {
+		try {
+			Mac mac = Mac.getInstance("HmacSHA256");
+			mac.init(new SecretKeySpec(key, "HmacSHA256"));
+			return mac.doFinal(message);
+		}
+		catch (GeneralSecurityException ex) {
+			throw new IllegalStateException("HmacSHA256 unavailable", ex);
+		}
 	}
 
 	private static byte[] fieldAad(String field, Bytes32 versionId) {

@@ -20,6 +20,7 @@ import com.careconsent.gateway.chain.ChainRevertException;
 import com.careconsent.gateway.records.ForeignPatientException;
 import com.careconsent.gateway.records.NotYourVersionException;
 import com.careconsent.gateway.release.ReleaseDeniedException;
+import com.careconsent.gateway.semantic.ImportInterruptedException;
 import com.careconsent.gateway.semantic.ImportRejectedException;
 import com.careconsent.gateway.semantic.ImportRejectedException.ImportError;
 import com.careconsent.gateway.chain.ChainUnavailableException;
@@ -105,6 +106,19 @@ public class ApiExceptionHandler {
 	ResponseEntity<ApiError> challengeCapacity(ChallengeCapacityException ex) {
 		return respond(HttpStatus.SERVICE_UNAVAILABLE, ApiError.UNAVAILABLE,
 				"sign-in is temporarily unavailable; try again shortly");
+	}
+
+	/** 503 body of an interrupted bundle import (IR-04): counts and opaque versionIds already stored, no clinical fields. */
+	public record ImportInterruption(String code, String message, int storedCount, int totalCount,
+			List<String> storedVersionIds) {
+	}
+
+	@ExceptionHandler(ImportInterruptedException.class)
+	ResponseEntity<ImportInterruption> importInterrupted(ImportInterruptedException ex) {
+		log.warn("Bundle import interrupted after {}/{} version(s)", ex.storedCount(), ex.totalCount());
+		return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+				.body(new ImportInterruption(ApiError.UNAVAILABLE, ex.getMessage(), ex.storedCount(), ex.totalCount(),
+						ex.storedVersionIds().stream().map(id -> id.toHex()).toList()));
 	}
 
 	/** 422 body of a rejected import: the usual code and message plus every violated rule. */

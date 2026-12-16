@@ -16,6 +16,19 @@ CREATE TABLE IF NOT EXISTS storage_manifest (
 
 CREATE INDEX IF NOT EXISTS storage_manifest_owner ON storage_manifest (owner_address);
 
+-- Resumable bundle import checkpoints (IR-04). Records which clinical resources of an accepted bundle
+-- have already been encrypted and manifested, keyed by a KEK-derived HMAC of (owner, canonical bundle)
+-- so no clinical text or unkeyed content hash is persisted. Retrying an interrupted (or unregistered)
+-- import reuses existing versionIds instead of creating duplicates.
+CREATE TABLE IF NOT EXISTS import_batch (
+	import_key     BINARY(32)     NOT NULL,
+	owner_address  CHAR(42)       NOT NULL,
+	resource_index INT            NOT NULL,
+	version_id     BINARY(32)     NOT NULL,
+	created_at     TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+	PRIMARY KEY (import_key, owner_address, resource_index)
+);
+
 -- Which synthetic FHIR patient a wallet imports for (one-to-one). The patient id is stored only sealed
 -- under the KEK; patient_key is a domain-separated SHA-256 of it that enforces uniqueness.
 CREATE TABLE IF NOT EXISTS patient_binding (

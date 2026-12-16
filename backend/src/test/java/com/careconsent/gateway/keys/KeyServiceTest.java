@@ -93,6 +93,26 @@ class KeyServiceTest {
 	}
 
 	@Test
+	void deriveHmacIsDeterministicDomainSeparatedAndKeyedByKek() {
+		KeyService a = service(dir.resolve("a.kek"), true);
+		KeyService b = service(dir.resolve("b.kek"), true);
+		byte[] msg = "owner|bundle".getBytes(StandardCharsets.UTF_8);
+
+		Bytes32 first = a.deriveHmac("import-batch", msg);
+		Bytes32 repeat = a.deriveHmac("import-batch", msg);
+		Bytes32 otherDomain = a.deriveHmac("other-domain", msg);
+		Bytes32 otherKek = b.deriveHmac("import-batch", msg);
+
+		assertThat(repeat).isEqualTo(first);
+		assertThat(otherDomain).isNotEqualTo(first);
+		assertThat(otherKek).isNotEqualTo(first);
+
+		KeyService missing = service(dir.resolve("absent.kek"), false);
+		assertThatThrownBy(() -> missing.deriveHmac("import-batch", msg))
+				.isInstanceOf(KeyServiceException.class);
+	}
+
+	@Test
 	void anotherKekCannotUnwrap() {
 		Bytes32 versionId = OpaqueIds.newVersionId();
 		WrappedKey wrapped;

@@ -282,6 +282,30 @@ Other answers: 422 without `errors` for a body that is not a Bundle, has no or s
 clinical resources; 403 `DENIED` for another patient's bundle; 503 `UNAVAILABLE` if IPFS, the key service
 or the database is down.
 
+#### Interrupted import and safe retry (IR-04)
+
+Because a valid bundle is stored one encrypted version at a time, an IPFS, key-service, or database outage
+part-way through leaves the earlier versions encrypted, pinned, and visible as `pending` in
+`GET /api/records`. When that happens, `POST /api/records/import` returns `503 UNAVAILABLE` with exact
+progress and opaque version identifiers only (no clinical fields, CIDs, or keys):
+
+```json
+{ "code": "UNAVAILABLE",
+  "message": "import was interrupted after storing 2 of 25 record(s); retrying the same bundle is safe and will complete the remaining records without creating duplicates",
+  "storedCount": 2,
+  "totalCount": 25,
+  "storedVersionIds": [ "0x…", "0x…" ] }
+```
+
+Each stored resource is checkpointed in `import_batch` under a KEK-derived HMAC-SHA256 of
+`(ownerAddress, canonical bundle)`. Retrying the exact same bundle reuses the already stored versions and
+encrypts only the remaining resources, so the final version count equals the bundle's resource count with
+zero duplicates. Retrying a completed import whose versions are still `pending` (e.g. after a dropped HTTP
+response) likewise returns the same `versionId` list without creating duplicates. Once every version from a
+completed batch has been registered on chain, an intentional later re-import of the same bundle starts a
+fresh batch with new keys and nonces (preserving `TC-STO-001` repeat-pair semantics). Single-resource
+corrections (`POST /api/records/versions/{versionId}/corrections`) are out of scope for batch recovery.
+
 ### `POST /api/records/versions/{versionId}/corrections` — patient
 
 Body: a Bundle with the Patient and exactly one clinical resource of the same type as `versionId`.
