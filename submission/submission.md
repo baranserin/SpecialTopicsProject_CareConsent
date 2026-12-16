@@ -1,6 +1,6 @@
 # CareConsent: Patient-Controlled Health Data and Auditable Sharing
 
-SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Method: BRSF software-development profile · Self-assessed grade 80/100
+SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Method: BRSF software-development profile · Self-assessed grade 88.5/100
 
 ## Team, roles and work distribution
 
@@ -43,7 +43,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Meth
 
 ### Work log
 
-78 entries; chain intact; head fingerprint 2ea34d5688b5a15b5e1c57952f8ac3ce877a7f89f5b30e1f2a61b4da51b25073.
+79 entries; chain intact; head fingerprint a56c3651ff6f370d9bf29b699e29f71f9f93414d04184d0b3cc2bd7b629d0645.
 
 | No. | Time (UTC) | Member | Process | Hours | What | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -125,6 +125,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Meth
 | 76 | 2026-12-15 18:23 | Elif Naz Akdora | Implementation | 0.75 | Fixed research dashboard synchronization and wallet session handling. Added data isolation tests, completed 690 automated checks and manually verified research export and settlement using MetaMask. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32 |
 | 77 | 2026-12-16 08:16 | Bahattin Baran Serin | Verification | 1 | Verified corrected record versions end to end (TC-VER-001, S11-DoD4): fresh DEK, nonce and CID, untouched predecessor and registry entry, explicit refusal of the correction under an older grant, and zero planted-marker leakage (443/443 Maven tests, PR #36). | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/36 |
 | 78 | 2026-12-16 08:47 | Bahattin Baran Serin | Maintenance | 1.5 | Made interrupted record imports resumable (IR-04): a repeated bundle reuses already stored versions via a  KEK-derived HMAC batch checkpoint, reports truthful 503 partial progress and creates no duplicates (450/450 Maven tests). | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/37 |
+| 79 | 2026-12-16 10:05 | Bahattin Baran Serin | Verification | 1 | Compiled the measured results for objectives O1-O6 and the verified team automated test totals (1,305/1,305 across 470 backend, 76 Foundry, 69 semantic and 690 frontend checks) with links to the acceptance, privacy, contract and latency reports. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/README.md |
 
 ## 1. Mission
 
@@ -385,11 +386,18 @@ The mandatory demonstration will use Solidity contracts on Anvil, an isolated Et
 
 ### Objectives achieved
 
-Not yet written.
+| Objective | Achieved value | Evidence (link) |
+| --- | --- | --- |
+| Validate and map the planned synthetic evaluation dataset. | 50/50 synthetic patient bundles and 1,000/1,000 clinical resources (250 per type) validated, mapped through Java/Jena SHACL, stored and registered; 20/20 malformed fixtures (N01-N20) rejected with exact expected rule/field and 0 pins/manifest writes in Java importer tests; Python reference 39/39 + 30/30 unit tests pass; IR-04 resumable import added (PR #37). | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/final/objective-evaluation-record.md |
+| Verify every accepted encrypted version and reject tampered objects. | 1,000/1,000 AES-256-GCM dual-pinned encrypted round trips with fresh DEK/nonce/CID and digest-before-decrypt; 20/20 ST-X tampered/wrong-key faults + 3/3 registry subcases rejected (409/503, 0 plaintext/key leak); 0/78 forbidden markers in TC-SEC-001 chain/log/DB/IPFS scan; TC-STO-003/F03 and TC-VER-001 verified (PR #34, #36). Target met. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/storage-acceptance.md |
+| Enforce the complete consent decision matrix. | 100% of executed denial controls returned no clinical data or key across 27/27 ConsentGuard matrix tests, 76/76 Foundry contract tests (C24-C27, strict T-1/T expiry, revocation), 48 HTTP access/release/boundary tests (incl. C20 prepared-response discard and V2-under-V1 refusal), 82/82 live flows, and live revoked-grant 403 replay. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/contracts-test-report.md |
+| Return correct permission-filtered answers and reconcile release receipts. | 10/10 exact ordered Jena fixture matches (QF01-QF10), 7/7 API-expressible HTTP matches with zero cross-patient leakage; 100/100 live anchored releases with nearest-rank p95 = 439.1 ms (Baran, 7 Dec) and 503.5 ms (Enes, 12 Dec) vs 3,000 ms target; 59/59 encrypted-byte receipt verification checks + 9/9 manual Verified Activity entries. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/performance.md |
+| Settle approved research sharing once per release identifier. | 23/23 ResearchSettlement Foundry tests (R01-R10 incl. R04a/b, R09a/b, R10) and 14/14 gateway Research HTTP tests pass with exact one-time fee credit and 0 transfer on denied/unfunded/duplicate calls; live Chrome/MetaMask run verified 10-credit settlement (blocks 32-35), 403 duplicate export, and CC-13 UI sync fix (15/15, PR #32). | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/contracts-test-report.md |
+| Deliver a reproducible prototype without crossing the agreed scope boundaries. | All merged modules trace to A1-A5 and E1-E6 (RTM validated: 47 requirements, 29 cases, 221 links); 100% synthetic fixtures (50 bundles / 1,000 resources), local Anvil (31337), private dual Kubo, and valueless test credits only; 0 excluded clinical/real-money integrations; independently reproduced across 4 team members' machines. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/requirements-traceability-matrix.md |
 
 ### Tests and release
 
-? of ? test cases passed. Test report: not given. Release: https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0-rc1.
+1305 of 1305 test cases passed. Test report: https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/README.md. Release: https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0-rc1.
 
 ### Validation with end users
 
@@ -450,18 +458,18 @@ Repository: https://github.com/baranserin/SpecialTopicsProject_CareConsent — C
 | Backlog | 15% | 100/100 | 10 of 10 |
 | Course-specific | 5% | 100/100 | 1 of 1 |
 | Plan and references | 5% | 100/100 | 3 of 3 |
-| Delivery and evidence | 25% | 33/100 | 2 of 6 |
-| Overall | 100% | 80/100 |  |
+| Delivery and evidence | 25% | 67/100 | 4 of 6 |
+| Overall | 100% | 88.5/100 |  |
 
 ### Member grades (Final submission)
 
-Project grade 77.7 (50%), team grade 100 (20%), individual contribution (30%).
+Project grade 87.2 (50%), team grade 100 (20%), individual contribution (30%).
 
 | Member | Student number | Individual | Member grade |
 | --- | --- | --- | --- |
-| Bahattin Baran Serin | 2300006459 | 100 | 88.9 |
-| Elif Naz Akdora | 2300003761 | 79 | 82.6 |
-| Ayset Mammadova | 2300003102 | 79 | 82.6 |
-| Enes Malik Çolak | 2200005577 | 79 | 82.6 |
-| Hasan Samet Yurtbilir | 2100004509 | 79 | 82.6 |
+| Bahattin Baran Serin | 2300006459 | 100 | 93.6 |
+| Elif Naz Akdora | 2300003761 | 79 | 87.3 |
+| Ayset Mammadova | 2300003102 | 79 | 87.3 |
+| Enes Malik Çolak | 2200005577 | 79 | 87.3 |
+| Hasan Samet Yurtbilir | 2100004509 | 79 | 87.3 |
 
