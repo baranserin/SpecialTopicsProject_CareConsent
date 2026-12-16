@@ -9,6 +9,7 @@ secret.
 |---|---|---|---|
 | [Storage acceptance](storage-acceptance.md) | TC-STO-001, TC-STO-002 | O2 | 1,000 / 1,000 round trips; 20 / 20 ST-X variants and 3 / 3 registry subcases rejected as specified |
 | [S2 delivery evidence](s2-delivery-evidence.md) | TC-STO-001–003, TC-SEC-001, F03 | O2 / S2 | DoD1–DoD6 evidence package; adds TC-STO-003 manifest/key boundary & F03 unwrap-failure suite (438/438 default Maven tests on 15 Dec 2026) |
+| [S11 correction evidence](s11-correction-evidence.md) | TC-VER-001, TC-CON-002, S11-DoD4 | O2–O3 / S11 | DoD1–DoD6 evidence package; adds same-pair DEK/nonce/CID freshness, V2-under-V1 guard denial & planted-marker suite (443/443 default Maven tests on 16 Dec 2026) |
 | [Privacy audit](privacy-audit.md) | TC-SEC-001 | O2–O5 | 0 forbidden values on 8 surfaces for 10 marker classes |
 | [Release latency](performance.md) | TC-PERF-001 | O4 | 100 / 100 complete, 100 receipts anchored, nearest-rank p95 = 439 ms (threshold 3 s) |
 

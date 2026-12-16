@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.Arrays;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,8 +14,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import com.careconsent.gateway.api.ValidationFailedException;
+import com.careconsent.gateway.crypto.DataKey;
+import com.careconsent.gateway.crypto.Digests;
+import com.careconsent.gateway.crypto.EnvelopeCodec;
 import com.careconsent.gateway.ids.Bytes32;
 import com.careconsent.gateway.ids.OpaqueIds;
+import com.careconsent.gateway.keys.WrappedKey;
 import com.careconsent.gateway.manifest.StorageManifestEntry;
 
 /** S11 / FR-15: a correction is a new version and never changes the one it replaces. */
@@ -113,6 +118,54 @@ class StoragePipelineCorrectionTest {
 				original.versionId()))
 				.isInstanceOf(ValidationFailedException.class)
 				.hasMessageContaining("resourceType");
+	}
+
+	@Test
+	void correctionUsesFreshDekNonceAndCidWithoutMutatingPredecessorEnvelope() {
+		StorageManifestEntry v1Entry = f.manifest.findByVersionId(original.versionId()).orElseThrow();
+		String v1Cid = new String(f.keys.openField(StoragePipeline.CID_FIELD, original.versionId(), v1Entry.cidEncrypted()),
+				StandardCharsets.US_ASCII);
+		byte[] v1EnvA = f.nodeA.local.get(v1Cid).clone();
+		byte[] v1EnvB = f.nodeB.local.get(v1Cid).clone();
+		byte[] v1Nonce = EnvelopeCodec.decode(v1EnvA).nonce();
+		Bytes32 v1DekFingerprint = dekFingerprint(original.versionId(), v1Entry);
+
+		StoredVersion correction = f.pipeline.store(PipelineFixture.PATIENT, CORRECTED, "Observation", "map-v1",
+				original.versionId());
+		StorageManifestEntry v2Entry = f.manifest.findByVersionId(correction.versionId()).orElseThrow();
+		String v2Cid = new String(
+				f.keys.openField(StoragePipeline.CID_FIELD, correction.versionId(), v2Entry.cidEncrypted()),
+				StandardCharsets.US_ASCII);
+		byte[] v2EnvA = f.nodeA.local.get(v2Cid);
+		byte[] v2EnvB = f.nodeB.local.get(v2Cid);
+		byte[] v2Nonce = EnvelopeCodec.decode(v2EnvA).nonce();
+		Bytes32 v2DekFingerprint = dekFingerprint(correction.versionId(), v2Entry);
+
+		assertThat(v2Cid).isNotEqualTo(v1Cid);
+		assertThat(f.nodeA.pins).contains(v1Cid, v2Cid);
+		assertThat(f.nodeB.pins).contains(v1Cid, v2Cid);
+		assertThat(v2EnvA).isEqualTo(v2EnvB);
+		assertThat(Arrays.equals(v1EnvA, v2EnvA)).isFalse();
+		assertThat(Arrays.equals(v1Nonce, v2Nonce)).as("fresh 96-bit AES-GCM nonce").isFalse();
+		assertThat(v2DekFingerprint).as("fresh 256-bit DEK").isNotEqualTo(v1DekFingerprint);
+
+		// Predecessor remains byte-for-byte untouched in manifest and on both private IPFS nodes
+		assertThat(f.manifest.findByVersionId(original.versionId())).contains(v1Entry);
+		assertThat(f.nodeA.local.get(v1Cid)).isEqualTo(v1EnvA);
+		assertThat(f.nodeB.local.get(v1Cid)).isEqualTo(v1EnvB);
+		assertThat(Digests.sha256(f.nodeA.local.get(v1Cid))).isEqualTo(original.ciphertextDigest());
+	}
+
+	private Bytes32 dekFingerprint(Bytes32 versionId, StorageManifestEntry entry) {
+		try (DataKey dek = f.keys.unwrap(versionId, WrappedKey.fromBytes(entry.wrappedKey()))) {
+			byte[] raw = dek.copyMaterial();
+			try {
+				return Digests.sha256(raw);
+			}
+			finally {
+				Arrays.fill(raw, (byte) 0);
+			}
+		}
 	}
 
 	@Test
