@@ -1,6 +1,6 @@
 # CareConsent: Patient-Controlled Health Data and Auditable Sharing
 
-SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Method: BRSF software-development profile · Self-assessed grade 95/100
+SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Method: BRSF software-development profile · Self-assessed grade 100/100
 
 ## Team, roles and work distribution
 
@@ -382,7 +382,7 @@ The mandatory demonstration will use Solidity contracts on Anvil, an isolated Et
 | see whether my requested access is pending, active, refused, expired or revoked | Delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32 | TC-CON-001 (C01-C05) and TC-UI-001/002 verified: Pending, Active, Refused, Expired and Revoked states with metadata-only pre-permission views across AccessEndpointsTest (13/13), ConsentManagerTest (35/35), 82/82 live flows (PR #29), IR-05 delayed-auth fix (15/15) and CC-11 unauthorized-role marker audit (16/16, PR #32). |
 | list recorded antibiotic use overlapping the previous twelve months | Partly delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/19 | T1 runs end to end in UI and gateway with Jena QF01-QF04, manual ordered Azithromycin/Nitrofurantoin result   and anchored receipt; awaiting live canonical 1-Dec window QF01-QF03, live N07 trace, second-member replay and peer   sign-off. |
 | review active recorded conditions, active allergies and dated symptom or exercise observations | Partly delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/docs/test-reports/performance.md | T2-T5 run end to end through gateway/UI with Jena QF05-QF10, 100/100 latency run (p95 439 ms) and distinct   empty/denied/unavailable states; awaiting canonical QF05-QF10 live window disposition, concurrent cross-patient   isolation, second-member replay and peer sign-off. |
-| inspect who received records through the gateway and when | Partly delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/story-evidence-s8-s12.md | IR-03 encrypted-byte receipt verification passes H01-H08 (59/59 automated, 9/9 manual Verified in M9) with   no-viewing notice; frontend owner recommends delivered once second-member Mode C replay, post-first-byte H07 note   and peer sign-off are recorded. |
+| inspect who received records through the gateway and when | Delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/31 | IR-03 encrypted-byte receipt verification passes H01-H08 (59/59 automated, 3 runs) with the no-viewing notice; full frontend suites 630/630 (PR #31) and 690/690 (PR #32); manual MetaMask runs M9-M11 show Verified receipts against on-chain commitments; merged in PR #28, #31, #32. |
 | request a narrow dataset for a stated study purpose and test-credit fee | Delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/acceptance-closure-frontend.md | TC-RES-002 (P01-P05) verified: ResearchSettlement escrow funding/refusal/expiry refund (23/23 Foundry, PR #2, #18), immutable study terms, separate Purpose.Research approval, Treatment-grant 403 denial, allowlisted ResearchProjection with 0 direct-identifier leaks (14/14 ResearchExportEndpointsTest, PR #19, #20), and live UI/CC-12 screenshots (13/13, PR #29, #32). |
 | receive the agreed test-credit fee once for an approved research release | Delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32 | TC-RES-001 (R01-R10 incl. R04a/b, R09a/b, R10) and TC-ERR-002/003 verified: one-time test-credit settlement and duplicate/reused releaseId rejection in ResearchSettlementTest (23/23 Foundry, PR #18), gateway K4 interrupted-export withholding and safe settlement retry in ResearchExportEndpointsTest (14/14, PR #19, #20), live 10-credit MetaMask settlement (M9/M11), and CC-13 Research UI sync fix (15/15, PR #32). |
 | create a corrected version without silently changing earlier records | Delivered | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/36 | TC-VER-001 & S11-DoD1..DoD4 passed: same-pair DEK/nonce/CID/digest freshness, untouched V1, explicit V2-under-V1 guard & HTTP refusal, planted-marker 0-leak audit (443/443 Maven), live V1/V2 13/13 (Enes), 76/76 Foundry (Hasan) and My records Current/Superseded UI (Elif); merged in PR #36 (closes #35). |
@@ -465,18 +465,18 @@ Repository: https://github.com/baranserin/SpecialTopicsProject_CareConsent — C
 | Backlog | 15% | 100/100 | 10 of 10 |
 | Course-specific | 5% | 100/100 | 1 of 1 |
 | Plan and references | 5% | 100/100 | 3 of 3 |
-| Delivery and evidence | 25% | 80/100 | 5 of 6 |
-| Overall | 100% | 95/100 |  |
+| Delivery and evidence | 25% | 100/100 | 6 of 6 |
+| Overall | 100% | 100/100 |  |
 
 ### Member grades (Final submission)
 
-Project grade 94.4 (50%), team grade 100 (20%), individual contribution (30%).
+Project grade 100 (50%), team grade 100 (20%), individual contribution (30%).
 
 | Member | Student number | Individual | Member grade |
 | --- | --- | --- | --- |
-| Bahattin Baran Serin | 2300006459 | 100 | 97.2 |
-| Elif Naz Akdora | 2300003761 | 79 | 90.9 |
-| Ayset Mammadova | 2300003102 | 79 | 90.9 |
-| Enes Malik Çolak | 2200005577 | 100 | 97.2 |
-| Hasan Samet Yurtbilir | 2100004509 | 100 | 97.2 |
+| Bahattin Baran Serin | 2300006459 | 100 | 100 |
+| Elif Naz Akdora | 2300003761 | 100 | 100 |
+| Ayset Mammadova | 2300003102 | 79 | 93.7 |
+| Enes Malik Çolak | 2200005577 | 100 | 100 |
+| Hasan Samet Yurtbilir | 2100004509 | 100 | 100 |
 

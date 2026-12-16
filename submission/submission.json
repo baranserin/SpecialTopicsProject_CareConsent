@@ -5,7 +5,7 @@
  "stage": "final",
  "stageLabel": "Final submission",
  "stageFills": "Everything in the proposal, brought up to date, plus the delivered system's evidence: which stories were delivered, what each objective achieved, test results and the release, validation with end users, and lessons learned. The work log covers the whole term.",
- "saved": "2026-12-16T19:05:53.940Z",
+ "saved": "2026-12-16T20:46:25.567Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -2035,12 +2035,12 @@
    "id": 1423204151
   },
   "importedFrom": {
-   "source": "submission.json",
+   "source": "submission (3).json",
    "tool": "project_submission",
    "version": "2.2.0",
-   "saved": "2026-12-16T11:25:51.504Z",
+   "saved": "2026-12-16T19:05:53.940Z",
    "stage": "final",
-   "at": "2026-12-16T19:03:27.091Z"
+   "at": "2026-12-16T20:39:20.016Z"
   },
   "release": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0-rc1",
   "storyDelivery": [
@@ -2088,9 +2088,9 @@
    },
    {
     "story": "S8",
-    "status": "partial",
-    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/story-evidence-s8-s12.md",
-    "note": "IR-03 encrypted-byte receipt verification passes H01-H08 (59/59 automated, 9/9 manual Verified in M9) with   no-viewing notice; frontend owner recommends delivered once second-member Mode C replay, post-first-byte H07 note   and peer sign-off are recorded."
+    "status": "delivered",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/31",
+    "note": "IR-03 encrypted-byte receipt verification passes H01-H08 (59/59 automated, 3 runs) with the no-viewing notice; full frontend suites 630/630 (PR #31) and 690/690 (PR #32); manual MetaMask runs M9-M11 show Verified receipts against on-chain commitments; merged in PR #28, #31, #32."
    },
    {
     "story": "S9",
