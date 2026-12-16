@@ -5,7 +5,7 @@
  "stage": "final",
  "stageLabel": "Final submission",
  "stageFills": "Everything in the proposal, brought up to date, plus the delivered system's evidence: which stories were delivered, what each objective achieved, test results and the release, validation with end users, and lessons learned. The work log covers the whole term.",
- "saved": "2026-12-16T10:41:12.303Z",
+ "saved": "2026-12-16T11:25:51.504Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -1282,9 +1282,31 @@
     "ref": "",
     "prev": "a56c3651ff6f370d9bf29b699e29f71f9f93414d04184d0b3cc2bd7b629d0645",
     "hash": "a4512be61be57aadf699a59a2aa4c0c9e2c5d44fb0c83bd3a95cd1e81812816d"
+   },
+   {
+    "seq": 81,
+    "ts": "2026-12-16T11:17:06.603Z",
+    "member": "Bahattin Baran Serin",
+    "process": "P11",
+    "story": "S6",
+    "hours": 0.5,
+    "description": "Conducted an online video-conference customer and domain-expert interview on 2026-12-16 with an Internal Medicine Specialist Physician (anonymous by consent) and recorded the customer entry and clinician validation findings.",
+    "evidence": "",
+    "kind": "work",
+    "ref": "",
+    "prev": "a4512be61be57aadf699a59a2aa4c0c9e2c5d44fb0c83bd3a95cd1e81812816d",
+    "hash": "7a75deff496b858f4d9722ac887f70686cb2f849d7ae25dea34aea6bfecf19eb"
    }
   ],
-  "customers": [],
+  "customers": [
+   {
+    "name": "Internal Medicine Specialist Physician (outpatient chronic-care clinic)",
+    "contact": "Internal Medicine Specialist Physician (anonymous by consent; chronic-care follow-up)",
+    "reached": "Introduced by a radiology technician from the same hospital; online video conference interview on 2026-12-16",
+    "relation": "client",
+    "gets": "Patient-approved, time-limited, scoped clinical query access (e.g., 12-month antibiotic history, active\nallergies and chronic conditions) without whole-file clutter, plus a prototype walkthrough and summary of\nproject findings."
+   }
+  ],
   "endUsers": [
    {
     "group": "Patients",
@@ -2016,9 +2038,9 @@
    "source": "submission.json",
    "tool": "project_submission",
    "version": "2.2.0",
-   "saved": "2026-12-16T10:06:41.576Z",
+   "saved": "2026-12-16T10:41:12.303Z",
    "stage": "final",
-   "at": "2026-12-16T10:29:11.573Z"
+   "at": "2026-12-16T11:09:09.604Z"
   },
   "release": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0-rc1",
   "storyDelivery": [
@@ -2134,7 +2156,12 @@
    {
     "group": "Patients",
     "date": "2026-12-10",
-    "findings": "P-01, a radiology technician acting as a patient (healthcare professional, not a physician; in person, about 30\nmin, on the live local stack). Viewing \"My records\" and choosing which incoming requests to allow was easy and\nfelt familiar from hospital examination lists. The participant hesitated at wallet connection and at every\ntransaction signature (gas, nonce) and needed reassurance before confirming. The participant correctly explained\na grant in her own words: only the selected records, for a limited period, for treatment or research, with only\nthe answer needed rather than the whole file, and no new queries after expiry or revocation. Active/Revoked\nlabels and the Verified mark in Activity were clear and built trust, but the few seconds of waiting for chain\nconfirmation felt like a frozen screen. Denied and no-match messages were clear; gateway, chain and\nintegrity/unavailable errors used technical terms. The biggest problem was the two-step flow (upload, then\n\"Register pending records\" with the wallet; the same again for grants); the participant suggested a single\n\"Approve and share\" action. Ratings 1-5: understandability 4, confidence in the displayed state 4, error messages\n4."
+    "findings": "P-01, a radiology technician acting as a patient (healthcare professional, not a physician; in person, about 30\nmin, on the live local stack). Viewing \"My records\" and choosing which incoming requests to allow was easy and\nfelt familiar from hospital examination lists. The participant hesitated at wallet connection and at every\ntransaction signature (gas, nonce) and needed reassurance before confirming. The participant correctly explained\na grant in her own words: only the selected records, for a limited period, for treatment or research, with only\nthe answer needed rather than the whole file, and no new queries after expiry or revocation. Active/Revoked\nlabels and the Verified mark in Activity were clear and built trust, but the few seconds of waiting for chain\nconfirmation felt like a frozen screen. Denied and no-match messages were clear; gateway, chain and\nintegrity/unavailable errors used technical terms. The biggest problem was the two-step flow (upload, then\n\"Register pending records\" with the wallet; the same again for grants); the participant suggested a single\n\"Approve and share\" action. Ratings 1-5: understandability 4, confidence in the displayed state 4, error messages\n3."
+   },
+   {
+    "group": "Clinicians",
+    "date": "2026-12-16",
+    "findings": "Domain-expert evaluation via online video conference with an Internal Medicine Specialist Physician\n(chronic-disease follow-up and outpatient clinic; referred by the same hospital's radiology technician;\nlisted anonymously by consent). The physician found patient-controlled, time-limited, selective sharing of\nchronic-care data (such as 12-month antibiotic history, allergies and chronic diagnoses) clinically valuable\nfor reducing consultation time lost gathering fragmented records across facilities. Returning scoped answers\nto structured clinical questions (T1-T5) instead of whole-file dumps and automatic access expiry were viewed\npositively for both patient privacy and avoiding data clutter. For high-volume outpatient clinics, the\nphysician noted that wallet and transaction-signing steps must be integrated invisibly into the Hospital\nInformation System (HIS/HBYS); once such integration is in place, the physician stated they would definitely\nwant such a system used for their patients."
    }
   ],
   "lessons": "Building the storage, contracts, gateway and frontend on separate branches let each module move quickly, but\nintegration came late: the protected release path, scope linking and receipt verification only met in the last\nweeks, and a mismatch in how the browser and the contract hashed a receipt surfaced only when both sides were\nconnected. We would agree shared data formats and run one end-to-end path much earlier. Acceptance tests on the\nreal stack, with private IPFS nodes and a fresh chain, were worth their cost: they measured the targets directly\nand showed exactly what was delivered. Committing work in large batches made the work log harder to keep\naccurate, so we would record work as it happens. Validation with an end user showed that clear Active, Revoked\nand Verified labels build trust, while wallet signatures, two-step registration, confirmation delays and\ntechnical error wording are the main barriers for patients; a single approve-and-share step and plain-language\nmessages are our first usability priorities."
