@@ -5,7 +5,7 @@
  "stage": "final",
  "stageLabel": "Final submission",
  "stageFills": "Everything in the proposal, brought up to date, plus the delivered system's evidence: which stories were delivered, what each objective achieved, test results and the release, validation with end users, and lessons learned. The work log covers the whole term.",
- "saved": "2026-12-16T11:25:51.504Z",
+ "saved": "2026-12-16T19:05:53.940Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -2038,9 +2038,9 @@
    "source": "submission.json",
    "tool": "project_submission",
    "version": "2.2.0",
-   "saved": "2026-12-16T10:41:12.303Z",
+   "saved": "2026-12-16T11:25:51.504Z",
    "stage": "final",
-   "at": "2026-12-16T11:09:09.604Z"
+   "at": "2026-12-16T19:03:27.091Z"
   },
   "release": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0-rc1",
   "storyDelivery": [
@@ -2058,21 +2058,21 @@
    },
    {
     "story": "S3",
-    "status": "partial",
+    "status": "delivered",
     "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/29",
-    "note": "Wallet-signed Treatment grants, IR-02 scope registration/linking, IR-05 session-race fix (PR #32), 76/76   contract and live flow checks pass; awaiting candidate C01-C05/C15a-b ledger, second-member replay and peer sign-   off."
+    "note": "TC-CON-001/002/003 and TC-AUTH-001/002 verified: wallet-signed Treatment grants, IR-02 sealed scope registration and grant linking, 35/35 ConsentManager Foundry tests (strict T-1/T expiry, recipient/purpose/scope enforcement), 27/27 ConsentGuard matrix and 13/13 AccessEndpoints Maven tests, IR-05 session-race fix (PR #32), and 82/82 live flows (PR #1, #18, #19, #20, #29, #32)."
    },
    {
     "story": "S4",
-    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/docs/contracts-test-report.md",
-    "status": "partial",
-    "note": " Owner revocation, 403 post-revoke replay denial, retained history, controlled HTTP C20 and UI retained-copy   notice pass; awaiting live paused-before-final-check C20 trace, second-member replay and peer sign-off."
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/18",
+    "status": "delivered",
+    "note": "TC-CON-002/003 (C18-C20, C24-C27) verified: owner-only revokeGrant and concurrent revoke-before-release denial in ConsentManagerTest (35/35 Foundry, PR #18), prepared-response discard in ReleasePipeline (21/21 QueryReleaseEndpointsTest, PR #19), 403 post-revoke replay denial, retained historical receipts, and UI non-recall notice (PR #20, #29)."
    },
    {
     "story": "S5",
-    "status": "partial",
+    "status": "delivered",
     "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32",
-    "note": "All five states and metadata-only pre-permission views verified in live flows (82/82), IR-05 delayed-auth   fix (15/15) and CC-11 leak check (16/16); awaiting manual expired-state observation, second-member replay and peer   sign-off."
+    "note": "TC-CON-001 (C01-C05) and TC-UI-001/002 verified: Pending, Active, Refused, Expired and Revoked states with metadata-only pre-permission views across AccessEndpointsTest (13/13), ConsentManagerTest (35/35), 82/82 live flows (PR #29), IR-05 delayed-auth fix (15/15) and CC-11 unauthorized-role marker audit (16/16, PR #32)."
    },
    {
     "story": "S6",
@@ -2095,14 +2095,14 @@
    {
     "story": "S9",
     "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/acceptance-closure-frontend.md",
-    "status": "partial",
-    "note": "Funded terms, separate Research grant, Treatment-grant 403 denial, allowlisted projection and CC-12   screenshots (13/13) pass; awaiting live funded-refusal/refund walkthrough on canonical terms, second-member replay   and peer sign-off."
+    "status": "delivered",
+    "note": "TC-RES-002 (P01-P05) verified: ResearchSettlement escrow funding/refusal/expiry refund (23/23 Foundry, PR #2, #18), immutable study terms, separate Purpose.Research approval, Treatment-grant 403 denial, allowlisted ResearchProjection with 0 direct-identifier leaks (14/14 ResearchExportEndpointsTest, PR #19, #20), and live UI/CC-12 screenshots (13/13, PR #29, #32)."
    },
    {
     "story": "S10",
     "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32",
-    "status": "partial",
-    "note": "One-time 10-credit settlement, duplicate-export 403, R01-R10 contract suite (23/23) and CC-13 Research UI   sync fix (15/15 + real MetaMask M11 retest) pass; awaiting candidate R01-R10 integrated ledger, second-member   replay and peer sign-off."
+    "status": "delivered",
+    "note": "TC-RES-001 (R01-R10 incl. R04a/b, R09a/b, R10) and TC-ERR-002/003 verified: one-time test-credit settlement and duplicate/reused releaseId rejection in ResearchSettlementTest (23/23 Foundry, PR #18), gateway K4 interrupted-export withholding and safe settlement retry in ResearchExportEndpointsTest (14/14, PR #19, #20), live 10-credit MetaMask settlement (M9/M11), and CC-13 Research UI sync fix (15/15, PR #32)."
    },
    {
     "story": "S11",
