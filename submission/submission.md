@@ -1,6 +1,6 @@
 # CareConsent: Patient-Controlled Health Data and Auditable Sharing
 
-SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Method: BRSF software-development profile · Self-assessed grade 88.5/100
+SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Method: BRSF software-development profile · Self-assessed grade 91.7/100
 
 ## Team, roles and work distribution
 
@@ -43,7 +43,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Meth
 
 ### Work log
 
-79 entries; chain intact; head fingerprint a56c3651ff6f370d9bf29b699e29f71f9f93414d04184d0b3cc2bd7b629d0645.
+80 entries; chain intact; head fingerprint a4512be61be57aadf699a59a2aa4c0c9e2c5d44fb0c83bd3a95cd1e81812816d.
 
 | No. | Time (UTC) | Member | Process | Hours | What | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -126,6 +126,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Meth
 | 77 | 2026-12-16 08:16 | Bahattin Baran Serin | Verification | 1 | Verified corrected record versions end to end (TC-VER-001, S11-DoD4): fresh DEK, nonce and CID, untouched predecessor and registry entry, explicit refusal of the correction under an older grant, and zero planted-marker leakage (443/443 Maven tests, PR #36). | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/36 |
 | 78 | 2026-12-16 08:47 | Bahattin Baran Serin | Maintenance | 1.5 | Made interrupted record imports resumable (IR-04): a repeated bundle reuses already stored versions via a  KEK-derived HMAC batch checkpoint, reports truthful 503 partial progress and creates no duplicates (450/450 Maven tests). | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/37 |
 | 79 | 2026-12-16 10:05 | Bahattin Baran Serin | Verification | 1 | Compiled the measured results for objectives O1-O6 and the verified team automated test totals (1,305/1,305 across 470 backend, 76 Foundry, 69 semantic and 690 frontend checks) with links to the acceptance, privacy, contract and latency reports. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/README.md |
+| 80 | 2026-12-16 10:38 | Bahattin Baran Serin | Validation | 0.5 | Ran an end-user validation session (P-01) with a radiology technician acting as a patient on the live CareConsent stack and recorded task observations, ratings, usability findings and lessons learned. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/issues/38 |
 
 ## 1. Mission
 
@@ -401,11 +402,13 @@ The mandatory demonstration will use Solidity contracts on Anvil, an isolated Et
 
 ### Validation with end users
 
-Not yet written.
+| End-user group | Date | Findings |
+| --- | --- | --- |
+| Patients (end user) | 2026-12-10 | P-01, a radiology technician acting as a patient (healthcare professional, not a physician; in person, about 30 min, on the live local stack). Viewing "My records" and choosing which incoming requests to allow was easy and felt familiar from hospital examination lists. The participant hesitated at wallet connection and at every transaction signature (gas, nonce) and needed reassurance before confirming. The participant correctly explained a grant in her own words: only the selected records, for a limited period, for treatment or research, with only the answer needed rather than the whole file, and no new queries after expiry or revocation. Active/Revoked labels and the Verified mark in Activity were clear and built trust, but the few seconds of waiting for chain confirmation felt like a frozen screen. Denied and no-match messages were clear; gateway, chain and integrity/unavailable errors used technical terms. The biggest problem was the two-step flow (upload, then "Register pending records" with the wallet; the same again for grants); the participant suggested a single "Approve and share" action. Ratings 1-5: understandability 4, confidence in the displayed state 4, error messages 4. |
 
 ### Lessons learned
 
-Not yet written.
+Building the storage, contracts, gateway and frontend on separate branches let each module move quickly, butintegration came late: the protected release path, scope linking and receipt verification only met in the lastweeks, and a mismatch in how the browser and the contract hashed a receipt surfaced only when both sides wereconnected. We would agree shared data formats and run one end-to-end path much earlier. Acceptance tests on thereal stack, with private IPFS nodes and a fresh chain, were worth their cost: they measured the targets directlyand showed exactly what was delivered. Committing work in large batches made the work log harder to keepaccurate, so we would record work as it happens. Validation with an end user showed that clear Active, Revokedand Verified labels build trust, while wallet signatures, two-step registration, confirmation delays andtechnical error wording are the main barriers for patients; a single approve-and-share step and plain-languagemessages are our first usability priorities.
 
 ## Plan and risks
 
@@ -458,18 +461,18 @@ Repository: https://github.com/baranserin/SpecialTopicsProject_CareConsent — C
 | Backlog | 15% | 100/100 | 10 of 10 |
 | Course-specific | 5% | 100/100 | 1 of 1 |
 | Plan and references | 5% | 100/100 | 3 of 3 |
-| Delivery and evidence | 25% | 67/100 | 4 of 6 |
-| Overall | 100% | 88.5/100 |  |
+| Delivery and evidence | 25% | 80/100 | 5 of 6 |
+| Overall | 100% | 91.7/100 |  |
 
 ### Member grades (Final submission)
 
-Project grade 87.2 (50%), team grade 100 (20%), individual contribution (30%).
+Project grade 90.8 (50%), team grade 100 (20%), individual contribution (30%).
 
 | Member | Student number | Individual | Member grade |
 | --- | --- | --- | --- |
-| Bahattin Baran Serin | 2300006459 | 100 | 93.6 |
-| Elif Naz Akdora | 2300003761 | 79 | 87.3 |
-| Ayset Mammadova | 2300003102 | 79 | 87.3 |
-| Enes Malik Çolak | 2200005577 | 79 | 87.3 |
-| Hasan Samet Yurtbilir | 2100004509 | 79 | 87.3 |
+| Bahattin Baran Serin | 2300006459 | 100 | 95.4 |
+| Elif Naz Akdora | 2300003761 | 79 | 89.1 |
+| Ayset Mammadova | 2300003102 | 79 | 89.1 |
+| Enes Malik Çolak | 2200005577 | 79 | 89.1 |
+| Hasan Samet Yurtbilir | 2100004509 | 79 | 89.1 |
 
