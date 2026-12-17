@@ -5,7 +5,7 @@
  "stage": "final",
  "stageLabel": "Final submission",
  "stageFills": "Everything in the proposal, brought up to date, plus the delivered system's evidence: which stories were delivered, what each objective achieved, test results and the release, validation with end users, and lessons learned. The work log covers the whole term.",
- "saved": "2026-12-17T21:40:11.315Z",
+ "saved": "2026-12-17T21:51:13.287Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -2060,12 +2060,12 @@
   "repoCheck": {
    "ok": true,
    "result": "found",
-   "at": "2026-10-17T10:36:44.698Z",
+   "at": "2026-12-17T21:50:05.787Z",
    "full_name": "baranserin/SpecialTopicsProject_CareConsent",
    "html_url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent",
    "private": false,
    "created_at": "2026-10-17T10:19:15Z",
-   "pushed_at": "2026-10-17T10:28:12Z",
+   "pushed_at": "2026-12-17T21:42:58Z",
    "default_branch": "main",
    "id": 1423204151
   },
@@ -2073,9 +2073,9 @@
    "source": "submission.json",
    "tool": "project_submission",
    "version": "2.2.0",
-   "saved": "2026-12-17T21:22:54.729Z",
+   "saved": "2026-12-17T21:40:11.315Z",
    "stage": "final",
-   "at": "2026-12-17T21:40:04.847Z"
+   "at": "2026-12-17T21:50:02.275Z"
   },
   "release": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0-rc1",
   "storyDelivery": [
@@ -2201,11 +2201,561 @@
   ],
   "lessons": "Building the storage, contracts, gateway and frontend on separate branches let each module move quickly, but\nintegration came late: the protected release path, scope linking and receipt verification only met in the last\nweeks, and a mismatch in how the browser and the contract hashed a receipt surfaced only when both sides were\nconnected. We would agree shared data formats and run one end-to-end path much earlier. Acceptance tests on the\nreal stack, with private IPFS nodes and a fresh chain, were worth their cost: they measured the targets directly\nand showed exactly what was delivered. Committing work in large batches made the work log harder to keep\naccurate, so we would record work as it happens. Validation with an end user showed that clear Active, Revoked\nand Verified labels build trust, while wallet signatures, two-step registration, confirmation delays and\ntechnical error wording are the main barriers for patients; a single approve-and-share step and plain-language\nmessages are our first usability priorities.",
   "githubAccounts": {
-   "2100004509": "https://github.com/Liet-Kynes0",
-   "2200005577": "https://github.com/enescolak53",
-   "2300003102": "https://github.com/aysetbaghira",
-   "2300003761": "https://github.com/elifakdora",
-   "2300006459": "https://github.com/baranserin"
-  }
+   "2100004509": "Liet-Kynes0",
+   "2200005577": "enescolak53",
+   "2300003102": "aysetbaghira",
+   "2300003761": "elifakdora",
+   "2300006459": "baranserin"
+  },
+  "githubEvidence": {
+   "at": "2026-12-17T21:50:05.349Z",
+   "repo": "https://github.com/baranserin/SpecialTopicsProject_CareConsent",
+   "findings": [
+    [
+     "note",
+     "Only the newest 300 commits were read."
+    ]
+   ],
+   "members": [
+    {
+     "name": "Bahattin Baran Serin",
+     "account": "baranserin",
+     "commits": 93,
+     "logs": 19
+    },
+    {
+     "name": "Elif Naz Akdora",
+     "account": "elifakdora",
+     "commits": 87,
+     "logs": 15
+    },
+    {
+     "name": "Ayset Mammadova",
+     "account": "aysetbaghira",
+     "commits": 76,
+     "logs": 22
+    },
+    {
+     "name": "Enes Malik Çolak",
+     "account": "enescolak53",
+     "commits": 33,
+     "logs": 18
+    },
+    {
+     "name": "Hasan Samet Yurtbilir",
+     "account": "Liet-Kynes0",
+     "commits": 11,
+     "logs": 9
+    }
+   ],
+   "links": [
+    {
+     "where": "Work log entry 1 (Hasan Samet Yurtbilir)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/fcdceb7472097206d24723adc01b8fe54912c734",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 2 (Hasan Samet Yurtbilir)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/3ac6d45b36e64860511a0d18abd2cc83d61e0872",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 3 (Hasan Samet Yurtbilir)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/28a2607f98cf6d42a1a618fecbf2298de748bea4",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 4 (Hasan Samet Yurtbilir)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/380e318a16fba737509c37980089246b1cf241b0",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 5 (Enes Malik Çolak)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/6",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 6 (Elif Naz Akdora)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/d96d4d0d00f8f6d46ed5b745e1f9cebf3af87eb0",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 7 (Elif Naz Akdora)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/e38367b51a6d30af7f55f2d190f9014572686cd2",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 8 (Elif Naz Akdora)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/8e825a41d3ccf1a277746cdeb66c70268e129a5c",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 9 (Bahattin Baran Serin)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/bec24439b7c2dfffba68d8a5e53101d45d374a98",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 10 (Elif Naz Akdora)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/921ffd563353f5e112698924f1844178557f6324",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 11 (Elif Naz Akdora)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/72da27450ddb7571a513fa4f0afe6734e3c0702a",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 12 (Bahattin Baran Serin)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/caf64c9f4a870cd6a62ebcdf6bc13fd25e7b16f7",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 13 (Bahattin Baran Serin)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/3fdd8770838a58ca5d244176092ab169af58e793",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 14 (Enes Malik Çolak)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/98dba7198c19372f941d709a7f9cd09c18945a1d",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 15 (Enes Malik Çolak)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/d0dc690de38b7445f4922d64e9ab730006052e66",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 16 (Hasan Samet Yurtbilir)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/dfcfe7d3cd80243e983ed60b7eeb0e96cf103b03",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 17 (Hasan Samet Yurtbilir)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/01425a46d1bb9986b7c455faa935770d06c24872",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 18 (Elif Naz Akdora)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/6c76473",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 19 (Elif Naz Akdora)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/10",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 20 (Elif Naz Akdora)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/10",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 21 (Enes Malik Çolak)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/ccaf8ce2faa9a9a69fb49c5825f78ab869a84e49",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 22 (Enes Malik Çolak)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/5a09921518fa477038368b67498f028b1e373f9c",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 23 (Enes Malik Çolak)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/d6cab0a926f3fb7feff6544e6e4a81c4e801ac12",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 24 (Enes Malik Çolak)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/issues/8#issuecomment-7327884678",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 25 (Enes Malik Çolak)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/98dba7198c19372f941d709a7f9cd09c18945a1d",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 26 (Bahattin Baran Serin)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/898bb477e8ab2da49a00792c2c1541da85bbd53b",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 27 (Bahattin Baran Serin)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/807ad227713daee8edee994ce2e04d4a382765cb",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 28 (Ayset Mammadova)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/tree/c79ed150dddd077e1012d8d7a00c9280319e6776/semantic/fixtures/invalid",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 29 (Ayset Mammadova)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/tree/3f7e6dce50384f9cf41328bf8923aea3e4879e01/semantic/mappings",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 33 (Ayset Mammadova)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/tree/ceff85842f0baaaaced924e47abafabe8181b947/semantic/shapes",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 34 (Ayset Mammadova)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/tree/37e330764490e9485e68d6723a52c0da295f02b5/semantic/tools",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 36 (Hasan Samet Yurtbilir)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/b097638d23d4493b166c81cf1faec39525272680",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 37 (Bahattin Baran Serin)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/5bb868d5ac3b7f74d9b1894c2d050a839f88addf",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 38 (Bahattin Baran Serin)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/43cb9db61a7b28de0a11bd904be925ab1ceb47b1",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 39 (Enes Malik Çolak)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/14",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 40 (Enes Malik Çolak)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/9e2d3357acff69dad6ad750137e829df95a64cd3",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 41 (Enes Malik Çolak)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/0e161b5b9f55fba0c017beda79a87c1a7a58ce80",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 42 (Elif Naz Akdora)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/d6df1883a07a5b7b40c5eb02d3b402f981cb8a8f",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 43 (Elif Naz Akdora)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/0397246927d59bfbf5e1ef89c168709a0f075b62",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 44 (Elif Naz Akdora)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/16",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 45 (Bahattin Baran Serin)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/9aa70eff59f8050fa83413121af7536b5acb52a5",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 46 (Enes Malik Çolak)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/17",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 47 (Enes Malik Çolak)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/f2c9ce8d6d98b93a5b0f70510c700cebffe697f5",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 48 (Enes Malik Çolak)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/69bf08f33108520324e7da0103d222b68a094f2e",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 49 (Bahattin Baran Serin)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/967aac42869127932823aa39468c3c38685f83c4",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 50 (Bahattin Baran Serin)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/7681a0b",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 51 (Hasan Samet Yurtbilir)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/0829b3c4c19f920f8fb8f3dcffb1a0bd3ccf9b9c",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 52 (Hasan Samet Yurtbilir)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/7a283bfedc5f491d92b6989f942002a1307cb7a1",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 53 (Elif Naz Akdora)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/28",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 54 (Elif Naz Akdora)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/29",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 55 (Enes Malik Çolak)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/be78646ba4cdad5d0a1807063a8e60485da3a961",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 56 (Enes Malik Çolak)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/8434468597e0e5cc9e859cbf3a9224998413731e",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 57 (Enes Malik Çolak)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/4ee8c034b8190e445a33e60f7702baef8fd3946b",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 58 (Enes Malik Çolak)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/4ee8c034b8190e445a33e60f7702baef8fd3946b",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 59 (Ayset Mammadova)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/f2dfc6c0f9352725fc1677d36bb841712cf64878/semantic/tests/_common.py",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 60 (Ayset Mammadova)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/f2dfc6c0f9352725fc1677d36bb841712cf64878/semantic/tests/test_query_templates.py",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 61 (Ayset Mammadova)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/f2dfc6c0f9352725fc1677d36bb841712cf64878/semantic/tests/test_validation_rules.py",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 62 (Ayset Mammadova)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/f2dfc6c0f9352725fc1677d36bb841712cf64878/semantic/docs/shacl-constraints.md",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 63 (Ayset Mammadova)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/f2dfc6c0f9352725fc1677d36bb841712cf64878/semantic/run_all.sh",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 64 (Ayset Mammadova)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/f2dfc6c0f9352725fc1677d36bb841712cf64878/semantic/tools/semref.py",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 65 (Ayset Mammadova)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/f2dfc6c0f9352725fc1677d36bb841712cf64878/semantic/ontology/terminology-catalogue.ttl",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 66 (Ayset Mammadova)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/f2dfc6c0f9352725fc1677d36bb841712cf64878/semantic/ontology/careconsent.ttl",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 67 (Ayset Mammadova)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/f2dfc6c0f9352725fc1677d36bb841712cf64878/semantic/queries/t4-symptom-observations.rq",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 68 (Ayset Mammadova)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/f2dfc6c0f9352725fc1677d36bb841712cf64878/semantic/queries/t3-active-allergies.rq](https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/f2dfc6c0f9352725fc1677d36bb841712cf64878/semantic/queries/t3-active-allergies.rq",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 69 (Ayset Mammadova)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/f2dfc6c0f9352725fc1677d36bb841712cf64878/semantic/queries/t2-active-conditions.rq](https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/f2dfc6c0f9352725fc1677d36bb841712cf64878/semantic/queries/t2-active-conditions.rq",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 70 (Ayset Mammadova)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/f2dfc6c0f9352725fc1677d36bb841712cf64878/semantic/tools/semref.py",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 71 (Bahattin Baran Serin)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/cca7d62cffcf6dad61da26cc5a5bc4f1e260ea9c",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 72 (Bahattin Baran Serin)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0-rc1",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 73 (Bahattin Baran Serin)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/19",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 74 (Bahattin Baran Serin)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/34",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 75 (Elif Naz Akdora)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/31",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 76 (Elif Naz Akdora)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 77 (Bahattin Baran Serin)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/36",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 78 (Bahattin Baran Serin)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/37",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 79 (Bahattin Baran Serin)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/README.md",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 80 (Bahattin Baran Serin)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/issues/38",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 82 (Ayset Mammadova)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/95898a4a8c1311ca3dbb1308d91bcf77f720762c/docs/test-reports/s6-delivery-evidence.md",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 83 (Ayset Mammadova)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/25fd40678d2a1467bb4f0d93e00f00b44c1df5be/docs/test-reports/runs/2026-12-07-b24a5a9/README.md",
+     "state": "in repository"
+    },
+    {
+     "where": "Delivery of story S1",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/37",
+     "state": "in repository"
+    },
+    {
+     "where": "Delivery of story S2",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/34",
+     "state": "in repository"
+    },
+    {
+     "where": "Delivery of story S3",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/29",
+     "state": "in repository"
+    },
+    {
+     "where": "Delivery of story S4",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/18",
+     "state": "in repository"
+    },
+    {
+     "where": "Delivery of story S5",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32",
+     "state": "in repository"
+    },
+    {
+     "where": "Delivery of story S6",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/95898a4a8c1311ca3dbb1308d91bcf77f720762c/docs/test-reports/s6-delivery-evidence.md",
+     "state": "in repository"
+    },
+    {
+     "where": "Delivery of story S7",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/docs/test-reports/performance.md",
+     "state": "in repository"
+    },
+    {
+     "where": "Delivery of story S8",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/31",
+     "state": "in repository"
+    },
+    {
+     "where": "Delivery of story S9",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/acceptance-closure-frontend.md",
+     "state": "in repository"
+    },
+    {
+     "where": "Delivery of story S10",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32",
+     "state": "in repository"
+    },
+    {
+     "where": "Delivery of story S11",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/36",
+     "state": "in repository"
+    },
+    {
+     "where": "Delivery of story S12",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/story-evidence-s8-s12.md",
+     "state": "in repository"
+    },
+    {
+     "where": "Result of objective O1",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/final/objective-evaluation-record.md",
+     "state": "in repository"
+    },
+    {
+     "where": "Result of objective O2",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/storage-acceptance.md",
+     "state": "in repository"
+    },
+    {
+     "where": "Result of objective O3",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/contracts-test-report.md",
+     "state": "in repository"
+    },
+    {
+     "where": "Result of objective O4",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/performance.md",
+     "state": "in repository"
+    },
+    {
+     "where": "Result of objective O5",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/contracts-test-report.md",
+     "state": "in repository"
+    },
+    {
+     "where": "Result of objective O6",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/requirements-traceability-matrix.md",
+     "state": "in repository"
+    },
+    {
+     "where": "Test report",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/README.md",
+     "state": "in repository"
+    },
+    {
+     "where": "Release",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0-rc1",
+     "state": "in repository"
+    }
+   ],
+   "release": {
+    "tag": "v1.0.0-rc1",
+    "found": true,
+    "kind": "tag"
+   },
+   "ok": true,
+   "defaultBranch": "main",
+   "pushedAt": "2026-12-17T21:42:58Z",
+   "commits": 300,
+   "evidenceKeys": {
+    "releaseTagged": "Release=https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0-rc1",
+    "testsReported": "Test report=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/README.md",
+    "storiesDelivered": "Delivery of story S10=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32|Delivery of story S11=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/36|Delivery of story S12=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/story-evidence-s8-s12.md|Delivery of story S1=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/37|Delivery of story S2=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/34|Delivery of story S3=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/29|Delivery of story S4=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/18|Delivery of story S5=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32|Delivery of story S6=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/95898a4a8c1311ca3dbb1308d91bcf77f720762c/docs/test-reports/s6-delivery-evidence.md|Delivery of story S7=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/docs/test-reports/performance.md|Delivery of story S8=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/31|Delivery of story S9=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/acceptance-closure-frontend.md",
+    "objectivesAchieved": "Result of objective O1=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/final/objective-evaluation-record.md|Result of objective O2=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/storage-acceptance.md|Result of objective O3=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/contracts-test-report.md|Result of objective O4=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/performance.md|Result of objective O5=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/contracts-test-report.md|Result of objective O6=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/requirements-traceability-matrix.md"
+   }
+  },
+  "submittedWith": "project_submission 2.2.0"
  }
 }
