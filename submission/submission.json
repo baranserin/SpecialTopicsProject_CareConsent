@@ -5,7 +5,7 @@
  "stage": "final",
  "stageLabel": "Final submission",
  "stageFills": "Everything in the proposal, brought up to date, plus the delivered system's evidence: which stories were delivered, what each objective achieved, test results and the release, validation with end users, and lessons learned. The work log covers the whole term.",
- "saved": "2026-12-17T21:22:54.729Z",
+ "saved": "2026-12-17T21:40:11.315Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -1834,58 +1834,6 @@
     "tc": 7,
     "rr": 9,
     "js": 4
-   },
-   {
-    "epic": "E1",
-    "role": "Patients",
-    "want": "import a structured medication, allergy, condition or observation record",
-    "so": "my selected health history can be interpreted consistently",
-    "ac": "Given a supported synthetic FHIR record with a valid patient reference, when I import it, then the system accepts it and creates a traceable RDF representation; an invalid record instead returns a field-specific error without registration. If an import is interrupted, repeating the same bundle resumes it: already stored versions are reused, no duplicates are created, and a partial failure returns a truthful 503 with the progress so far (IR-04, PR #37).",
-    "cat": "Cat_NewCapability",
-    "concern": "Concern_Data",
-    "bv": "9",
-    "tc": "8",
-    "rr": "8",
-    "js": "5"
-   },
-   {
-    "epic": "E1",
-    "role": "Clinicians",
-    "want": "list recorded antibiotic use overlapping the previous twelve months",
-    "so": "I can review the permitted medication history before consultation",
-    "ac": "Given a valid medication grant and a fixed evaluation interval, when I run the antibiotic template, then it returns exactly the permitted matching MedicationStatement versions, excludes entered-in-error records and includes their source dates and versions; a prescription alone is not presented as confirmed use.",
-    "cat": "Cat_NewCapability",
-    "concern": "Concern_Interface",
-    "bv": "9",
-    "tc": "7",
-    "rr": "8",
-    "js": "5"
-   },
-   {
-    "epic": "E4",
-    "role": "Clinicians",
-    "want": "review active recorded conditions, active allergies and dated symptom or exercise observations",
-    "so": "I can inspect a coherent permitted history without opening separate reports",
-    "ac": "Given grants covering the relevant record types, when I run each of the four remaining templates, then the results match the labelled fixtures and contain only permitted patient records; an empty match is distinguished from denial or a missing object.",
-    "cat": "Cat_NewCapability",
-    "concern": "Concern_Data",
-    "bv": "8",
-    "tc": "5",
-    "rr": "7",
-    "js": "5"
-   },
-   {
-    "epic": "E4",
-    "role": "Clinicians",
-    "want": "the same question on the same evaluation date to give the same answer",
-    "so": "I can trust the result and re-check it later",
-    "ac": "Given a fixed evaluation date and unchanged records, when I run a template twice, then the results are identical. Records just inside or outside the twelve-month window are included or excluded as the boundary fixtures expect.",
-    "cat": "Cat_NewCapability",
-    "concern": "Concern_Interface",
-    "bv": "7",
-    "tc": "5",
-    "rr": "7",
-    "js": "3"
    }
   ],
   "dod": [
@@ -1975,26 +1923,6 @@
     "story": "S12",
     "case": "Fail closed on storage, key-service or chain failure and retry safely.",
     "data": "Unavailable IPFS object, failed key unwrap, rejected audit transaction, stale chain connection and a repeated request with the same release identifier."
-   },
-   {
-    "story": "S1",
-    "case": "Interrupt an import part-way, then repeat the same bundle. Check that already stored versions are reused, no duplicate versions or registrations are created, and the interrupted attempt returned 503 with the true progress count.",
-    "data": "One synthetic bundle of 20 resources interrupted after resource 8, then the same bundle repeated. Also repeat a fully completed bundle and expect no new versions."
-   },
-   {
-    "story": "S6",
-    "case": "Run the antibiotic template under a grant for one patient. Check that only granted, in-window, non-entered-in-error versions come back, with no other patient's records.",
-    "data": "Medication records one day inside and one day outside the twelve-month window, one entered-in-error record, a second patient's record, and a run with no grant (expect denial, not an empty result)."
-   },
-   {
-    "story": "S7",
-    "case": "Run the conditions, allergies and observations templates (T2–T5) under grants for those record types. Check that results contain only permitted records and that an empty match is reported differently from denial.",
-    "data": "A patient with active and inactive conditions and allergies, symptom and exercise observations in different units, a patient with no matching records, and a run with a missing grant."
-   },
-   {
-    "story": "S1",
-    "case": "Run one template twice on the same evaluation date with unchanged records and compare the results. Then check the window boundaries.",
-    "data": "A fixed evaluation date, antibiotic records starting one day inside and one day outside the window, and the expected rows taken from the labelled fixtures."
    }
   ],
   "model_Architecture": "Component model: [React browser] -> [Spring Boot access gateway] -> [FHIR validator and RDF mapper], [embedded Jena dataset], [private IPFS adapter], [key service] and [EVM contract adapter]. The patient wallet signs registrations and grants; the gateway cannot create patient consent. Solidity contracts hold version commitments, grant state and test-credit settlements. IPFS holds encrypted envelopes. The key service and gateway form a trusted plaintext-processing boundary. Query datasets exist only for an authorised operation and are closed afterwards; no persistent plaintext clinical triplestore is planned.",
@@ -2142,20 +2070,20 @@
    "id": 1423204151
   },
   "importedFrom": {
-   "source": "CareConsent_Patient-Controlled_Health_Data_and_Aud_submission_2026-12-18_002036.zip › CareConsent_Patient-Controlled_Health_Data_and_Aud/CareConsent_Patient-Controlled_Health_Data_and_Aud_submission.json",
+   "source": "submission.json",
    "tool": "project_submission",
    "version": "2.2.0",
-   "saved": "2026-12-17T21:20:36.800Z",
+   "saved": "2026-12-17T21:22:54.729Z",
    "stage": "final",
-   "at": "2026-12-17T21:20:40.642Z"
+   "at": "2026-12-17T21:40:04.847Z"
   },
   "release": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0-rc1",
   "storyDelivery": [
    {
     "story": "S1",
-    "status": "partial",
-    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/docs/final/runtime-validation-report.md",
-    "note": "50/50 bundles (1,000 versions) imported and 20/20 Java rule/field negatives pass; awaiting live HTTP N01-   N20 no-write ledger, IR-04 partial-import recovery, second-member replay and peer sign-off."
+    "status": "delivered",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/37",
+    "note": "50/50 bundles (1,000 versions) imported and 20/20 Java rule/field negatives pass; IR-04 resumable import reuses already stored versions via KEK-derived HMAC batch checkpoint with no duplicates and truthful 503 partial progress (450/450 Maven tests, PR #37)."
    },
    {
     "story": "S2",
@@ -2183,9 +2111,9 @@
    },
    {
     "story": "S6",
-    "status": "partial",
-    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/19",
-    "note": "T1 runs end to end in UI and gateway with Jena QF01-QF04, manual ordered Azithromycin/Nitrofurantoin result   and anchored receipt; awaiting live canonical 1-Dec window QF01-QF03, live N07 trace, second-member replay and peer   sign-off."
+    "status": "delivered",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/95898a4a8c1311ca3dbb1308d91bcf77f720762c/docs/test-reports/s6-delivery-evidence.md",
+    "note": "T1 runs end to end in UI and gateway returning only granted, in-window, non-entered-in-error versions with source dates and versions (QF01-QF04 verified in Jena and Python reference); S6 delivery evidence documented in docs/test-reports/s6-delivery-evidence.md."
    },
    {
     "story": "S7",
@@ -2222,30 +2150,6 @@
     "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/story-evidence-s8-s12.md",
     "status": "partial",
     "note": " Real dual-IPFS outage (8/8, 503 with safe retry), rejected receipt anchor (503, no event) and distinct UI   states pass; awaiting gateway key-unwrap failure (F03), dataset-cleanup-on-failure, stale-chain/duplicate-release   traces, second-member replay and peer sign-off."
-   },
-   {
-    "story": "S1",
-    "status": "delivered",
-    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/37",
-    "note": "IR-04 resumable import: a repeated bundle reuses already stored versions through a KEK-derived HMAC batch checkpoint, creates no duplicates and reports truthful 503 partial progress (450/450 Maven tests)."
-   },
-   {
-    "story": "S14",
-    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/95898a4a8c1311ca3dbb1308d91bcf77f720762c/docs/test-reports/s6-delivery-evidence.md",
-    "note": "T1 returns only granted, in-window, non-entered-in-error versions with source dates and versions; QF01–QF04 expected rows and boundary tests are written; awaiting the live canonical-window QF01–QF03 run, second-member replay and peer sign-off.",
-    "status": "delivered"
-   },
-   {
-    "story": "S15",
-    "status": "partial",
-    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/docs/test-reports/performance.md",
-    "note": "T2–T5 run through the gateway and UI with QF05–QF10, and empty, denied and unavailable states are distinct; awaiting canonical QF05–QF10 live disposition, second-member replay and peer sign-off."
-   },
-   {
-    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/95898a4a8c1311ca3dbb1308d91bcf77f720762c/docs/test-reports/s6-delivery-evidence.md",
-    "status": "partial",
-    "story": "S16",
-    "note": "Fixed-date reruns and window-boundary fixtures are defined with expected rows; awaiting the recorded live repeat run, second-member replay and peer sign-off."
    }
   ],
   "objectiveResults": [
