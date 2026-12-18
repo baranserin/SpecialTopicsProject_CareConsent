@@ -5,7 +5,7 @@
  "stage": "final",
  "stageLabel": "Final submission",
  "stageFills": "Everything in the proposal, brought up to date, plus the delivered system's evidence: which stories were delivered, what each objective achieved, test results and the release, validation with end users, and lessons learned. The work log covers the whole term.",
- "saved": "2026-12-18T13:04:14.539Z",
+ "saved": "2026-12-18T15:27:06.838Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -2060,12 +2060,12 @@
   "repoCheck": {
    "ok": true,
    "result": "found",
-   "at": "2026-12-18T13:04:14.456Z",
+   "at": "2026-12-18T15:26:56.617Z",
    "full_name": "baranserin/SpecialTopicsProject_CareConsent",
    "html_url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent",
    "private": false,
    "created_at": "2026-10-17T10:19:15Z",
-   "pushed_at": "2026-12-18T13:02:17Z",
+   "pushed_at": "2026-12-18T15:26:22Z",
    "default_branch": "main",
    "id": 1423204151
   },
@@ -2073,11 +2073,11 @@
    "source": "submission.json",
    "tool": "project_submission",
    "version": "2.2.0",
-   "saved": "2026-12-17T21:51:13.287Z",
+   "saved": "2026-12-18T13:04:14.539Z",
    "stage": "final",
-   "at": "2026-12-18T13:04:14.005Z"
+   "at": "2026-12-18T15:26:39.544Z"
   },
-  "release": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0",
+  "release": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.1",
   "storyDelivery": [
    {
     "story": "S1",
@@ -2112,14 +2112,14 @@
    {
     "story": "S6",
     "status": "delivered",
-    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/95898a4a8c1311ca3dbb1308d91bcf77f720762c/docs/test-reports/s6-delivery-evidence.md",
-    "note": "T1 runs end to end in UI and gateway returning only granted, in-window, non-entered-in-error versions with source dates and versions (QF01-QF04 verified in Jena and Python reference); S6 delivery evidence documented in docs/test-reports/s6-delivery-evidence.md."
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/frontend/docs/test-evidence/2026-12-13-8a724b8/07-flows.log#L20-L25",
+    "note": "T1 matched the gateway rows and source versions in the browser and the receipt matched the chain. QF01-QF04 passed in Jena, including exclusions and window boundaries. QF01-QF03 also passed through HTTP. The fixed P01 demo returned two rows and denied a repeat query after revocation."
    },
    {
     "story": "S7",
     "status": "partial",
-    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/docs/test-reports/performance.md",
-    "note": "T2-T5 run end to end through gateway/UI with Jena QF05-QF10, 100/100 latency run (p95 439 ms) and distinct   empty/denied/unavailable states; awaiting canonical QF05-QF10 live window disposition, concurrent cross-patient   isolation, second-member replay and peer sign-off."
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/docs/test-reports/s12-gateway-evidence.md#4-s7-concurrent-patient-query-isolation-tc-qry-003",
+    "note": "T2-T5 run through the UI and gateway. Jena covers QF05-QF10. The HTTP API uses a one-year window. Concurrent queries stayed isolated, including a controlled failure, and all five temporary datasets closed. Short-window HTTP coverage, independent replay and team review remain open."
    },
    {
     "story": "S8",
@@ -2129,9 +2129,9 @@
    },
    {
     "story": "S9",
-    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/acceptance-closure-frontend.md",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/docs/test-reports/s12-gateway-evidence.md#3-s9-per-request-research-consent-verification",
     "status": "delivered",
-    "note": "TC-RES-002 (P01-P05) verified: ResearchSettlement escrow funding/refusal/expiry refund (23/23 Foundry, PR #2, #18), immutable study terms, separate Purpose.Research approval, Treatment-grant 403 denial, allowlisted ResearchProjection with 0 direct-identifier leaks (14/14 ResearchExportEndpointsTest, PR #19, #20), and live UI/CC-12 screenshots (13/13, PR #29, #32)."
+    "note": "Separate Research approval and immutable request terms are enforced. Treatment grants are denied. All 15 research endpoint tests passed, including rejection of sequential grant reuse across requests. Before first use, a signature cannot distinguish two funded requests for the same patient, researcher and version set. Concurrent first use has no atomic binding."
    },
    {
     "story": "S10",
@@ -2147,16 +2147,16 @@
    },
    {
     "story": "S12",
-    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/story-evidence-s8-s12.md",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/docs/test-reports/s12-gateway-evidence.md#22-s12-clause-by-clause-evidence-table",
     "status": "partial",
-    "note": " Real dual-IPFS outage (8/8, 503 with safe retry), rejected receipt anchor (503, no event) and distinct UI   states pass; awaiting gateway key-unwrap failure (F03), dataset-cleanup-on-failure, stale-chain/duplicate-release   traces, second-member replay and peer sign-off."
+    "note": "The browser IPFS outage checks passed 8/8. Gateway tests cover key unwrap failure, cleanup, real Anvil RPC loss and recovery, denial after revocation, same-release settlement retry with zero extra payment and interrupted delivery with payment withheld. Independent replay, IR-01 closure and peer sign-off remain open."
    }
   ],
   "objectiveResults": [
    {
     "objective": "O1",
     "achieved": "50/50 synthetic patient bundles and 1,000/1,000 clinical resources (250 per type) validated, mapped through\nJava/Jena SHACL, stored and registered; 20/20 malformed fixtures (N01-N20) rejected with exact expected\nrule/field and 0 pins/manifest writes in Java importer tests; Python reference 39/39 + 30/30 unit tests pass;\nIR-04 resumable import added (PR #37).",
-    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/final/objective-evaluation-record.md"
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/docs/final/proposal-vs-final.md#2-proposal-objectives-o1o6-vs-measured-final-results"
    },
    {
     "objective": "O2",
@@ -2170,13 +2170,13 @@
    },
    {
     "objective": "O4",
-    "achieved": "10/10 exact ordered Jena fixture matches (QF01-QF10), 7/7 API-expressible HTTP matches with zero cross-patient leakage; 100/100 live anchored releases with nearest-rank p95 = 439.1 ms (Baran, 7 Dec) and 503.5 ms (Enes, 12 Dec) vs 3,000 ms target; 59/59 encrypted-byte receipt verification checks + 9/9 manual Verified Activity entries.",
-    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/performance.md"
+    "achieved": "10/10 ordered Jena fixtures and 7/7 API-expressible HTTP fixtures matched. Concurrent patient queries stayed isolated. The v1.0.1 verification recorded 100/100 anchored releases and p95 429.6 ms against 3,000 ms. Of 100 timing samples, 60 matched their fixture and 40 used a different date window. Earlier browser receipt checks passed 59/59.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/docs/test-reports/README.md"
    },
    {
     "objective": "O5",
-    "achieved": "23/23 ResearchSettlement Foundry tests (R01-R10 incl. R04a/b, R09a/b, R10) and 14/14 gateway Research HTTP tests pass with exact one-time fee credit and 0 transfer on denied/unfunded/duplicate calls; live Chrome/MetaMask run verified 10-credit settlement (blocks 32-35), 403 duplicate export, and CC-13 UI sync fix (15/15, PR #32).",
-    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/contracts-test-report.md"
+    "achieved": "23/23 settlement contract tests and 15/15 research endpoint tests passed. On real Anvil, the first release credited 10, retrying the same release credited zero extra and a settled request refused re-export. Interrupted delivery withheld payment. The S9 note describes the remaining consent limitation.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/docs/test-reports/s12-gateway-evidence.md#22-s12-clause-by-clause-evidence-table"
    },
    {
     "objective": "O6",
@@ -2184,9 +2184,9 @@
     "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/requirements-traceability-matrix.md"
    }
   ],
-  "testsRun": "1305",
-  "testsPassed": "1305",
-  "testReport": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.0/docs/test-reports/README.md",
+  "testsRun": "1310",
+  "testsPassed": "1310",
+  "testReport": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/docs/test-reports/README.md",
   "validations": [
    {
     "group": "Patients",
@@ -2208,7 +2208,7 @@
    "2300006459": "baranserin"
   },
   "githubEvidence": {
-   "at": "2026-12-18T13:04:14.454Z",
+   "at": "2026-12-18T15:26:56.196Z",
    "repo": "https://github.com/baranserin/SpecialTopicsProject_CareConsent",
    "findings": [
     [
@@ -2666,12 +2666,12 @@
     },
     {
      "where": "Delivery of story S6",
-     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/95898a4a8c1311ca3dbb1308d91bcf77f720762c/docs/test-reports/s6-delivery-evidence.md",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/frontend/docs/test-evidence/2026-12-13-8a724b8/07-flows.log#L20-L25",
      "state": "in repository"
     },
     {
      "where": "Delivery of story S7",
-     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/docs/test-reports/performance.md",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/docs/test-reports/s12-gateway-evidence.md#4-s7-concurrent-patient-query-isolation-tc-qry-003",
      "state": "in repository"
     },
     {
@@ -2681,7 +2681,7 @@
     },
     {
      "where": "Delivery of story S9",
-     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/acceptance-closure-frontend.md",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/docs/test-reports/s12-gateway-evidence.md#3-s9-per-request-research-consent-verification",
      "state": "in repository"
     },
     {
@@ -2696,12 +2696,12 @@
     },
     {
      "where": "Delivery of story S12",
-     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/story-evidence-s8-s12.md",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/docs/test-reports/s12-gateway-evidence.md#22-s12-clause-by-clause-evidence-table",
      "state": "in repository"
     },
     {
      "where": "Result of objective O1",
-     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/final/objective-evaluation-record.md",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/docs/final/proposal-vs-final.md#2-proposal-objectives-o1o6-vs-measured-final-results",
      "state": "in repository"
     },
     {
@@ -2716,12 +2716,12 @@
     },
     {
      "where": "Result of objective O4",
-     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/performance.md",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/docs/test-reports/README.md",
      "state": "in repository"
     },
     {
      "where": "Result of objective O5",
-     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/contracts-test-report.md",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/docs/test-reports/s12-gateway-evidence.md#22-s12-clause-by-clause-evidence-table",
      "state": "in repository"
     },
     {
@@ -2731,34 +2731,34 @@
     },
     {
      "where": "Test report",
-     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.0/docs/test-reports/README.md",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/docs/test-reports/README.md",
      "state": "in repository"
     },
     {
      "where": "Release",
-     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.1",
      "state": "in repository"
     }
    ],
    "release": {
-    "tag": "v1.0.0",
+    "tag": "v1.0.1",
     "found": true,
     "kind": "tag"
    },
    "ok": true,
    "defaultBranch": "main",
-   "pushedAt": "2026-12-18T13:02:17Z",
+   "pushedAt": "2026-12-18T15:26:22Z",
    "commits": 300,
    "evidenceKeys": {
-    "releaseTagged": "Release=https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0",
-    "testsReported": "Test report=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.0/docs/test-reports/README.md",
-    "storiesDelivered": "Delivery of story S10=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32|Delivery of story S11=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/36|Delivery of story S12=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/story-evidence-s8-s12.md|Delivery of story S1=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/37|Delivery of story S2=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/34|Delivery of story S3=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/29|Delivery of story S4=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/18|Delivery of story S5=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32|Delivery of story S6=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/95898a4a8c1311ca3dbb1308d91bcf77f720762c/docs/test-reports/s6-delivery-evidence.md|Delivery of story S7=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/docs/test-reports/performance.md|Delivery of story S8=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/31|Delivery of story S9=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/acceptance-closure-frontend.md",
-    "objectivesAchieved": "Result of objective O1=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/final/objective-evaluation-record.md|Result of objective O2=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/storage-acceptance.md|Result of objective O3=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/contracts-test-report.md|Result of objective O4=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/performance.md|Result of objective O5=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/contracts-test-report.md|Result of objective O6=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/requirements-traceability-matrix.md"
+    "releaseTagged": "Release=https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.1",
+    "testsReported": "Test report=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/docs/test-reports/README.md",
+    "storiesDelivered": "Delivery of story S10=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32|Delivery of story S11=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/36|Delivery of story S12=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/docs/test-reports/s12-gateway-evidence.md#22-s12-clause-by-clause-evidence-table|Delivery of story S1=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/37|Delivery of story S2=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/34|Delivery of story S3=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/29|Delivery of story S4=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/18|Delivery of story S5=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32|Delivery of story S6=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/frontend/docs/test-evidence/2026-12-13-8a724b8/07-flows.log#L20-L25|Delivery of story S7=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/docs/test-reports/s12-gateway-evidence.md#4-s7-concurrent-patient-query-isolation-tc-qry-003|Delivery of story S8=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/31|Delivery of story S9=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/docs/test-reports/s12-gateway-evidence.md#3-s9-per-request-research-consent-verification",
+    "objectivesAchieved": "Result of objective O1=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/docs/final/proposal-vs-final.md#2-proposal-objectives-o1o6-vs-measured-final-results|Result of objective O2=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/storage-acceptance.md|Result of objective O3=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/contracts-test-report.md|Result of objective O4=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/docs/test-reports/README.md|Result of objective O5=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/docs/test-reports/s12-gateway-evidence.md#22-s12-clause-by-clause-evidence-table|Result of objective O6=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/requirements-traceability-matrix.md"
    }
   },
   "submittedWith": "project_submission 2.2.0",
   "fromRepository": {
-   "at": "2026-12-18T13:04:14.404Z",
+   "at": "2026-12-18T15:26:44.274Z",
    "repo": "https://github.com/baranserin/SpecialTopicsProject_CareConsent",
    "by": "project_submission 2.2.0",
    "replaced": false,
@@ -2769,38 +2769,44 @@
       "status": "delivered"
      },
      "S2": {
-      "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/34",
+      "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/issues/33",
+      "status": "delivered"
+     },
+     "S9": {
+      "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/acceptance-closure-frontend.md",
       "status": "delivered"
      },
      "S11": {
-      "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/36",
+      "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/issues/35",
       "status": "delivered"
      }
     },
     "accounts": {},
-    "release": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0"
+    "release": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.1"
    },
    "sources": {
     "stories": {
      "S1": "pull request #37 merged 2026-12-16",
      "S2": "issue #33 closed 2026-12-15; 2 refer to the story",
+     "S9": "pull request #40 merged 2026-12-18",
      "S11": "issue #35 closed 2026-12-16; 2 refer to the story"
     },
     "accounts": {},
-    "release": "the newest release, v1.0.0 (2026-12-18)"
+    "release": "the newest release, v1.0.1 (2026-12-18)"
    },
    "kept": [
     "Test report: you typed https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.0/docs/test-reports/README.md; the repository gives https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/contracts-test-report.md (the file docs/contracts-test-report.md (of 2 named as a test report))",
-    "Delivery of story S2: you typed the evidence https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/34; the repository gives https://github.com/baranserin/SpecialTopicsProject_CareConsent/issues/33 (issue #33 closed 2026-12-15; 2 refer to the story)",
     "Delivery of story S6: you typed the evidence https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/95898a4a8c1311ca3dbb1308d91bcf77f720762c/docs/test-reports/s6-delivery-evidence.md; the repository gives https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/00ac3e985e4503bfbdb3da274b7048c3f99a3b81 (commit 00ac3e9; no closed issue or merged pull request refers to it, so its delivery is yours to state)",
-    "Delivery of story S7: you typed the evidence https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/docs/test-reports/performance.md; the repository gives https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/00ac3e985e4503bfbdb3da274b7048c3f99a3b81 (commit 00ac3e9; no closed issue or merged pull request refers to it, so its delivery is yours to state)",
+    "Delivery of story S7: you typed the evidence https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/docs/test-reports/performance.md; the repository gives https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/40 (pull request #40 merged 2026-12-18)",
+    "Delivery of story S7: you stated \"partial\"; the repository shows it pull request #40 merged 2026-12-18",
     "Delivery of story S8: you typed the evidence https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/31; the repository gives https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/bf90f2cbc16fe6feb6a5131ed3c40d59a663ff95 (commit bf90f2c, the newest of 2 referring to the story; no closed issue or merged pull request refers to it, so its delivery is yours to state)",
+    "Delivery of story S9: you typed the evidence https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/acceptance-closure-frontend.md; the repository gives https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/40 (pull request #40 merged 2026-12-18)",
     "Delivery of story S10: you typed the evidence https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32; the repository gives https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/12175975965c6bf55ef3e22d8c1ab1484dedce4c (commit 1217597; no closed issue or merged pull request refers to it, so its delivery is yours to state)",
-    "Delivery of story S11: you typed the evidence https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/36; the repository gives https://github.com/baranserin/SpecialTopicsProject_CareConsent/issues/35 (issue #35 closed 2026-12-16; 2 refer to the story)",
-    "Delivery of story S12: you typed the evidence https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/story-evidence-s8-s12.md; the repository gives https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/00ac3e985e4503bfbdb3da274b7048c3f99a3b81 (commit 00ac3e9; no closed issue or merged pull request refers to it, so its delivery is yours to state)"
+    "Delivery of story S12: you typed the evidence https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/story-evidence-s8-s12.md; the repository gives https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/40 (pull request #40 merged 2026-12-18)",
+    "Delivery of story S12: you stated \"partial\"; the repository shows it pull request #40 merged 2026-12-18"
    ],
    "none": [
-    "no commit, closed issue or merged pull request refers to S3, S4, S5, S9",
+    "no commit, closed issue or merged pull request refers to S3, S4, S5",
     "no commit carries the e-mail of Bahattin Baran Serin, Elif Naz Akdora, Ayset Mammadova, Enes Malik Çolak, Hasan Samet Yurtbilir"
    ],
    "cleared": [],
@@ -2809,6 +2815,7 @@
     "Release",
     "Delivery of story S1",
     "Delivery of story S2",
+    "Delivery of story S9",
     "Delivery of story S11"
    ]
   }
