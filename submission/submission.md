@@ -43,7 +43,7 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Meth
 
 ### Work log
 
-83 entries; chain intact; head fingerprint c425a1e57cd9595b7a3179458396208bd325ad2fdfbbac3718b7c5ba233c6e10.
+87 entries; chain intact; head fingerprint 63600e1205728f275da977062d34fe72a82e2dbea0a3b508743daab33c5114df.
 
 | No. | Time (UTC) | Member | Process | Hours | What | Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -130,6 +130,10 @@ SEN0401 Special Topics: Blockchain · 2026-2027 Fall · Final submission · Meth
 | 81 | 2026-12-16 11:17 | Bahattin Baran Serin | Validation | 0.5 | Conducted an online video-conference customer and domain-expert interview on 2026-12-16 with an Internal Medicine Specialist Physician (anonymous by consent) and recorded the customer entry and clinician validation findings. |  |
 | 82 | 2026-12-17 20:00 | Ayset Mammadova | Integration | 0.75 | It follows the S11 structure: acceptance-clause mapping, the live QF01–QF04 table, the N07 trace, the provenance/receipt trace, DoD1–DoD6, and a replay-and-review section. The expected rows come from query-fixtures.json (QF01 five rows, QF02 ms05 then ms04, QF03 empty, QF04 ms09 then ms04). | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/95898a4a8c1311ca3dbb1308d91bcf77f720762c/docs/test-reports/s6-delivery-evidence.md |
 | 83 | 2026-12-17 20:07 | Ayset Mammadova | Mission analysis | 0.75 | It lists the files to save there (the responses, N07 trace, test outputs) and has a step log to fill in. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/25fd40678d2a1467bb4f0d93e00f00b44c1df5be/docs/test-reports/runs/2026-12-07-b24a5a9/README.md |
+| 84 | 2026-12-18 16:12 | Bahattin Baran Serin | Verification | 0.25 | Implemented and verified gateway failure-handling tests covering key unwrap failures, temporary dataset cleanup, real Anvil RPC outages and recovery, duplicate settlement prevention, and interrupted data transmission after blockchain receipt confirmation. Documented the results and remaining team-level acceptance requirements. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/docs/test-reports/s12-gateway-evidence.md |
+| 85 | 2026-12-18 16:14 | Bahattin Baran Serin | Verification | 0.5 | Implemented concurrent patient query isolation tests using independent treatment grants and temporary Apache Jena datasets. Verified that simultaneous queries returned only authorised patient records, that a controlled failure did not affect another patient's query, and that all temporary datasets were closed without residual data. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/backend/src/test/java/com/careconsent/gateway/release/QueryReleaseEndpointsTest.java#L325-L447 |
+| 86 | 2026-12-18 16:15 | Bahattin Baran Serin | Implementation | 0.5 | Implemented backend safeguards preventing sequential reuse of an existing research grant across different funded research requests. Added regression tests for separate research approvals, field projection and settlement behaviour. Documented the remaining limitations of request-specific consent binding before the first export. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/264ca10aa800292c498eb205127222a70b52c1b9 |
+| 87 | 2026-12-18 16:15 | Bahattin Baran Serin | Integration | 0.5 | Resolved Windows demo startup and configuration issues involving npm execution, blockchain deployment timing and development key configuration. Coordinated final regression and acceptance verification, updated the deployment documentation and test reports, compared the original proposal with the delivered prototype, and prepared the v1.0.1 release and final submission. | https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/40 |
 
 ## 1. Mission
 
