@@ -51,10 +51,11 @@ To close the remaining **S2-DoD2 (`TC-STO-003` & `TC-ERR-001 F03`)** gaps identi
    - `anotherPatientCannotListInspectOrCorrectThisPatientsVersions` — cross-patient isolation across `GET /api/records`, `GET /api/records/versions/{id}/registration` (identical `403 DENIED` body to unknown `versionId`), and `POST /api/records/versions/{id}/corrections` (`422 VALIDATION_FAILED`, unchanged manifest count), plus non-patient role refusals.
    - `mismatchedOnChainOwnerOrDigestWithholdsClinicalFields` — an on-chain digest mismatch is surfaced as `digestMatches=false` on the registration endpoint and `registration="mismatch"` with empty `summary` on `GET /api/records`.
 
-**Full default backend verification run on this branch (2026-12-15):**
-- Command: `cd backend && ./mvnw test -Duser.language=en`
-- Environment: Windows 11 amd64, Eclipse Adoptium JDK `21.0.13.1`, Spring Boot `4.1.2`
-- Result: **438 / 438 passed, 0 failures, 0 errors, 0 skipped** (51 test classes, 51.4 s)
+- **Full default backend verification run on this branch (2026-12-15):**
+  - Command: `cd backend && ./mvnw test -Duser.language=en`
+  - Environment: Windows 11 amd64, Eclipse Adoptium JDK `21.0.13.1`, Spring Boot `4.1.2`
+  - Result: **438 / 438 passed, 0 failures, 0 errors, 0 skipped** (51 test classes, 51.4 s)
+- **Follow-up regression & live acceptance verification (2026-12-18, Bahattin Baran Serin):** `452 / 452` default Maven tests (`StorageAccessBoundaryTest` `5/5`, `RecordsEndpointTest` `11/11`), `18 / 18` live `ipfs,chain`, and `5 / 5` live `acceptance` (`1,000/1,000` round trips, `20/20` ST-X + `3/3` registry, `0/78` privacy; raw outputs in [`runs/2026-12-18-final/`](runs/2026-12-18-final/)).
 
 ---
 
@@ -89,10 +90,10 @@ Follow [`backend/README.md`](../../backend/README.md) (*Quick start from scratch
 | Field | Value |
 |---|---|
 | Story Owner | Bahattin Baran Serin (E2) |
-| Peer Reviewer (GitHub PR Approve) | _Pending_ |
+| Peer Reviewer (GitHub PR Approve) | _Pending (independent human review not yet recorded)_ |
 | Review Date & Disposition | _Pending_ |
-| Merged PR / Commit | _Pending (merge via Merge Commit after approval)_ |
-| Workbench `storyDelivery` status | Remains `Partly delivered` until peer review approval and merge are recorded above |
+| Merged PR / Commit | [PR #34](https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/34) · merge commit `4e62745` (`docs/s2-delivery-evidence`) |
+| Workbench `storyDelivery` status | Recorded as `Delivered` in `submission/submission.md` referencing PR #34; independent PR-branch replay and formal peer-review sign-off rows above remain explicitly open |
 
 ---
 

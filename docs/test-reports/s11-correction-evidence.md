@@ -48,10 +48,11 @@ To close the remaining **S11-DoD1..DoD4** gaps noted in the 12 December assessme
 2. **`backend/src/test/java/com/careconsent/gateway/storage/StoragePipelineCorrectionTest.java`** (`8/8` passed, +1 test):
    - `correctionUsesFreshDekNonceAndCidWithoutMutatingPredecessorEnvelope` — unit/component storage proof of fresh 256-bit DEK fingerprint, fresh 96-bit `CCE1` nonce, distinct CID pinned on both fake Kubo nodes, and byte-for-byte unchanged predecessor envelope on both nodes.
 
-**Full default backend verification run on this branch (2026-12-16):**
-- Command: `cd backend && ./mvnw test -Duser.language=en`
-- Environment: Windows 11 amd64, Eclipse Adoptium JDK `21.0.13.1`, Spring Boot `4.1.2`
-- Result: **443 / 443 passed, 0 failures, 0 errors, 0 skipped** (52 test classes, 60 s)
+- **Full default backend verification run on this branch (2026-12-16):**
+  - Command: `cd backend && ./mvnw test -Duser.language=en`
+  - Environment: Windows 11 amd64, Eclipse Adoptium JDK `21.0.13.1`, Spring Boot `4.1.2`
+  - Result: **443 / 443 passed, 0 failures, 0 errors, 0 skipped** (52 test classes, 60 s)
+- **Follow-up regression verification (2026-12-18, Bahattin Baran Serin):** `452 / 452` default Maven tests (`CorrectionVersioningEvidenceTest` `4/4`, `StoragePipelineCorrectionTest` `8/8`) + `18 / 18` live `ipfs,chain` + `5 / 5` live `acceptance` passed with 0 failures.
 
 ---
 
@@ -82,8 +83,8 @@ Command: `cd backend && ./mvnw test` (expected: **443 / 443 passed**).
 | Field | Value |
 |---|---|
 | Story Owner | Bahattin Baran Serin (E2) |
-| Peer Reviewer (GitHub PR) | _Pending_ |
-| Merged PR / Commit | _Pending (merge via Merge Commit)_ |
+| Peer Reviewer (GitHub PR) | _Pending (independent human review not yet recorded)_ |
+| Merged PR / Commit | [PR #36](https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/36) · merge commit `235e79b` (`test/s11-correction-evidence`) |
 
 ---
 
