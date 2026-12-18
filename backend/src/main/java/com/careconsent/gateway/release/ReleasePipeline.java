@@ -236,6 +236,9 @@ public class ReleasePipeline {
 			throw new ReleaseDeniedException(DenyReason.TERMS_MISMATCH);
 		}
 		ConsentDecision first = allowed(guard.checkResearch(grantId, researcher, fixed));
+		if (releases.researchGrantBoundToOtherRequest(grantId, requestId)) {
+			throw new ReleaseDeniedException(DenyReason.GRANT_ALREADY_USED);
+		}
 		if (askedVersions != null && !sameSet(askedVersions, first.versionIds())) {
 			throw new ReleaseDeniedException(DenyReason.TERMS_MISMATCH);
 		}
@@ -250,6 +253,9 @@ public class ReleasePipeline {
 
 		beforeRecheck.run();
 		ConsentDecision second = recheck(first, guard.checkResearch(grantId, researcher, fixed));
+		if (releases.researchGrantBoundToOtherRequest(grantId, requestId)) {
+			throw new ReleaseDeniedException(DenyReason.GRANT_ALREADY_USED);
+		}
 		stage(Stage.RECHECKED);
 
 		Bytes32 releaseId = OpaqueIds.newReleaseId();

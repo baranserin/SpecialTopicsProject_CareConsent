@@ -58,5 +58,8 @@ public enum DenyReason {
 	REQUEST_MISMATCH,
 
 	/** The export asked for another study purpose, other fields or other versions than the fixed terms (TC-RES-002). */
-	TERMS_MISMATCH
+	TERMS_MISMATCH,
+
+	/** The Research grant has already been used for another research request (S9 per-request binding). */
+	GRANT_ALREADY_USED
 }

@@ -21,10 +21,9 @@ Bash uses the `.sh` scripts and `./mvnw`). Each step is explained in a section b
 
 | # | Step | Command (repository root unless noted) | Check |
 |---|---|---|---|
-| 1 | Install JDK 21, Kubo 0.43.1, Foundry 1.9.0, Node.js 22+ | see [Prerequisites](#prerequisites) | `java -version`, `ipfs version`, `anvil --version`, `node -v` |
+| 1 | Install JDK 21, Kubo 0.43.1, Foundry 1.9.0, Node.js 22+ | see [Prerequisites](#prerequisites); after cloning run `git submodule update --init --recursive` | `java -version`, `ipfs version`, `anvil --version`, `node -v`, `contracts\lib\forge-std` non-empty |
 | 2 | Create the private IPFS network (once) | `.\scripts\ipfs\private-ipfs.ps1 init` | swarm key under `~\.careconsent\ipfs` |
-| 3 | Frontend dependencies (once) | `cd frontend; npm install` | `frontend
-ode_modules` exists |
+| 3 | Frontend dependencies (once) | `cd frontend; npm install` | `frontend\node_modules` exists |
 | 4 | Backend settings (once) | `cd backend; copy .env.example .env` | step 5 fills the chain lines |
 | 5 | **Everything at once** | `.\scripts\demo\start-demo.ps1` | IPFS status shows 1 peer per node, contracts listed, `Gateway UP`, app on http://localhost:5173 |
 
@@ -39,7 +38,8 @@ The same stack by hand, one terminal each:
 
 ```powershell
 .\scripts\ipfs\private-ipfs.ps1 start                                   # 1. IPFS nodes A (:5001) and B (:5002)
-cd frontend; npm run chain:manual                                       # 2. Anvil on :8545, state kept in frontend\.anvil.\scripts\chain\deploy-local.ps1                                         # 3. contracts + backend\.env
+cd frontend; npm run chain:manual                                       # 2. Anvil on :8545, state kept in frontend\.anvil\
+.\scripts\chain\deploy-local.ps1                                        # 3. contracts + backend\.env
 cd backend; .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"  # 4. gateway on :8080
 cd frontend; $env:VITE_USE_MOCK="false"; npm start                      # 5. app on :5173 (uses the running chain)
 ```

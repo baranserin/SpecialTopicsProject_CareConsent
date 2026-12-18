@@ -65,9 +65,14 @@ try {
 	if (Test-Chain) {
 		Write-Host "Using the chain already running on $Rpc (not restarted)."
 	} else {
-		$started += Start-Process npm -ArgumentList 'run', 'chain:manual' -WorkingDirectory "$Repo\frontend" `
+		Remove-Item "$Logs\chain.log", "$Logs\chain.err.log" -ErrorAction SilentlyContinue
+		$chainProc = Start-Process npm.cmd -ArgumentList 'run', 'chain:manual' -WorkingDirectory "$Repo\frontend" `
 			-RedirectStandardOutput "$Logs\chain.log" -RedirectStandardError "$Logs\chain.err.log" -PassThru -WindowStyle Hidden
-		Wait-For 120 'The manual chain' { Test-Chain }
+		$started += $chainProc
+		Wait-For 120 'The manual chain' {
+			if ($chainProc.HasExited) { throw "The manual chain exited early (see backend\data\demo\chain.err.log)." }
+			(Test-Chain) -and (Test-Path "$Logs\chain.log") -and (Select-String -Path "$Logs\chain.log" -Pattern 'CareConsent manual chain on' -Quiet)
+		}
 		Write-Host 'Started the persistent manual chain (log: backend\data\demo\chain.log).'
 	}
 
@@ -93,10 +98,10 @@ try {
 	Write-Host '== 5/5 frontend (npm start, live mode)'
 	Push-Location "$Repo\frontend"
 	try {
-		if (-not (Test-Path node_modules)) { npm install }
+		if (-not (Test-Path node_modules)) { npm.cmd install }
 		$env:VITE_USE_MOCK = 'false'
 		$env:VITE_GATEWAY_URL = $Gateway
-		npm start
+		npm.cmd start
 	} finally { Pop-Location }
 } finally {
 	Write-Host 'Stopping what this command started ...'

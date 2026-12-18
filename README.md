@@ -1,39 +1,90 @@
 # CareConsent
 ### Patient-Controlled Health Data and Auditable Sharing
 
-CareConsent is a proposed health-data sharing application that will allow patients to manage selected health records and control access by clinicians and researchers. The project combines semantic technologies for consistent data representation and querying with blockchain-based consent records and encrypted off-chain storage.
+**SEN0401 — Special Topics: Blockchain · Fall 2026–2027 (2026-09-14 to 2026-12-22)**
+**[v1.0.1](https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.1)** · [Demo](docs/demo-script.md) · **Proposal vs. Final:** [`docs/final/proposal-vs-final.md`](docs/final/proposal-vs-final.md) · **Test Report:** [`docs/test-reports/README.md`](docs/test-reports/README.md)
 
-## Project Status
+CareConsent is a local academic prototype for patient-controlled health-data sharing. Patients import synthetic FHIR R4 chronic-care records (validated with SHACL and mapped to RDF), store AES-256-GCM encrypted envelopes on two private IPFS (Kubo) nodes, register integrity digests on a local EVM chain (Anvil), grant or revoke explicit recipient/purpose/version/expiry permissions with MetaMask, inspect verifiable release receipts, and approve separately compensated research exports using valueless test credits.
 
-The proposal has been submitted, and implementation is starting now.
+---
 
-- **Course:** SEN0401 — Special Topics: Blockchain
-- **Semester:** 2026–2027 Fall (term: 2026-09-14 to 2026-12-22)
-- **Proposal files:** [`proposal/`](proposal/) (`CareConsent_Patient-Controlled_Health_Data_and_Aud_proposal.json` is the authoritative source for scope, team, modules and the work log)
+## Quick Start & Live Demo (Windows PowerShell)
 
-## Planned Features
+Prerequisites: **JDK 21** (Eclipse Temurin), **Kubo `0.43.1`**, **Foundry `1.9.0`** (`anvil`, `forge`, `cast`), **Node.js 22+**, and **Python 3** (for semantic checks). Full tool installation and manual-terminal instructions are in [`backend/README.md`](backend/README.md).
 
-- **Structured health records:** Represent conditions, medication use, allergies and observations using FHIR R4 and RDF.
-- **Encrypted storage:** Store encrypted record versions on private IPFS nodes and register their integrity commitments on a local blockchain.
-- **Patient-controlled consent:** Grant a named recipient access to selected record versions for a stated purpose and limited period.
-- **Clinical queries:** Use predefined SPARQL queries to answer questions such as which antibiotics a patient used during the previous twelve months.
-- **Access history:** Let patients inspect gateway release receipts and verify their corresponding blockchain commitments.
-- **Research sharing:** Require separate patient approval for research exports and demonstrate compensation using test credits.
+```powershell
+# 1. Clone with submodules (contracts/lib/forge-std)
+git clone --branch v1.0.1 --recurse-submodules https://github.com/baranserin/SpecialTopicsProject_CareConsent.git
+cd SpecialTopicsProject_CareConsent
 
-## Planned Technology Stack
+# 2. One-time setup: private IPFS network, frontend deps, backend dev config
+.\scripts\ipfs\private-ipfs.ps1 init
+Push-Location frontend; npm.cmd install; Pop-Location
+Copy-Item backend\.env.example backend\.env
 
-| Area | Technologies |
-|---|---|
-| Frontend | React, TypeScript, MetaMask |
-| Backend | Java, Spring Boot |
-| Semantic model and queries | FHIR R4, RDF/RDFS, OWL, SPARQL, SHACL, Apache Jena |
-| Provenance | PROV-O |
-| Smart contracts | Solidity, Foundry, Anvil |
-| Encrypted storage | IPFS, AES-256-GCM |
+# 3. Start the complete local stack (2 private IPFS nodes, persistent Anvil 31337, contracts, dev gateway, live Vite frontend)
+.\scripts\demo\start-demo.ps1
+```
+
+Verify in a second PowerShell window:
+
+```powershell
+Invoke-RestMethod -Uri 'http://localhost:8080/api/health'   # {"status":"UP"}
+.\scripts\ipfs\private-ipfs.ps1 status                     # node-a & node-b: running, peers: 1
+.\scripts\chain\deploy-local.ps1 -Check                    # 3 contracts + allowlisted: true
+```
+
+Open `http://localhost:5173` (started with `VITE_USE_MOCK=false`, `VITE_GATEWAY_URL=http://localhost:8080`) and connect MetaMask to `http://127.0.0.1:8545` (Chain ID `31337`) using Anvil's public development accounts (#2 Patient `P01`, #3 Clinician, #4 Researcher; see [`frontend/README.md`](frontend/README.md) and [`docs/demo-script.md`](docs/demo-script.md)). On macOS/Linux/Git Bash, run `scripts/demo/start-demo.sh`.
+
+---
+
+## Verification Summary & Evidence Links
+
+**v1.0.1** · [Test report](docs/test-reports/README.md) · [Results for the tested commit](docs/test-reports/runs/2026-12-18-264ca10/)
+
+The consolidated report counts 1,310 passing checks. The release verification reran 742 checks on `264ca10`. The other 568 come from the 13 December frontend run. The 100 requests in the release performance test all had anchored receipts. The 95th percentile was **429.6 ms** against a 3,000 ms target.
+
+### Earlier measurements
+
+| Scope | Result | Evidence |
+|---|---|---|
+| Tagged `v1.0.0` consolidated suite | **1,305 / 1,305** checks across 4 components (470 backend + 76 contracts + 69 semantic + 690 frontend) | [`docs/test-reports/README.md`](docs/test-reports/README.md) |
+| 18 Dec 2026 pre-commit backend & regression run | **475 / 475** backend (`452` default + `18` live `ipfs,chain` + `5` live `acceptance`), **76 / 76** Foundry, **69 / 69** semantic, **122 / 122** frontend unit + `typecheck` | [`docs/test-reports/s12-gateway-evidence.md`](docs/test-reports/s12-gateway-evidence.md) · [`runs/2026-12-18-final/`](docs/test-reports/runs/2026-12-18-final/) |
+| Live storage, privacy & latency acceptance (18 Dec, pre-commit) | `TC-STO-001` **1,000 / 1,000** round trips; `TC-STO-002` **20 / 20** ST-X + **3 / 3** registry faults; `TC-SEC-001` **0 / 78** forbidden leaks; `TC-PERF-001` **100 / 100** anchored, **p95 = 409.3 ms** (target ≤ 3,000 ms) | [`storage-acceptance.md`](docs/test-reports/storage-acceptance.md) · [`privacy-audit.md`](docs/test-reports/privacy-audit.md) · [`performance.md`](docs/test-reports/performance.md) |
+| Smart contracts & frontend evidence | `76 / 76` Foundry tests (`RecordRegistry`, `ConsentManager`, `ResearchSettlement`, `CareConsentE2E`); `690 / 690` frontend checks (13 Dec, `8a724b8`) | [`docs/contracts-test-report.md`](docs/contracts-test-report.md) · [`frontend/docs/story-evidence-s8-s12.md`](frontend/docs/story-evidence-s8-s12.md) |
+| Proposal vs. Final reconciliation | All 7 deliverables, 6 objectives (O1–O6), and 12 stories (10 `Delivered`, 2 `Partly delivered` — S7 & S12) | [`docs/final/proposal-vs-final.md`](docs/final/proposal-vs-final.md) |
+
+> **Historical vs. current documents:** Files in [`proposal/`](proposal/) preserve the 17 October 2026 proposal baseline; earlier dated drafts in [`docs/final/`](docs/final/) (e.g., 7 Dec / 12 Dec assessments) are retained for audit provenance alongside the [latest submission on main](https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/submission/submission.md) and 18 December evidence reports.
+
+---
+
+## Implemented Architecture & Stack
+
+| Component | Directory | Technologies & Role |
+|---|---|---|
+| Frontend | [`frontend/`](frontend/README.md) | React, TypeScript, Vite, ethers.js, MetaMask — Patient, Clinician, and Researcher workspaces, wallet signing, client-side SHA-256 encrypted receipt verification |
+| Backend Gateway | [`backend/`](backend/README.md) | Java 21, Spring Boot 4.1.2, web3j 6.1, Apache Jena, H2 — EIP-4361 wallet sign-in, FHIR R4/SHACL import (with IR-04 resumable batching), AES-256-GCM storage pipeline, dual-Kubo adapter, consent guard, scoped queries, research exports, receipt anchoring, OpenAPI 3 ([`docs/backend-api.md`](docs/backend-api.md), [`docs/backend-architecture.md`](docs/backend-architecture.md)) |
+| Smart Contracts | [`contracts/`](contracts/README.md) | Solidity 0.8.24, Foundry 1.9.0, Anvil (`chainId 31337`) — `RecordRegistry`, `ConsentManager`, `ResearchSettlement` ([`docs/contract-interface.md`](docs/contract-interface.md)) |
+| Semantic Model | [`semantic/`](semantic/README.md) | FHIR R4 → RDF/OWL (`careconsent-fhir-rdf:0.2`), PROV-O, SHACL shapes, local terminology catalogue, 5 parameter-bound SPARQL templates (`T1`–`T5`), synthetic fixtures & Python reference oracle |
+| Acceptance & Ops | [`acceptance/`](acceptance/) · [`scripts/`](scripts/) · [`docs/`](docs/) | 50-patient / 1,000-resource acceptance corpus, 20 storage-negative specs, private Kubo / deploy / one-command demo scripts, RTM, test cases, and evidence reports |
+
+---
+
+## Known Limitations & Scope Boundaries
+
+- **Prototype scope:** Synthetic FHIR records only, private two-node Kubo network, local Anvil chain (`31337`), and valueless test credits. No real PHI, hospital/e-Nabız integration, clinical decision support, public chain, or real-money payments.
+- **Trust boundaries:** The Spring Boot gateway and its KEK/key service are an explicit trusted plaintext boundary; revoking a grant stops future gateway releases but cannot recall copies already downloaded; an anchored receipt proves an authorised gateway release attempt, not later human viewing or onward sharing.
+- **Open verification & cross-module items** (tracked in [`docs/final/proposal-vs-final.md`](docs/final/proposal-vs-final.md#4-open-items-and-pending-team-actions)):
+  - **S7 & S12 remain `Partly delivered`:** Gateway-side S12 tests (F03, cleanup, real-Anvil RPC outage & recovery, same-`releaseId` settlement idempotency, post-anchor interruption) and S7 concurrent `TC-QRY-003` isolation were added on 18 Dec 2026, pending independent second-member replay, joint IR-01 closure documentation with Enes, and team sign-off.
+  - **S9 research approval.** The gateway rejects sequential reuse of a grant for a different request. If two requests share the patient, researcher and version set, the signature cannot identify the intended study before first use. Concurrent first use has no atomic reservation.
+  - **S6 evidence.** See the [T1 browser and gateway comparison](frontend/docs/test-evidence/2026-12-13-8a724b8/07-flows.log#L20-L25) and the [fixed-window demo](docs/test-reports/s12-gateway-evidence.md#5-clean-windows-demo-validation).
+  - **HTTP query window:** The HTTP query API uses 1-year intervals ending at `windowEnd`; shorter fixture windows (`QF04`, `QF09`, `QF10`) are verified at the Apache Jena `QueryServiceTest` boundary.
+
+---
 
 ## Team and Responsibilities
 
-The distribution below follows the submitted proposal (`proposal/CareConsent_Patient-Controlled_Health_Data_and_Aud_proposal.json`). Any change must be made in the Proposal Workbench first and then reflected here.
+The distribution below follows the submitted proposal ([`proposal/CareConsent_Patient-Controlled_Health_Data_and_Aud_proposal.json`](proposal/CareConsent_Patient-Controlled_Health_Data_and_Aud_proposal.json)).
 
 | Member | Student no. | Development roles | Planned share |
 |---|---|---|---|
@@ -55,146 +106,8 @@ The distribution below follows the submitted proposal (`proposal/CareConsent_Pat
 | Research sharing and test-credit settlement (settlement contract logic) | Hasan Samet Yurtbilir | Enes Malik Çolak | Demonstrate compensated research sharing |
 | Project coordination, acceptance tests and demo package | Enes Malik Çolak | Elif Naz Akdora | Demonstrate compensated research sharing |
 
-**Contract / backend boundary:** the smart-contract owner delivers the Solidity contracts, events, Foundry tests, Anvil deployment script, ABI and an interface document. The backend owner implements the Java EVM adapter and the gateway logic that calls the contracts. Function signatures and identifier formats are agreed jointly before either side builds on them.
+### Team Workflow & Work Log Rules
 
-### Process leads
-
-| Process | Lead |
-|---|---|
-| Mission analysis, stakeholder needs, requirements, verification, validation | Enes Malik Çolak |
-| Architecture, integration, transition, operation, maintenance, disposal | Bahattin Baran Serin |
-| Design definition | Elif Naz Akdora |
-| System analysis | Ayset Mammadova |
-| Implementation | Hasan Samet Yurtbilir |
-
-### Milestones
-
-| Date | Deliverable | Lead |
-|---|---|---|
-| 2026-10-23 | Freeze scope, assign modules, agree record, grant and receipt models | Enes Malik Çolak |
-| 2026-11-06 | FHIR fixtures, RDF mapping, SHACL checks, first encrypted IPFS round trip | Ayset Mammadova |
-| 2026-11-20 | Record registration, patient-signed grants, expiry, revocation and access-control matrix on Anvil | Hasan Samet Yurtbilir |
-| 2026-12-04 | Five query templates, scoped datasets, patient dashboard, receipt reconciliation | Elif Naz Akdora |
-| 2026-12-11 | Research approvals, test-credit settlement, duplicate-payment checks, integrated demo | Hasan Samet Yurtbilir |
-| 2026-12-18 | Acceptance, isolation, failure and latency checks; stakeholder walkthroughs | Enes Malik Çolak |
-| 2026-12-22 | Final submission: tagged release, test report, reproducible demo | Enes Malik Çolak |
-
-## Team Workflow
-
-### Repository layout (planned)
-
-```
-contracts/   Solidity contracts, Foundry tests, deployment scripts
-backend/     Spring Boot gateway, storage pipeline, EVM adapter
-semantic/    Ontology, mappings, SHACL shapes, SPARQL templates, fixtures
-frontend/    React/TypeScript application
-docs/        Requirements, meeting minutes, stakeholder notes, test reports
-proposal/    Proposal Workbench files (CareConsent_Patient-Controlled_Health_Data_and_Aud_proposal.json, .md, .html, _lineage_draft.ttl)
-```
-
-### Working on a task (code and documentation)
-
-1. Every task has a GitHub Issue with an assignee and an epic label.
-2. Update `main` and create a short-lived branch:
-   ```bash
-   git checkout main && git pull
-   git checkout -b feat/<short-name>      # also fix/..., test/..., docs/...
-   ```
-3. Commit with clear messages and push the branch:
-   ```bash
-   git push -u origin feat/<short-name>
-   ```
-4. Open a pull request into `main`. Describe what changed, link the issue (`Closes #12`) and explain how to test it (requesting a reviewer is optional).
-5. Add your work-log entry right away (see [Work log](#work-log)). You do not need to wait for the merge, because the commit link exists as soon as the commit is pushed.
-6. Once checks pass and you have verified the changes, the **PR author merges** directly into `main` using **"Create a merge commit"** and deletes the branch (peer review is optional).
-
-### Reviewing a pull request (optional)
-
-Peer review before merging is optional and not required by the team workflow. If a teammate chooses to review a PR:
-
-- Open the PR → **Files changed**, inspect the diff or run tests locally, and leave comments or an approval under **Review changes**.
-- A completed review counts as work and can be logged as **Verification** with the PR link as evidence.
-
-### Team rules
-
-1. **Code and documentation go through a branch and a PR.** Never push code directly to `main`. Peer review before merging is optional.
-2. **Exception: `proposal/` is committed directly to `main`** (no branch, no PR). See [Work log](#work-log).
-3. **Merge with "Create a merge commit" only.** No squash merges, no rebase merges and no force-pushes, because these change commit hashes and break the commit links used as work-log evidence.
-4. **Do not delete the branch of a PR that is closed without merging.** Its commits may be cited in the work log.
-5. **Commit under your own GitHub account** (`git config user.name` / `user.email` must match your account).
-6. **Meetings and stakeholder contacts are documented** in `docs/meetings/` and `docs/stakeholders/` and committed, so they can be cited as evidence.
-7. **Respect module ownership.** Coordinate with the responsible member before changing someone else's module.
-
-## Work log
-
-The course grades the team's work log, which is stored **inside `proposal/CareConsent_Patient-Controlled_Health_Data_and_Aud_proposal.json`**. It is recorded only through the **Proposal Workbench** (`proposal_tool_v4_11_0.html` from the course repository, or `proposal/CareConsent_Patient-Controlled_Health_Data_and_Aud_proposal.html`). Each member records their own work as it happens.
-
-### Why the JSON must never be edited by hand
-
-- The Workbench **time-stamps each entry itself** and **chains it to the previous entry with SHA-256** (`seq`, `prev`, `hash`). Entries cannot be edited after they are recorded. A mistake is fixed by adding a **"Correction of an entry"** entry.
-- An entry that is changed, removed or inserted by hand breaks the chain and shows up in the **integrity report**. The criterion *"The work log's chain is intact and shows no anomaly"* is worth 3 points of the team grade.
-- The integrity check also flags:
-  - an entry time-stamped before the entry above it, or in the future;
-  - an entry outside the term (2026-09-14 – 2026-12-22);
-  - more than 12 hours in one entry, or more than 12 hours for one member on one day;
-  - five entries by one member within ten minutes (log as you work, not in batches);
-  - the same description used three or more times.
-- The Workbench cannot stop a whole log from being rebuilt from scratch. **The commits that carry the log's head fingerprint** in the repository history are what make that visible. So the log must be committed regularly.
-
-### The Workbench has no merge, so there is only one log file
-
-The Workbench keeps data in the browser of each device and has no way to merge two copies. If two members add entries to the same old version, the chain forks and one set of entries is lost. Therefore:
-
-- **`main` is the single source of truth for `proposal/CareConsent_Patient-Controlled_Health_Data_and_Aud_proposal.json`.** Never work from a copy kept in your browser, from WhatsApp or from an older download.
-- **Only one person edits the log at a time.** Announce it in the group chat ("🔒 log: <name>") and release it after pushing ("🔓 log #N pushed").
-
-### Adding an entry, step by step
-
-1. Push the work you want to log and copy the commit (or PR) URL.
-2. Get the latest proposal from `main`:
-   ```bash
-   git checkout main && git pull
-   ```
-3. Open the Workbench → **File › Open file** → `proposal/CareConsent_Patient-Controlled_Health_Data_and_Aud_proposal.json`. Check that the integrity report says the chain is intact.
-4. Go to **Work log › Add an entry** and fill in:
-   - **Member:** yourself (the page does not verify identity, so only ever select your own name);
-   - **Process:** the task type (e.g. Implementation, Integration, Verification, Design definition, Stakeholder needs and requirements);
-   - **Story:** the story the work serves (optional, but recommended);
-   - **Hours:** 0.25–12, honest;
-   - **Description:** what you did, 8 words or more, specific and never repeated;
-   - **Evidence:** the commit URL, PR URL or file link.
-5. Click **Record entry**, then choose **Save all formats (ZIP)** and copy all four exported files directly into `proposal/` without renaming them (`CareConsent_Patient-Controlled_Health_Data_and_Aud_proposal.json`, `CareConsent_Patient-Controlled_Health_Data_and_Aud_proposal.md`, `CareConsent_Patient-Controlled_Health_Data_and_Aud_proposal.html`, `CareConsent_Patient-Controlled_Health_Data_and_Aud_lineage_draft.ttl`).
-6. **Commit directly to `main` and push**, putting the head fingerprint shown under *Work log › Check* in the message:
-   ```bash
-   git add proposal/
-   git commit -m "worklog: <name> #<entry no> head <first 16 chars of fingerprint>"
-   git push
-   ```
-   Alternatively, use the Workbench's **Post to GitHub** (needs a fine-grained token with *Contents: read and write* on this repository; it writes the fingerprint into the commit message automatically).
-7. Announce in the group that the log is released.
-
-If the push is rejected because someone else pushed first, **do not try to merge the proposal JSON file**. Pull the latest version, reopen it in the Workbench, record your entry again and push.
-
-### What each member needs (grading)
-
-| Criterion | Proposal stage | Final stage |
-|---|---|---|
-| Work-log entries | at least 2 | at least 6 |
-| Distinct task types (processes) | at least 2 | at least 2 |
-| Logged share of team hours | ≥ 50% of the planned share | ≥ 50% of the planned share |
-| Entries with an evidence link | — | at least 50% |
-| Owned module delivered stories | — | required |
-
-At the final stage the member grade is 50% project + 20% team + 30% individual contribution. A **work-log steward** checks every week that every member has logged work and that the chain is intact.
-
-## Prototype Scope
-
-The prototype will use synthetic health records, private IPFS nodes and a local Ethereum-compatible development network. Research compensation will use valueless test credits.
-
-Revoking consent will prevent future releases through the application. Previously downloaded copies cannot be recalled. Blockchain commitments will provide evidence of registered versions and gateway release attempts, rather than proof of medical accuracy or subsequent human viewing.
-
-## Planned Validation
-
-Evaluation will cover record validation, encryption and integrity checks, consent expiry and revocation, query accuracy, access isolation and duplicate-settlement prevention.
-
-Setup instructions, implementation details and actual evaluation results will be added as development progresses.
+1. **Code and documentation go through a branch and a PR** into `main` using **"Create a merge commit"** (no squash/rebase/force-push, so work-log commit links remain intact).
+2. **Exception: `proposal/` and `submission/` exports** are generated only through the **Proposal Workbench** and committed directly to `main`. Never hand-edit the SHA-256 hash-chained work log inside `proposal/CareConsent_Patient-Controlled_Health_Data_and_Aud_proposal.json` or `submission/submission.json`.
+3. **Respect module ownership:** coordinate with the responsible owner before changing another member's module.

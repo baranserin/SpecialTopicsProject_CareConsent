@@ -1,0 +1,9 @@
+{
+  "testCase" : "TC-STO-001 repeat pair",
+  "identicalAcceptedPayload" : true,
+  "distinctVersionIds" : true,
+  "distinctCids" : true,
+  "distinctNonces" : true,
+  "distinctCiphertexts" : true,
+  "distinctDataKeys" : true
+}
