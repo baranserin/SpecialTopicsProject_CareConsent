@@ -5,7 +5,7 @@
  "stage": "final",
  "stageLabel": "Final submission",
  "stageFills": "Everything in the proposal, brought up to date, plus the delivered system's evidence: which stories were delivered, what each objective achieved, test results and the release, validation with end users, and lessons learned. The work log covers the whole term.",
- "saved": "2026-12-17T21:51:13.287Z",
+ "saved": "2026-12-18T13:04:14.539Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -2060,12 +2060,12 @@
   "repoCheck": {
    "ok": true,
    "result": "found",
-   "at": "2026-12-17T21:50:05.787Z",
+   "at": "2026-12-18T13:04:14.456Z",
    "full_name": "baranserin/SpecialTopicsProject_CareConsent",
    "html_url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent",
    "private": false,
    "created_at": "2026-10-17T10:19:15Z",
-   "pushed_at": "2026-12-17T21:42:58Z",
+   "pushed_at": "2026-12-18T13:02:17Z",
    "default_branch": "main",
    "id": 1423204151
   },
@@ -2073,11 +2073,11 @@
    "source": "submission.json",
    "tool": "project_submission",
    "version": "2.2.0",
-   "saved": "2026-12-17T21:40:11.315Z",
+   "saved": "2026-12-17T21:51:13.287Z",
    "stage": "final",
-   "at": "2026-12-17T21:50:02.275Z"
+   "at": "2026-12-18T13:04:14.005Z"
   },
-  "release": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0-rc1",
+  "release": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0",
   "storyDelivery": [
    {
     "story": "S1",
@@ -2186,7 +2186,7 @@
   ],
   "testsRun": "1305",
   "testsPassed": "1305",
-  "testReport": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/README.md",
+  "testReport": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.0/docs/test-reports/README.md",
   "validations": [
    {
     "group": "Patients",
@@ -2208,7 +2208,7 @@
    "2300006459": "baranserin"
   },
   "githubEvidence": {
-   "at": "2026-12-17T21:50:05.349Z",
+   "at": "2026-12-18T13:04:14.454Z",
    "repo": "https://github.com/baranserin/SpecialTopicsProject_CareConsent",
    "findings": [
     [
@@ -2220,7 +2220,7 @@
     {
      "name": "Bahattin Baran Serin",
      "account": "baranserin",
-     "commits": 93,
+     "commits": 92,
      "logs": 19
     },
     {
@@ -2244,7 +2244,7 @@
     {
      "name": "Hasan Samet Yurtbilir",
      "account": "Liet-Kynes0",
-     "commits": 11,
+     "commits": 12,
      "logs": 9
     }
    ],
@@ -2731,31 +2731,86 @@
     },
     {
      "where": "Test report",
-     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/README.md",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.0/docs/test-reports/README.md",
      "state": "in repository"
     },
     {
      "where": "Release",
-     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0-rc1",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0",
      "state": "in repository"
     }
    ],
    "release": {
-    "tag": "v1.0.0-rc1",
+    "tag": "v1.0.0",
     "found": true,
     "kind": "tag"
    },
    "ok": true,
    "defaultBranch": "main",
-   "pushedAt": "2026-12-17T21:42:58Z",
+   "pushedAt": "2026-12-18T13:02:17Z",
    "commits": 300,
    "evidenceKeys": {
-    "releaseTagged": "Release=https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0-rc1",
-    "testsReported": "Test report=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/README.md",
+    "releaseTagged": "Release=https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0",
+    "testsReported": "Test report=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.0/docs/test-reports/README.md",
     "storiesDelivered": "Delivery of story S10=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32|Delivery of story S11=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/36|Delivery of story S12=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/story-evidence-s8-s12.md|Delivery of story S1=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/37|Delivery of story S2=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/34|Delivery of story S3=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/29|Delivery of story S4=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/18|Delivery of story S5=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32|Delivery of story S6=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/95898a4a8c1311ca3dbb1308d91bcf77f720762c/docs/test-reports/s6-delivery-evidence.md|Delivery of story S7=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/docs/test-reports/performance.md|Delivery of story S8=https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/31|Delivery of story S9=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/acceptance-closure-frontend.md",
     "objectivesAchieved": "Result of objective O1=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/final/objective-evaluation-record.md|Result of objective O2=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/storage-acceptance.md|Result of objective O3=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/contracts-test-report.md|Result of objective O4=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/performance.md|Result of objective O5=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/contracts-test-report.md|Result of objective O6=https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/requirements-traceability-matrix.md"
    }
   },
-  "submittedWith": "project_submission 2.2.0"
+  "submittedWith": "project_submission 2.2.0",
+  "fromRepository": {
+   "at": "2026-12-18T13:04:14.404Z",
+   "repo": "https://github.com/baranserin/SpecialTopicsProject_CareConsent",
+   "by": "project_submission 2.2.0",
+   "replaced": false,
+   "values": {
+    "stories": {
+     "S1": {
+      "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/37",
+      "status": "delivered"
+     },
+     "S2": {
+      "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/34",
+      "status": "delivered"
+     },
+     "S11": {
+      "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/36",
+      "status": "delivered"
+     }
+    },
+    "accounts": {},
+    "release": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0"
+   },
+   "sources": {
+    "stories": {
+     "S1": "pull request #37 merged 2026-12-16",
+     "S2": "issue #33 closed 2026-12-15; 2 refer to the story",
+     "S11": "issue #35 closed 2026-12-16; 2 refer to the story"
+    },
+    "accounts": {},
+    "release": "the newest release, v1.0.0 (2026-12-18)"
+   },
+   "kept": [
+    "Test report: you typed https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.0/docs/test-reports/README.md; the repository gives https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/contracts-test-report.md (the file docs/contracts-test-report.md (of 2 named as a test report))",
+    "Delivery of story S2: you typed the evidence https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/34; the repository gives https://github.com/baranserin/SpecialTopicsProject_CareConsent/issues/33 (issue #33 closed 2026-12-15; 2 refer to the story)",
+    "Delivery of story S6: you typed the evidence https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/95898a4a8c1311ca3dbb1308d91bcf77f720762c/docs/test-reports/s6-delivery-evidence.md; the repository gives https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/00ac3e985e4503bfbdb3da274b7048c3f99a3b81 (commit 00ac3e9; no closed issue or merged pull request refers to it, so its delivery is yours to state)",
+    "Delivery of story S7: you typed the evidence https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/docs/test-reports/performance.md; the repository gives https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/00ac3e985e4503bfbdb3da274b7048c3f99a3b81 (commit 00ac3e9; no closed issue or merged pull request refers to it, so its delivery is yours to state)",
+    "Delivery of story S8: you typed the evidence https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/31; the repository gives https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/bf90f2cbc16fe6feb6a5131ed3c40d59a663ff95 (commit bf90f2c, the newest of 2 referring to the story; no closed issue or merged pull request refers to it, so its delivery is yours to state)",
+    "Delivery of story S10: you typed the evidence https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/32; the repository gives https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/12175975965c6bf55ef3e22d8c1ab1484dedce4c (commit 1217597; no closed issue or merged pull request refers to it, so its delivery is yours to state)",
+    "Delivery of story S11: you typed the evidence https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/36; the repository gives https://github.com/baranserin/SpecialTopicsProject_CareConsent/issues/35 (issue #35 closed 2026-12-16; 2 refer to the story)",
+    "Delivery of story S12: you typed the evidence https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/30627fad9c72decbe680e5e9e4092cec900086b1/frontend/docs/story-evidence-s8-s12.md; the repository gives https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/00ac3e985e4503bfbdb3da274b7048c3f99a3b81 (commit 00ac3e9; no closed issue or merged pull request refers to it, so its delivery is yours to state)"
+   ],
+   "none": [
+    "no commit, closed issue or merged pull request refers to S3, S4, S5, S9",
+    "no commit carries the e-mail of Bahattin Baran Serin, Elif Naz Akdora, Ayset Mammadova, Enes Malik Çolak, Hasan Samet Yurtbilir"
+   ],
+   "cleared": [],
+   "notes": [],
+   "filled": [
+    "Release",
+    "Delivery of story S1",
+    "Delivery of story S2",
+    "Delivery of story S11"
+   ]
+  }
  }
 }

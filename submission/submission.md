@@ -403,7 +403,7 @@ The mandatory demonstration will use Solidity contracts on Anvil, an isolated Et
 
 ### Tests and release
 
-1305 of 1305 test cases passed. Test report: https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/main/docs/test-reports/README.md. Release: https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0-rc1.
+1305 of 1305 test cases passed. Test report: https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.0/docs/test-reports/README.md. Release: https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.0.
 
 ### Validation with end users
 
@@ -440,7 +440,7 @@ Building the storage, contracts, gateway and frontend on separate branches let e
 | The remaining semester may be too short for broad integrations or polished secondary features. | Medium | High | Freeze the five-template synthetic prototype, complete storage and consent before research settlement, assign an owner and second member for every module and reserve the final days for repairs. |
 | A local chain can be reset by its operator, limiting the audit guarantee demonstrated. | Medium | Medium | Publish reproducible chain configuration and saved test receipts, state the local operator assumption and evaluate contract behaviour separately from production ledger governance. |
 
-Repository: https://github.com/baranserin/SpecialTopicsProject_CareConsent — Confirmed on GitHub 2026-12-17 (public, created 2026-10-17)
+Repository: https://github.com/baranserin/SpecialTopicsProject_CareConsent — Confirmed on GitHub 2026-12-18 (public, created 2026-10-17)
 
 ## References
 
