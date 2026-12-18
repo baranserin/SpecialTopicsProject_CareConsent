@@ -5,7 +5,7 @@
  "stage": "final",
  "stageLabel": "Final submission",
  "stageFills": "Everything in the proposal, brought up to date, plus the delivered system's evidence: which stories were delivered, what each objective achieved, test results and the release, validation with end users, and lessons learned. The work log covers the whole term.",
- "saved": "2026-12-18T15:27:06.838Z",
+ "saved": "2026-12-18T16:18:16.092Z",
  "proposal": {
   "course": "SEN0401",
   "semester": "2026-2027 Fall",
@@ -1324,6 +1324,62 @@
     "ref": "1",
     "prev": "a2cc5c7f52a3bb4f8ffe7a90df5c85ada7a97feb5e7272f707f9075d1b20a24e",
     "hash": "c425a1e57cd9595b7a3179458396208bd325ad2fdfbbac3718b7c5ba233c6e10"
+   },
+   {
+    "seq": 84,
+    "ts": "2026-12-18T16:12:51.574Z",
+    "member": "Bahattin Baran Serin",
+    "process": "P09",
+    "story": "S12",
+    "hours": 0.25,
+    "description": "Implemented and verified gateway failure-handling tests covering key unwrap failures, temporary dataset cleanup, real Anvil RPC outages and recovery, duplicate settlement prevention, and interrupted data transmission after blockchain receipt confirmation. Documented the results and remaining team-level acceptance requirements.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/docs/test-reports/s12-gateway-evidence.md",
+    "kind": "work",
+    "ref": "",
+    "prev": "c425a1e57cd9595b7a3179458396208bd325ad2fdfbbac3718b7c5ba233c6e10",
+    "hash": "6a5bc03d6690e107969b8ed8fe2c4a681e014743e3e72440e55b073bc55bf946"
+   },
+   {
+    "seq": 85,
+    "ts": "2026-12-18T16:14:34.617Z",
+    "member": "Bahattin Baran Serin",
+    "process": "P09",
+    "story": "S7",
+    "hours": 0.5,
+    "description": "Implemented concurrent patient query isolation tests using independent treatment grants and temporary Apache Jena datasets. Verified that simultaneous queries returned only authorised patient records, that a controlled failure did not affect another patient's query, and that all temporary datasets were closed without residual data.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/backend/src/test/java/com/careconsent/gateway/release/QueryReleaseEndpointsTest.java#L325-L447",
+    "kind": "work",
+    "ref": "",
+    "prev": "6a5bc03d6690e107969b8ed8fe2c4a681e014743e3e72440e55b073bc55bf946",
+    "hash": "df00696a0823e53f452fab2fae90806f48c3fef2b088aad057ae4b2ceff27176"
+   },
+   {
+    "seq": 86,
+    "ts": "2026-12-18T16:15:09.746Z",
+    "member": "Bahattin Baran Serin",
+    "process": "P07",
+    "story": "S9",
+    "hours": 0.5,
+    "description": "Implemented backend safeguards preventing sequential reuse of an existing research grant across different funded research requests. Added regression tests for separate research approvals, field projection and settlement behaviour. Documented the remaining limitations of request-specific consent binding before the first export.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/264ca10aa800292c498eb205127222a70b52c1b9",
+    "kind": "work",
+    "ref": "",
+    "prev": "df00696a0823e53f452fab2fae90806f48c3fef2b088aad057ae4b2ceff27176",
+    "hash": "e7352548e4ec5e37ce2562f46cbf3d316b84cd6ef3a9c810382de5e61808fcd7"
+   },
+   {
+    "seq": 87,
+    "ts": "2026-12-18T16:15:47.564Z",
+    "member": "Bahattin Baran Serin",
+    "process": "P08",
+    "story": "",
+    "hours": 0.5,
+    "description": "Resolved Windows demo startup and configuration issues involving npm execution, blockchain deployment timing and development key configuration. Coordinated final regression and acceptance verification, updated the deployment documentation and test reports, compared the original proposal with the delivered prototype, and prepared the v1.0.1 release and final submission.",
+    "evidence": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/40",
+    "kind": "work",
+    "ref": "",
+    "prev": "e7352548e4ec5e37ce2562f46cbf3d316b84cd6ef3a9c810382de5e61808fcd7",
+    "hash": "63600e1205728f275da977062d34fe72a82e2dbea0a3b508743daab33c5114df"
    }
   ],
   "customers": [
@@ -2060,12 +2116,12 @@
   "repoCheck": {
    "ok": true,
    "result": "found",
-   "at": "2026-12-18T15:26:56.617Z",
+   "at": "2026-12-18T16:17:09.795Z",
    "full_name": "baranserin/SpecialTopicsProject_CareConsent",
    "html_url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent",
    "private": false,
    "created_at": "2026-10-17T10:19:15Z",
-   "pushed_at": "2026-12-18T15:26:22Z",
+   "pushed_at": "2026-12-18T15:27:44Z",
    "default_branch": "main",
    "id": 1423204151
   },
@@ -2073,9 +2129,9 @@
    "source": "submission.json",
    "tool": "project_submission",
    "version": "2.2.0",
-   "saved": "2026-12-18T13:04:14.539Z",
+   "saved": "2026-12-18T15:27:06.838Z",
    "stage": "final",
-   "at": "2026-12-18T15:26:39.544Z"
+   "at": "2026-12-18T16:03:05.609Z"
   },
   "release": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.1",
   "storyDelivery": [
@@ -2208,7 +2264,7 @@
    "2300006459": "baranserin"
   },
   "githubEvidence": {
-   "at": "2026-12-18T15:26:56.196Z",
+   "at": "2026-12-18T16:17:09.392Z",
    "repo": "https://github.com/baranserin/SpecialTopicsProject_CareConsent",
    "findings": [
     [
@@ -2221,7 +2277,7 @@
      "name": "Bahattin Baran Serin",
      "account": "baranserin",
      "commits": 92,
-     "logs": 19
+     "logs": 23
     },
     {
      "name": "Elif Naz Akdora",
@@ -2640,6 +2696,26 @@
      "state": "in repository"
     },
     {
+     "where": "Work log entry 84 (Bahattin Baran Serin)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/docs/test-reports/s12-gateway-evidence.md",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 85 (Bahattin Baran Serin)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/blob/v1.0.1/backend/src/test/java/com/careconsent/gateway/release/QueryReleaseEndpointsTest.java#L325-L447",
+     "state": "in repository"
+    },
+    {
+     "where": "Work log entry 86 (Bahattin Baran Serin)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/commit/264ca10aa800292c498eb205127222a70b52c1b9",
+     "state": "found"
+    },
+    {
+     "where": "Work log entry 87 (Bahattin Baran Serin)",
+     "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/40",
+     "state": "in repository"
+    },
+    {
      "where": "Delivery of story S1",
      "url": "https://github.com/baranserin/SpecialTopicsProject_CareConsent/pull/37",
      "state": "in repository"
@@ -2747,7 +2823,7 @@
    },
    "ok": true,
    "defaultBranch": "main",
-   "pushedAt": "2026-12-18T15:26:22Z",
+   "pushedAt": "2026-12-18T15:27:44Z",
    "commits": 300,
    "evidenceKeys": {
     "releaseTagged": "Release=https://github.com/baranserin/SpecialTopicsProject_CareConsent/releases/tag/v1.0.1",
