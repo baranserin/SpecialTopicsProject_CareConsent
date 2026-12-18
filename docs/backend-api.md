@@ -574,7 +574,7 @@ The export is allowed only when all of these hold, read at the same block:
 - The caller funded `requestId` on chain and fixed its terms at `/api/research-requests/{id}/terms`.
 - The request is `funded` and `now < expiresAt`.
 - `grantId` is the patient's separate **Research** grant to the caller. A Treatment grant never qualifies.
-- The grant's scope commitment equals the request's.
+- The grant's scope commitment equals the request's, and `grantId` has not already been used for a non-rejected release of a different `requestId` (`403 DENIED` otherwise). Note: pre-export disambiguation when two concurrent funded requests share the exact same `(patient, researcher, scopeCommitment)` before either is exported remains a cross-module boundary because `ConsentManager.grantAccess` does not bind `requestId`.
 
 If `studyPurpose`, `fields` or `versionIds` is sent, it must match the stored terms exactly. Otherwise
 → 403, which covers TC-RES-002 P02–P04.
@@ -647,9 +647,12 @@ representation agreed for K1:
 |---|---|
 | `QueryServiceTest` | TC-QRY-001 QF01–QF10 exactly, at the template boundary; TC-QRY-003 dataset contents and closing |
 | `QueryWindowTest` | K2 window, the same values as the frontend (computed with Node.js) |
-| `QueryReleaseEndpointsTest` | TC-QRY-001 through the gateway: QF01–03 and QF05–08. QF04, QF09 and QF10 use shorter windows that the API cannot express. Also TC-QRY-002 Q01–Q08, revoke before the final check, TC-AUD-001, and TC-ERR-001 F01/F02/F04/F06/F07/F08 |
-| `ResearchExportEndpointsTest` | TC-RES-001 R01, R03, R04a/b, R05–R07, R09a/b, R10. R02 and R08 have no gateway path: they stay contract tests. Also TC-RES-002 P01–P05, TC-ERR-002 settlement and TC-ERR-003 |
+| `QueryReleaseEndpointsTest` | TC-QRY-001 through the gateway: QF01–03 and QF05–08. QF04, QF09 and QF10 use shorter windows that the API cannot express. Also TC-QRY-002 Q01–Q08, TC-QRY-003 concurrent two-patient isolation & failure cleanup, revoke before the final check, TC-AUD-001, and TC-ERR-001 F01/F02/F04/F06/F07/F08 |
+| `StorageAccessBoundaryTest` | TC-STO-003 manifest/key-service role boundary and TC-ERR-001 F03 key-unwrap outage & integrity failure |
+| `CorrectionVersioningEvidenceTest` | TC-VER-001 & S11 same-pair DEK/nonce/CID freshness, V2-under-V1 denial, and planted-marker privacy audit |
+| `ResearchExportEndpointsTest` | TC-RES-001 R01, R03, R04a/b, R05–R07, R09a/b, R10. R02 and R08 have no gateway path: they stay contract tests. Also TC-RES-002 P01–P05, S9 per-request grant reuse denial, TC-ERR-002 settlement and TC-ERR-003 |
 | `ReceiptsEndpointTest` | TC-AUD-002 H01–H08 and the TC-ERR-002 uncertain anchor |
+| `ChainOutageAndRetryIntegrationTest` (`@Tag("chain")`) | Real-Anvil TC-ERR-001 F06 RPC outage & recovery (valid retry vs revoked 403), TC-ERR-002 same-`releaseId` settlement idempotency, and TC-ERR-003 / H07 pre-anchor failure & post-anchor interruption |
 
 ## Connecting the frontend
 

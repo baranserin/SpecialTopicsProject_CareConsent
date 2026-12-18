@@ -357,4 +357,66 @@ class ResearchExportEndpointsTest extends ReleaseTestSupport {
 		assertThat(ANCHORS.balance(PATIENT)).isEqualTo(F);
 		assertThat(ANCHORS.settlementEvents).hasSize(1);
 	}
+
+	// --- S9 per-request research consent isolation ---------------------------------------------------
+
+	@Test
+	@DisplayName("S9 two same-scope research requests with different purposes and fields: A's grant cannot be reused for B; B requires its own grant")
+	void sameScopeRequestsRequireSeparateGrants() throws Exception {
+		String purposeA = "Antibiotic status audit study A";
+		List<String> fieldsA = List.of("status");
+		String purposeB = "Antibiotic medication and period study B";
+		List<String> fieldsB = List.of("effectivePeriod", "medicationCodeableConcept", "status");
+
+		Bytes32 requestA = fundResearch(List.of(ms04), purposeA, fieldsA, NOW + 7 * 86_400L);
+		Bytes32 requestB = fundResearch(List.of(ms04), purposeB, fieldsB, NOW + 7 * 86_400L);
+		assertThat(requestA).isNotEqualTo(requestB);
+
+		// Patient approves only A with grantA.
+		Bytes32 grantA = grant(PATIENT, RESEARCHER, Purpose.RESEARCH, NOW + 7 * 86_400L, List.of(ms04));
+
+		String bodyA = export(requestA, grantA, null).andExpect(status().isOk()).andReturn().getResponse()
+				.getContentAsString();
+		String releaseA = JsonPath.read(bodyA, "$.releaseId");
+		List<Map<String, Object>> recordsA = JsonPath.read(bodyA, "$.records");
+		assertThat(recordsA).hasSize(1);
+		assertThat(recordsA.get(0).keySet()).containsExactly("version", "resourceType", "status");
+		assertThat(JsonPath.<String>read(bodyA, "$.studyPurpose")).isEqualTo(purposeA);
+		assertThat(requestStatus(requestA)).isEqualTo(RequestStatus.SETTLED);
+		assertThat(requestStatus(requestB)).isEqualTo(RequestStatus.FUNDED);
+		assertThat(ANCHORS.balance(PATIENT)).isEqualTo(F);
+		assertThat(ANCHORS.settlementEvents).containsExactly(Bytes32.fromHex(releaseA));
+
+		// Reusing grantA for B must be denied: no export, no receipt, no second payment.
+		long receiptsAfterA = receiptRows();
+		export(requestB, grantA, null)
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.code").value("DENIED"))
+				.andExpect(jsonPath("$.records").doesNotExist());
+		assertThat(receiptRows()).isEqualTo(receiptsAfterA);
+		assertThat(ANCHORS.releases).hasSize(1);
+		assertThat(ANCHORS.balance(PATIENT)).isEqualTo(F);
+		assertThat(ANCHORS.settlementEvents).containsExactly(Bytes32.fromHex(releaseA));
+		assertThat(requestStatus(requestB)).isEqualTo(RequestStatus.FUNDED);
+
+		// Patient separately approves B with grantB: B runs with B's own terms and pays a second fee.
+		Bytes32 grantB = grant(PATIENT, RESEARCHER, Purpose.RESEARCH, NOW + 7 * 86_400L, List.of(ms04));
+		assertThat(grantB).isNotEqualTo(grantA);
+
+		String bodyB = export(requestB, grantB, null).andExpect(status().isOk()).andReturn().getResponse()
+				.getContentAsString();
+		String releaseB = JsonPath.read(bodyB, "$.releaseId");
+		assertThat(releaseB).isNotEqualTo(releaseA);
+		List<Map<String, Object>> recordsB = JsonPath.read(bodyB, "$.records");
+		assertThat(recordsB).hasSize(1);
+		assertThat(recordsB.get(0).keySet()).containsExactly("version", "resourceType", "effectivePeriod",
+				"medicationCodeableConcept", "status");
+		assertThat(JsonPath.<String>read(bodyB, "$.studyPurpose")).isEqualTo(purposeB);
+		assertThat(bodyB).doesNotContain(MARKER, "subject", "identifier", "note");
+		assertThat(requestStatus(requestB)).isEqualTo(RequestStatus.SETTLED);
+		assertThat(receiptRows()).isEqualTo(2);
+		assertThat(ANCHORS.releases).hasSize(2);
+		assertThat(ANCHORS.balance(PATIENT)).isEqualTo(F.multiply(BigInteger.TWO));
+		assertThat(ANCHORS.settlementEvents).containsExactly(Bytes32.fromHex(releaseA), Bytes32.fromHex(releaseB));
+	}
 }

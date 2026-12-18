@@ -301,13 +301,17 @@ abstract class ReleaseTestSupport {
 
 	/** Plays the researcher's wallet: funds a request on chain, then fixes its terms at the gateway. */
 	Bytes32 fundResearch(List<Bytes32> scope, List<String> fields, long expiresAt) throws Exception {
+		return fundResearch(scope, STUDY, fields, expiresAt);
+	}
+
+	Bytes32 fundResearch(List<Bytes32> scope, String studyPurpose, List<String> fields, long expiresAt) throws Exception {
 		Bytes32 requestId = OpaqueIds.newRequestId();
 		CHAIN.requests.put(requestId, new ResearchRequest(requestId, RESEARCHER, PATIENT,
 				ScopeCommitment.compute(PATIENT, scope), BigInteger.TEN, NOW - 60, expiresAt, RequestStatus.FUNDED,
 				Bytes32.ZERO, 0));
 		String fieldJson = fields.stream().map(f -> "\"" + f + "\"").collect(Collectors.joining(",", "[", "]"));
 		call(post("/api/research-requests/" + requestId.toHex() + "/terms"), RESEARCHER, Role.RESEARCHER,
-				"{\"studyPurpose\":\"" + STUDY + "\",\"fields\":" + fieldJson + ",\"versionIds\":" + json(scope) + "}")
+				"{\"studyPurpose\":\"" + studyPurpose + "\",\"fields\":" + fieldJson + ",\"versionIds\":" + json(scope) + "}")
 				.andExpect(status().isOk());
 		return requestId;
 	}

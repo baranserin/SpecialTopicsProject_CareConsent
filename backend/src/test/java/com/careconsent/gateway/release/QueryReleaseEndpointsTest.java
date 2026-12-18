@@ -8,8 +8,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.UnaryOperator;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -21,8 +29,11 @@ import com.careconsent.gateway.crypto.Digests;
 import com.careconsent.gateway.ids.Bytes32;
 import com.careconsent.gateway.ids.EvmAddress;
 import com.careconsent.gateway.ids.OpaqueIds;
+import com.careconsent.gateway.keys.KeyServiceException;
 import com.careconsent.gateway.release.FakeReleaseAnchors.Mode;
 import com.careconsent.gateway.release.ReleasePipeline.Stage;
+import com.careconsent.gateway.semantic.FhirRdfMapper;
+import com.careconsent.gateway.semantic.QueryServiceTestAccess;
 import com.careconsent.gateway.storage.KuboFaults;
 import com.jayway.jsonpath.JsonPath;
 
@@ -302,5 +313,136 @@ class QueryReleaseEndpointsTest extends ReleaseTestSupport {
 		query("T2", CLINICIAN, grantId, PATIENT, null).andExpect(status().isForbidden());
 		assertThat(TRANSMITTER.anchoredAtFirstByte).isEmpty();
 		assertThat(ANCHORS.releases).isEmpty();
+	}
+
+	// --- TC-QRY-003 concurrent patient isolation and dataset cleanup ---------------------------------
+
+	@AfterEach
+	void resetQuerySeam() {
+		QueryServiceTestAccess.setAfterLoad(queries, null);
+	}
+
+	@Test
+	@DisplayName("TC-QRY-003 concurrent queries for P01 and P02 overlap in Jena, stay isolated, and close every dataset")
+	void concurrentPatientQueriesStayIsolatedAndCloseDatasets() throws Exception {
+		importAndRegister(PATIENT_P02, "P02", UnaryOperator.identity());
+		importAndRegister(PATIENT_P03, "P03", UnaryOperator.identity());
+
+		List<Bytes32> p01Scope = ids("P01/ms01", "P01/ms04", "P01/ms05"); // QF02 -> expects P01/ms05, P01/ms04
+		List<Bytes32> p02Scope = all("P02"); // P02 antibiotic use -> P02/ms01
+		Bytes32 grantP01 = grant(PATIENT, CLINICIAN, Purpose.TREATMENT, LATER, p01Scope);
+		Bytes32 grantP02 = grant(PATIENT_P02, OTHER_CLINICIAN, Purpose.TREATMENT, LATER, p02Scope);
+		Bytes32 grantP03 = grant(PATIENT_P03, CLINICIAN, Purpose.TREATMENT, LATER, all("P03"));
+
+		long openedBefore = queries.datasetsOpened();
+		long closedBefore = queries.datasetsClosed();
+
+		// Phase 1: Both requests enter Jena simultaneously (barrier proves genuine concurrency).
+		CyclicBarrier bothLoaded = new CyclicBarrier(2);
+		AtomicInteger inFlight = new AtomicInteger();
+		AtomicInteger maxConcurrent = new AtomicInteger();
+		QueryServiceTestAccess.setAfterLoad(queries, ds -> {
+			int current = inFlight.incrementAndGet();
+			maxConcurrent.accumulateAndGet(current, Math::max);
+			try {
+				bothLoaded.await(10, TimeUnit.SECONDS);
+			}
+			catch (Exception ex) {
+				throw new IllegalStateException("concurrent barrier failed", ex);
+			}
+			finally {
+				inFlight.decrementAndGet();
+			}
+		});
+
+		ExecutorService pool = Executors.newFixedThreadPool(2);
+		try {
+			Future<String> p01Future = pool.submit(() -> query("T1", CLINICIAN, grantP01, PATIENT, FIXTURE_END)
+					.andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+			Future<String> p02Future = pool.submit(() -> query("T1", OTHER_CLINICIAN, grantP02, PATIENT_P02, FIXTURE_END)
+					.andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+
+			String p01Body = p01Future.get(15, TimeUnit.SECONDS);
+			String p02Body = p02Future.get(15, TimeUnit.SECONDS);
+
+			assertThat(maxConcurrent.get()).as("both temporary Jena datasets existed simultaneously").isEqualTo(2);
+			assertThat(rowLabels(p01Body)).containsExactly("P01/ms05", "P01/ms04");
+			assertThat(rowLabels(p02Body)).containsExactly("P02/ms01");
+			assertThat(JsonPath.<List<String>>read(p01Body, "$.columns"))
+					.containsExactly("version", "code", "label", "status", "periodStart", "periodEnd", "recordedAt");
+			assertThat(JsonPath.<List<Map<String, String>>>read(p01Body, "$.rows"))
+					.allSatisfy(row -> assertThat(row.keySet()).isSubsetOf(
+							List.of("version", "code", "label", "status", "periodStart", "periodEnd", "recordedAt")));
+			assertThat(p01Body).doesNotContain("P02", versions.get("P02/ms01").toHex(), "fhirResource", "rdfTurtle");
+			assertThat(p02Body).doesNotContain("P01", versions.get("P01/ms04").toHex(), versions.get("P01/ms05").toHex(),
+					"fhirResource", "rdfTurtle");
+			assertThat(queries.datasetsOpened() - openedBefore).isEqualTo(2);
+			assertThat(queries.datasetsClosed() - closedBefore).isEqualTo(2);
+
+			// Phase 2: Concurrent pair where P01 fails after dataset creation while P02 completes cleanly.
+			CyclicBarrier faultBarrier = new CyclicBarrier(2);
+			AtomicInteger faultConcurrent = new AtomicInteger();
+			AtomicInteger maxFaultConcurrent = new AtomicInteger();
+			String p01Iri = FhirRdfMapper.patientIri("P01");
+			long receiptsBeforeFault = receiptRows();
+
+			QueryServiceTestAccess.setAfterLoad(queries, ds -> {
+				int current = faultConcurrent.incrementAndGet();
+				maxFaultConcurrent.accumulateAndGet(current, Math::max);
+				try {
+					faultBarrier.await(10, TimeUnit.SECONDS);
+					boolean isP01 = ds.getDefaultModel().containsResource(ds.getDefaultModel().createResource(p01Iri));
+					if (isP01) {
+						throw new KeyServiceException("controlled failure after dataset creation for P01");
+					}
+				}
+				catch (KeyServiceException ex) {
+					throw ex;
+				}
+				catch (Exception ex) {
+					throw new IllegalStateException("concurrent fault barrier failed", ex);
+				}
+				finally {
+					faultConcurrent.decrementAndGet();
+				}
+			});
+
+			Future<String> failingP01 = pool.submit(() -> query("T1", CLINICIAN, grantP01, PATIENT, FIXTURE_END)
+					.andExpect(status().isServiceUnavailable())
+					.andExpect(jsonPath("$.code").value("UNAVAILABLE"))
+					.andExpect(jsonPath("$.rows").doesNotExist())
+					.andReturn().getResponse().getContentAsString());
+			Future<String> survivingP02 = pool.submit(() -> query("T1", OTHER_CLINICIAN, grantP02, PATIENT_P02, FIXTURE_END)
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$.code").value("OK"))
+					.andReturn().getResponse().getContentAsString());
+
+			String failedBody = failingP01.get(15, TimeUnit.SECONDS);
+			String survivedBody = survivingP02.get(15, TimeUnit.SECONDS);
+
+			assertThat(maxFaultConcurrent.get()).as("both requests overlapped before controlled failure").isEqualTo(2);
+			assertThat(failedBody).doesNotContain("P01", "P02", versions.get("P01/ms04").toHex(), "Nitrofurantoin", "Ciprofloxacin");
+			assertThat(rowLabels(survivedBody)).containsExactly("P02/ms01");
+			assertThat(survivedBody).doesNotContain("P01", versions.get("P01/ms04").toHex(), versions.get("P01/ms05").toHex());
+			assertThat(receiptRows() - receiptsBeforeFault).as("only surviving P02 anchored a receipt").isEqualTo(1);
+		}
+		finally {
+			QueryServiceTestAccess.setAfterLoad(queries, null);
+			pool.shutdownNow();
+		}
+
+		// Phase 3: Fresh query for P03 sees zero residual data from P01 or P02.
+		String p03Body = query("T1", CLINICIAN, grantP03, PATIENT_P03, FIXTURE_END)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.code").value("NO_MATCH"))
+				.andExpect(jsonPath("$.rows.length()").value(0))
+				.andReturn().getResponse().getContentAsString();
+		assertThat(p03Body).doesNotContain("P01", "P02", versions.get("P01/ms04").toHex(), versions.get("P02/ms01").toHex());
+
+		long openedDelta = queries.datasetsOpened() - openedBefore;
+		long closedDelta = queries.datasetsClosed() - closedBefore;
+		assertThat(openedDelta).isEqualTo(5);
+		assertThat(closedDelta).isEqualTo(5);
+		assertThat(queries.datasetsOpened() - queries.datasetsClosed()).as("zero leaked datasets").isZero();
 	}
 }

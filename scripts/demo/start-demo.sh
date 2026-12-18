@@ -79,9 +79,10 @@ echo "== 2/5 chain on $RPC"
 if chain_up; then
 	echo "Using the chain already running on $RPC (not restarted)."
 else
+	rm -f "$LOGS/chain.log"
 	(cd "$REPO/frontend" && exec npm run chain:manual >"$LOGS/chain.log" 2>&1) &
 	STARTED_PIDS+=($!)
-	wait_for 120 "The manual chain" chain_up
+	wait_for 120 "The manual chain" sh -c "curl -s -m 2 -X POST -H 'content-type: application/json' -d '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"eth_chainId\",\"params\":[]}' '$RPC' | grep -q '\"result\"' && grep -q 'CareConsent manual chain on' '$LOGS/chain.log'"
 	echo "Started the persistent manual chain (log: backend/data/demo/chain.log)."
 fi
 

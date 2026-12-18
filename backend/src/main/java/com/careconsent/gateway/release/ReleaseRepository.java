@@ -105,6 +105,21 @@ public class ReleaseRepository {
 				.list();
 	}
 
+	/**
+	 * Whether {@code grantId} is already bound to a non-rejected research release for a different request.
+	 * Prevents one Research grant from being reused across multiple independent requests with the same scope.
+	 */
+	public boolean researchGrantBoundToOtherRequest(Bytes32 grantId, Bytes32 requestId) {
+		Integer count = jdbc.sql("SELECT COUNT(*) FROM release_receipt WHERE kind = 'RESEARCH' AND grant_id = :grant "
+				+ "AND anchor_state IN ('PENDING', 'ANCHORED', 'UNCONFIRMED') "
+				+ "AND (request_id IS NULL OR request_id <> :request)")
+				.param("grant", grantId.toBytes())
+				.param("request", requestId.toBytes())
+				.query(Integer.class)
+				.single();
+		return count != null && count > 0;
+	}
+
 	private static ReleaseRecord map(ResultSet rs, int row) throws SQLException {
 		byte[] request = rs.getBytes("request_id");
 		byte[] anchorTx = rs.getBytes("anchor_tx");
